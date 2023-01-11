@@ -1,10 +1,10 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Identity.Web.Resource;
+using Syndicator.Backend.Extensions;
 using Syndicator.Models.DTO;
-using syndicator_backend.Extensions;
 
-namespace syndicator_backend.Controllers
+namespace Syndicator.Backend.Controllers
 {
     /// <summary>
     /// Authentication related endpoints
@@ -26,7 +26,7 @@ namespace syndicator_backend.Controllers
             return new User
             {
                 Name = HttpContext?.User?.Name() ?? string.Empty,
-                Username = HttpContext?.User.Username() ?? String.Empty
+                Username = HttpContext?.User.Username() ?? string.Empty
             };
         }
     }

@@ -3,13 +3,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web.Resource;
 using Syndicator.Models.DTO;
-using syndicator_backend.Extensions;
-using syndicator_backend.Services;
 using LinqKit;
+using Syndicator.Backend.Extensions;
+using Syndicator.Backend.Services;
 
 // For more information on enabling Web API for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 
-namespace syndicator_backend.Controllers
+namespace Syndicator.Backend.Controllers
 {
     /// <summary>
     /// Interact with Feeds

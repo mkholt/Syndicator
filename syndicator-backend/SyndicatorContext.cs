@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using syndicator_backend.Models;
+using Syndicator.Backend.Models;
 
-namespace syndicator_backend
+namespace Syndicator.Backend
 {
     public class SyndicatorContext : DbContext
     {

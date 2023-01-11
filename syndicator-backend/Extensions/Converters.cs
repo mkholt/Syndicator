@@ -1,7 +1,7 @@
 ﻿using System.Linq.Expressions;
 using LinqKit;
 
-namespace syndicator_backend.Extensions
+namespace Syndicator.Backend.Extensions
 {
     internal static class Converters
     {

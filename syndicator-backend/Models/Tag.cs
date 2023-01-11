@@ -1,4 +1,4 @@
-﻿namespace syndicator_backend.Models
+﻿namespace Syndicator.Backend.Models
 {
     public class Tag : IUserOwned
     {

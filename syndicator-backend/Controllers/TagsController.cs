@@ -3,11 +3,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web.Resource;
+using Syndicator.Backend.Extensions;
+using Syndicator.Backend.Services;
 using Syndicator.Models.DTO;
-using syndicator_backend.Extensions;
-using syndicator_backend.Services;
 
-namespace syndicator_backend.Controllers
+namespace Syndicator.Backend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]

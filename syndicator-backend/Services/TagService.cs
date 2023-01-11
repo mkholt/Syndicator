@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using System.Text.RegularExpressions;
 
-namespace syndicator_backend.Services
+namespace Syndicator.Backend.Services
 {
     public class TagService
     {

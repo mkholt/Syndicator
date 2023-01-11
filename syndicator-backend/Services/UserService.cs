@@ -1,8 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using syndicator_backend.Extensions;
-using syndicator_backend.Models;
+using Syndicator.Backend.Extensions;
+using Syndicator.Backend.Models;
 
-namespace syndicator_backend.Services
+namespace Syndicator.Backend.Services
 {
     public class UserService
     {

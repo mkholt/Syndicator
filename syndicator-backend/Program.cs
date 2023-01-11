@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Identity.Web;
 using Microsoft.OpenApi.Models;
-using syndicator_backend;
-using syndicator_backend.Services;
+using Syndicator.Backend;
+using Syndicator.Backend.Services;
 using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
