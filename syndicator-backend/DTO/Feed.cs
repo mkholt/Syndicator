@@ -1,0 +1,17 @@
+﻿namespace syndicator_backend.DTO
+{
+    public class Feed
+    {
+        public int Id { get; set; }
+
+        public string? Name { get; set; }
+
+        public string? Url { get; set; }
+
+        public int ItemCount { get; set; }
+
+        public List<Item> Items { get; set;  } = new();
+
+        public List<string> Tags { get; set;  } = new();
+    }
+}

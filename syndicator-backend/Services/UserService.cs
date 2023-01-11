@@ -1,0 +1,47 @@
+﻿using Microsoft.EntityFrameworkCore;
+using syndicator_backend.Extensions;
+using syndicator_backend.Models;
+
+namespace syndicator_backend.Services
+{
+    public class UserService
+    {
+        private readonly SyndicatorContext _dbContext;
+        private readonly IHttpContextAccessor _httpContext;
+
+        public UserService(SyndicatorContext dbContext, IHttpContextAccessor httpContext)
+        {
+            _dbContext = dbContext;
+            _httpContext = httpContext;
+        }
+
+        public string Username => _httpContext.HttpContext?.User?.Username() ?? throw new Exception("Cannot find username in HttpContext");
+
+        private int? _userId;
+        public async Task<int> GetUserId()
+        {
+            if (_userId is not null) return _userId.Value;
+
+            _userId = await _dbContext.Users.Where(u => u.Email == Username).Select(u => u.Id).FirstOrDefaultAsync();
+
+            if (_userId == 0)
+            {
+                var user = new User
+                {
+                    Name = _httpContext.HttpContext?.User?.Name() ?? "John Doe",
+                    Email = Username ?? throw new Exception("Cannot identify username")
+                };
+
+                _dbContext.Add(user);
+                await _dbContext.SaveChangesAsync();
+
+                _userId = user.Id;
+            }
+
+            return _userId.Value;
+        }
+
+        public IQueryable<TEntity> Owned<TEntity>(IQueryable<TEntity> entities) where TEntity : class, IUserOwned
+            => entities.Include(e => e.User).Where(e => e.User.Email == Username);
+    }
+}

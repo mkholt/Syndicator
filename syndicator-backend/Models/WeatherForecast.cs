@@ -1,4 +1,4 @@
-namespace syndicator_backend
+namespace syndicator_backend.Models
 {
     public class WeatherForecast
     {

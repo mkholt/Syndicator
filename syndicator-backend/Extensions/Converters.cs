@@ -1,0 +1,41 @@
+﻿using System.Linq.Expressions;
+using LinqKit;
+
+namespace syndicator_backend.Extensions
+{
+    public static class Converters
+    {
+        public static Expression<Func<Models.Feed, DTO.Feed>> FeedToDto(bool includeItems) => (f) => new()
+        {
+            Id = f.FeedId,
+            Name = f.Name,
+            Url = f.URL,
+            ItemCount = f.Items.Count,
+            Items = includeItems ? f.Items.Select(i => ItemToDto().Invoke(i)).ToList() : new(),
+            Tags = f.Tags.Select(t => t.Name).ToList()
+        };
+
+        public static Expression<Func<Models.Item, DTO.Item>> ItemToDto() => (i) => new()
+        {
+            ItemId = i.ItemId,
+            Author = i.Author,
+            Content = i.Content,
+            Datetime = i.Datetime,
+            Icon = i.Icon,
+            Link = i.Link,
+            Starred = i.Starred,
+            Thumbnail = i.Thumbnail,
+            Title = i.Title,
+            Unread = i.Unread,
+            UpdateTime = i.UpdateTime
+        };
+
+        public static Expression<Func<Models.Tag, DTO.Tag>> TagToDto() => (t) => new()
+        {
+            Id = t.Id,
+            Name = t.Name,
+            Color = t.Color,
+            Feeds = t.Feeds.Select(f => FeedToDto(false).Invoke(f)).ToList()
+        };
+    }
+}
