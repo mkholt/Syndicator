@@ -1,20 +1,14 @@
 import { InteractionRequiredAuthError, InteractionType } from '@azure/msal-browser';
-import { SilentRequest } from '@azure/msal-browser/dist/request/SilentRequest';
 import { AuthenticatedTemplate, UnauthenticatedTemplate, useAccount, useMsal, useMsalAuthentication } from '@azure/msal-react';
 import React, { useEffect, useMemo } from 'react';
-
-interface forecast {
-    date: string
-    temperatureC: string
-    temperatureF: string
-    summary: string
-}
+import { Feed } from './models/feed';
 
 const App = (props: {}) => {
     //const displayName = App.name;
 
-    const [forecasts, setForecasts] = React.useState<forecast[]>([])
+    const [feeds, setFeeds] = React.useState<Feed[]>([])
     const [loading, setLoading] = React.useState(true)
+    const [token, setToken] = React.useState<string>()
 
     const scopes = useMemo(() => ["api://da9b08df-deb6-4670-9d89-609763af4b13/access_as_user"], [])
 
@@ -38,28 +32,21 @@ const App = (props: {}) => {
                 })
 
                 if (loginResponse) {
-                    const response = await fetch('weatherforecast', {
+                    const response = await fetch('api/feeds', {
                         headers: { Authorization: `Bearer ${loginResponse.accessToken}` }
                     });
                     const data = await response.json();
-                    setForecasts(data)
+                    setFeeds(data)
                     setLoading(false)
+                    setToken(loginResponse.accessToken)
                 }
             }
         })()
     }, [account, instance, scopes])
 
-    /*useEffect(() => {
-        if (!isAuthenticated) return;
-
-        (async () => {
-            
-        })()
-    }, [isAuthenticated])*/
-
     let contents = loading
-        ? <p><em>Loading... Please refresh once the ASP.NET backend has started. See <a href="https://aka.ms/jspsintegrationreact">https://aka.ms/jspsintegrationreact</a> for more details.</em></p>
-        : renderForecastsTable(forecasts);
+        ? <p><em>Loading...</em></p>
+        : renderForecastsTable(feeds);
 
     return (
         <div>
@@ -67,6 +54,8 @@ const App = (props: {}) => {
             <p>This component demonstrates fetching data from the server.</p>
             <AuthenticatedTemplate>
                 <p>Signed in as: {accounts[0]?.username}</p>
+                <button onClick={() => instance.logout()}>Logout</button><br/>
+                <p>{token}</p>
             </AuthenticatedTemplate>
             <UnauthenticatedTemplate>
                 <p>No users are signed in!</p>
@@ -78,24 +67,24 @@ const App = (props: {}) => {
 
 export default App
 
-function renderForecastsTable(forecasts: forecast[]) {
+function renderForecastsTable(feeds: Feed[]) {
     return (
         <table className='table table-striped' aria-labelledby="tabelLabel">
             <thead>
                 <tr>
-                    <th>Date</th>
-                    <th>Temp. (C)</th>
-                    <th>Temp. (F)</th>
-                    <th>Summary</th>
+                    <th>Name</th>
+                    <th>URL</th>
+                    <th>Items</th>
+                    <th>Tags</th>
                 </tr>
             </thead>
             <tbody>
-                {forecasts.map(forecast =>
-                    <tr key={forecast.date}>
-                        <td>{forecast.date}</td>
-                        <td>{forecast.temperatureC}</td>
-                        <td>{forecast.temperatureF}</td>
-                        <td>{forecast.summary}</td>
+                {feeds.map(feed =>
+                    <tr key={feed.id}>
+                        <td>{feed.name}</td>
+                        <td>{feed.url}</td>
+                        <td>{feed.itemCount}</td>
+                        <td>{feed.tags?.join(", ")}</td>
                     </tr>
                 )}
             </tbody>
