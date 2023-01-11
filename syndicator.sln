@@ -3,9 +3,18 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.2.32526.322
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{54A90642-561A-4BB1-A94E-469ADEE60C69}") = "syndicator-frontend", "syndicator-frontend\syndicator-frontend.esproj", "{B08AA9B0-4CD2-4ECB-BB21-22C3F452BCBD}"
+Project("{54A90642-561A-4BB1-A94E-469ADEE60C69}") = "Syndicator.Frontend", "syndicator-frontend\Syndicator.Frontend.esproj", "{B08AA9B0-4CD2-4ECB-BB21-22C3F452BCBD}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "syndicator-backend", "syndicator-backend\syndicator-backend.csproj", "{384A5275-5B0D-4CEE-9D8A-0783893CCB45}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Syndicator.Backend", "syndicator-backend\Syndicator.Backend.csproj", "{384A5275-5B0D-4CEE-9D8A-0783893CCB45}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Syndicator.Functions", "FeedSync\Syndicator.Functions.csproj", "{46EDF6CE-9F30-45DA-8754-21320677E68E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Syndicator.Models", "Syndicator.Models\Syndicator.Models.csproj", "{04FCDE39-9FD9-4FB6-BFD3-84602538072E}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution files", "Solution files", "{6DE15D65-DD30-458D-AE0B-2000E497C725}"
+	ProjectSection(SolutionItems) = preProject
+		.gitignore = .gitignore
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -23,6 +32,14 @@ Global
 		{384A5275-5B0D-4CEE-9D8A-0783893CCB45}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{384A5275-5B0D-4CEE-9D8A-0783893CCB45}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{384A5275-5B0D-4CEE-9D8A-0783893CCB45}.Release|Any CPU.Build.0 = Release|Any CPU
+		{46EDF6CE-9F30-45DA-8754-21320677E68E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{46EDF6CE-9F30-45DA-8754-21320677E68E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{46EDF6CE-9F30-45DA-8754-21320677E68E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{46EDF6CE-9F30-45DA-8754-21320677E68E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{04FCDE39-9FD9-4FB6-BFD3-84602538072E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{04FCDE39-9FD9-4FB6-BFD3-84602538072E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{04FCDE39-9FD9-4FB6-BFD3-84602538072E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{04FCDE39-9FD9-4FB6-BFD3-84602538072E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

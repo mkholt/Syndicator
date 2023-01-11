@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/0.5.26-alpha">
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/0.5.66-alpha">
   <PropertyGroup Label="Globals">
     <ProjectGuid>b08aa9b0-4cd2-4ecb-bb21-22c3f452bcbd</ProjectGuid>
   </PropertyGroup>
