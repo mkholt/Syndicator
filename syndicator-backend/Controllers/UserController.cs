@@ -1,10 +1,14 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Identity.Web.Resource;
+using Syndicator.Models.DTO;
 using syndicator_backend.Extensions;
 
 namespace syndicator_backend.Controllers
 {
+    /// <summary>
+    /// Authentication related endpoints
+    /// </summary>
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
@@ -17,9 +21,9 @@ namespace syndicator_backend.Controllers
         /// </summary>
         /// <returns></returns>
         [HttpGet]
-        public ActionResult<DTO.User> WhoAmI()
+        public ActionResult<User> WhoAmI()
         {
-            return new DTO.User
+            return new User
             {
                 Name = HttpContext?.User?.Name() ?? string.Empty,
                 Username = HttpContext?.User.Username() ?? String.Empty

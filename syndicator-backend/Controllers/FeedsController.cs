@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web.Resource;
-using syndicator_backend.DTO;
+using Syndicator.Models.DTO;
 using syndicator_backend.Extensions;
 using syndicator_backend.Services;
 using LinqKit;
@@ -11,6 +11,9 @@ using LinqKit;
 
 namespace syndicator_backend.Controllers
 {
+    /// <summary>
+    /// Interact with Feeds
+    /// </summary>
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]

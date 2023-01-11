@@ -1,4 +1,4 @@
-﻿namespace syndicator_backend.DTO
+﻿namespace Syndicator.Models.DTO
 {
     public class Item
     {

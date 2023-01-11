@@ -2,13 +2,13 @@
 
 namespace syndicator_backend.Extensions
 {
-    public static class QueryableExtensions
+    internal static class QueryableExtensions
     {
-        public static IQueryable<Item> Filter(this IQueryable<Item> query, DTO.ItemFilter? filter) =>
+        public static IQueryable<Item> Filter(this IQueryable<Item> query, Syndicator.Models.DTO.ItemFilter? filter) =>
             filter switch
             {
-                DTO.ItemFilter.Unread => query.Where(f => f.Unread),
-                DTO.ItemFilter.Starred => query.Where(f => f.Starred),
+                Syndicator.Models.DTO.ItemFilter.Unread => query.Where(f => f.Unread),
+                Syndicator.Models.DTO.ItemFilter.Starred => query.Where(f => f.Starred),
                 _ => query
             };
     }

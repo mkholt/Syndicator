@@ -3,9 +3,9 @@ using LinqKit;
 
 namespace syndicator_backend.Extensions
 {
-    public static class Converters
+    internal static class Converters
     {
-        public static Expression<Func<Models.Feed, DTO.Feed>> FeedToDto(bool includeItems) => (f) => new()
+        public static Expression<Func<Models.Feed, Syndicator.Models.DTO.Feed>> FeedToDto(bool includeItems) => (f) => new()
         {
             Id = f.FeedId,
             Name = f.Name,
@@ -15,7 +15,7 @@ namespace syndicator_backend.Extensions
             Tags = f.Tags.Select(t => t.Name).ToList()
         };
 
-        public static Expression<Func<Models.Item, DTO.Item>> ItemToDto() => (i) => new()
+        public static Expression<Func<Models.Item, Syndicator.Models.DTO.Item>> ItemToDto() => (i) => new()
         {
             ItemId = i.ItemId,
             Author = i.Author,
@@ -30,7 +30,7 @@ namespace syndicator_backend.Extensions
             UpdateTime = i.UpdateTime
         };
 
-        public static Expression<Func<Models.Tag, DTO.Tag>> TagToDto() => (t) => new()
+        public static Expression<Func<Models.Tag, Syndicator.Models.DTO.Tag>> TagToDto() => (t) => new()
         {
             Id = t.Id,
             Name = t.Name,

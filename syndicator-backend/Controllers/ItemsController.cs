@@ -3,11 +3,15 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web.Resource;
+using Syndicator.Models.DTO;
 using syndicator_backend.Extensions;
 using syndicator_backend.Services;
 
 namespace syndicator_backend.Controllers
 {
+    /// <summary>
+    /// Get and Update items
+    /// </summary>
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
@@ -28,7 +32,7 @@ namespace syndicator_backend.Controllers
 
         // GET: api/Items
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<DTO.Item>>> GetItems(DTO.ItemFilter? filter = null)
+        public async Task<ActionResult<IEnumerable<Item>>> GetItems(ItemFilter? filter = null)
         {
             return await Items
                 .Filter(filter)
@@ -40,7 +44,7 @@ namespace syndicator_backend.Controllers
 
         // GET: api/Items/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<DTO.Item>> GetItem(int id)
+        public async Task<ActionResult<Item>> GetItem(int id)
         {
             var item = await Items
                 .Where(i => i.ItemId == id)
@@ -48,7 +52,7 @@ namespace syndicator_backend.Controllers
                 .Select(i => Converters.ItemToDto().Invoke(i))
                 .FirstOrDefaultAsync();
 
-            return item ?? (ActionResult<DTO.Item>)NotFound();
+            return item ?? (ActionResult<Item>)NotFound();
         }
 
         [HttpPatch("{id}/read")]

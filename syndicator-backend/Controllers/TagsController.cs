@@ -1,14 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
-using LinqKit;
+﻿using LinqKit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web.Resource;
-using syndicator_backend.DTO;
+using Syndicator.Models.DTO;
 using syndicator_backend.Extensions;
 using syndicator_backend.Services;
 

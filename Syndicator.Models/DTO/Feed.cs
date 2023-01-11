@@ -1,4 +1,4 @@
-﻿namespace syndicator_backend.DTO
+﻿namespace Syndicator.Models.DTO
 {
     public class Feed
     {
@@ -10,8 +10,8 @@
 
         public int ItemCount { get; set; }
 
-        public List<Item> Items { get; set;  } = new();
+        public List<Item> Items { get; set; } = new();
 
-        public List<string> Tags { get; set;  } = new();
+        public List<string> Tags { get; set; } = new();
     }
 }

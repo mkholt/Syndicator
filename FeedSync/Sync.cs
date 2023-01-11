@@ -7,6 +7,7 @@ using Azure.Identity;
 using Microsoft.Azure.WebJobs;
 using Microsoft.Azure.WebJobs.Host;
 using Microsoft.Extensions.Logging;
+using Syndicator.Models.DTO;
 
 namespace FeedSync
 {
@@ -32,7 +33,9 @@ namespace FeedSync
 
             log.LogInformation("Got token, getting feeds");
             _client.DefaultRequestHeaders.Authorization = new("Bearer", token.ToString());
-            _client.GetFromJsonAsync("https://localhost:5001/api/feeds")
+            var feeds = await _client.GetFromJsonAsync<Feed[]>("https://localhost:5001/api/feeds");
+
+            log.LogInformation($"Found {feeds.Length} feeds");
         }
     }
 }
