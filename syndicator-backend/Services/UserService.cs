@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Syndicator.Backend.Extensions;
 using Syndicator.Backend.Models;
+using Syndicator.Backend.Security;
 
 namespace Syndicator.Backend.Services
 {
@@ -15,11 +16,14 @@ namespace Syndicator.Backend.Services
             _httpContext = httpContext;
         }
 
+        public bool IsAdmin => _httpContext.HttpContext?.User?.IsInRole(AppRole.Administrators) ?? false;
+
         public string Username => _httpContext.HttpContext?.User?.Username() ?? throw new Exception("Cannot find username in HttpContext");
 
         private int? _userId;
-        public async Task<int> GetUserId()
+        public async Task<int?> GetUserId(int? adminUserId)
         {
+            if (IsAdmin) return adminUserId;
             if (_userId is not null) return _userId.Value;
 
             _userId = await _dbContext.Users.Where(u => u.Email == Username).Select(u => u.Id).FirstOrDefaultAsync();
@@ -42,6 +46,6 @@ namespace Syndicator.Backend.Services
         }
 
         public IQueryable<TEntity> Owned<TEntity>(IQueryable<TEntity> entities) where TEntity : class, IUserOwned
-            => entities.Include(e => e.User).Where(e => e.User.Email == Username);
+            => IsAdmin ? entities : entities.Include(e => e.User).Where(e => e.User.Email == Username);
     }
 }

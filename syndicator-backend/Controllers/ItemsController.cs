@@ -2,8 +2,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Identity.Web.Resource;
 using Syndicator.Backend.Extensions;
+using Syndicator.Backend.Security;
 using Syndicator.Backend.Services;
 using Syndicator.Models.DTO;
 
@@ -15,7 +15,7 @@ namespace Syndicator.Backend.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    [RequiredScope(RequiredScopesConfigurationKey = "AzureAd:Scopes")]
+    [Authorize(Policy = AuthorizationPolicies.UserRequired)]
     [Produces("application/json")]
     public class ItemsController : ControllerBase
     {
@@ -32,11 +32,12 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/Items
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Item>>> GetItems(ItemFilter? filter = null)
+        public async Task<ActionResult<IEnumerable<Item>>> GetItems(ItemFilter? filter = null, int? count = null)
         {
             return await Items
                 .Filter(filter)
                 .OrderBy(i => i.Datetime)
+                .Take(count ?? int.MaxValue)
                 .AsExpandable()
                 .Select(i => Converters.ItemToDto().Invoke(i))
                 .ToListAsync();

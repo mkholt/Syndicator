@@ -14,7 +14,7 @@ namespace Syndicator.Backend.Services
             _userService = userService;
         }
 
-        public async Task<List<Models.Tag>> GetTagsByName(List<string> names, bool createMissing = false)
+        public async Task<List<Models.Tag>> GetTagsByName(int userId, List<string> names, bool createMissing = false)
         {
             var trimmed = names.ConvertAll(n => n.Trim());
             if (trimmed.Count == 0)
@@ -30,7 +30,6 @@ namespace Syndicator.Backend.Services
             }
 
             var found = existing.Select(e => e.Name);
-            var userId = await _userService.GetUserId();
 
             var missing = trimmed.Except(found).Select(t => new Models.Tag
             {

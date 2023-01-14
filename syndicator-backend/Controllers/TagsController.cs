@@ -96,7 +96,7 @@ namespace Syndicator.Backend.Controllers
         // POST: api/Tags
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPost]
-        public async Task<ActionResult<Tag>> PostTag(Tag tag)
+        public async Task<ActionResult<Tag>> PostTag(Tag tag, int? userId)
         {
             if (!TagService.IsValidColor(tag.Color))
             {
@@ -113,10 +113,13 @@ namespace Syndicator.Backend.Controllers
                 return BadRequest("Missing required parameter Color");
             }
 
+            var ownerId = await _userService.GetUserId(userId);
+            if (ownerId is null) return BadRequest("Could not identify user id");
+
             var tagEntity = new Models.Tag
             {
                 Name = tag.Name,
-                UserId = await _userService.GetUserId(),
+                UserId = ownerId.Value,
                 Color = tag.Color
             };
 
