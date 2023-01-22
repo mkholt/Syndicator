@@ -1,6 +1,7 @@
 ﻿using LinqKit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Syndicator.Backend.Extensions;
 using Syndicator.Backend.Security;
 using Syndicator.Backend.Services;
@@ -37,24 +38,25 @@ namespace Syndicator.Backend.Controllers
         /// Updates all known feeds
         /// </summary>
         [HttpPut]
-        public async Task<IEnumerable<SyncStatus>> SyncAll() =>
+        public async Task<IEnumerable<SyncStatus>> SyncAll([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SyncOptions? syncOptions = null) =>
             await Task.WhenAll(
                 Feeds
                 .ToList()
-                .Select(f => _syncService.SyncFeed(f)));
+                .Select(f => _syncService.SyncFeed(f, syncOptions)));
 
         /// <summary>
         /// Update the feed by ID
         /// </summary>
         /// <param name="feedId"></param>
+        /// <param name="syncOptions"></param>
         /// <exception cref="NotImplementedException"></exception>
         [HttpPut("feed/{feedId}")]
-        public async Task<ActionResult<SyncStatus>> SyncFeed(int feedId)
+        public async Task<ActionResult<SyncStatus>> SyncFeed(int feedId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SyncOptions? syncOptions = null)
         {
             var feed = Feeds.Where(f => f.Id == feedId).FirstOrDefault();
             if (feed is null) return NotFound();
 
-            return await _syncService.SyncFeed(feed);
+            return await _syncService.SyncFeed(feed, syncOptions);
         }
     }
 }

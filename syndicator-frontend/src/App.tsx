@@ -48,7 +48,10 @@ const App = (props: {}) => {
     const onUpdate = React.useCallback(async () => {
         const response = await fetch('api/sync', {
             method: 'PUT',
-            headers: { Authorization: `Bearer ${token}` }
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            }
         });
 
         var data = await response.text()
