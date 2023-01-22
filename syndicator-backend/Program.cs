@@ -6,7 +6,6 @@ using Microsoft.OpenApi.Models;
 using Syndicator.Backend;
 using Syndicator.Backend.Security;
 using Syndicator.Backend.Services;
-using Syndicator.Functions.Sync;
 using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -75,6 +74,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<UserService, UserService>();
 builder.Services.AddScoped<TagService, TagService>();
 builder.Services.AddScoped<ISyncService, SyncService>();
+builder.Services.AddScoped<ImageService, ImageService>();
 
 builder.Services.AddSingleton<HtmlSanitizer, HtmlSanitizer>();
 

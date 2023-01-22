@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using Syndicator.Backend.Extensions;
 using Syndicator.Backend.Security;
 using Syndicator.Backend.Services;
-using Syndicator.Functions.Sync;
 using Syndicator.Models.DTO;
 
 namespace Syndicator.Backend.Controllers

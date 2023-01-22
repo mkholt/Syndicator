@@ -1,6 +1,6 @@
 ﻿using Syndicator.Models.DTO;
 
-namespace Syndicator.Functions.Sync
+namespace Syndicator.Backend.Services
 {
     public interface ISyncService
     {

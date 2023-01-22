@@ -35,7 +35,7 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/<FeedController>
         [HttpGet]
-        public async Task<List<Models.DTO.Feed>> GetFeeds() =>
+        public async Task<List<Feed>> GetFeeds() =>
             await Feeds
                 .OrderBy(f => f.Name)
                 .AsExpandable()
@@ -44,8 +44,11 @@ namespace Syndicator.Backend.Controllers
 
         // POST api/<FeedController>
         [HttpPost]
-        public async Task<ActionResult<Models.DTO.Feed>> CreateFeed([FromBody] Models.DTO.Feed newFeed)
+        public async Task<ActionResult<Feed>> CreateFeed([FromBody] Feed newFeed)
         {
+            if (newFeed.Name is null) return BadRequest("Missing feed name");
+            if (newFeed.Url is null) return BadRequest("Missing feed URL");
+
             var ownerId = await _userService.GetUserId();
             if (ownerId is null) return BadRequest("Could not identify user id");
 
@@ -67,19 +70,19 @@ namespace Syndicator.Backend.Controllers
 
         // GET api/<FeedController>/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Models.DTO.Feed>> GetFeed(int id)
+        public async Task<ActionResult<Feed>> GetFeed(int id)
         {
             var feed = await Feeds
                 .AsExpandable()
                 .Select(f => Converters.FeedToDto(true).Invoke(f))
                 .FirstOrDefaultAsync(f => f.Id == id);
 
-            return feed ?? (ActionResult<Models.DTO.Feed>)NotFound();
+            return feed ?? (ActionResult<Feed>)NotFound();
         }
 
         // PUT api/<FeedController>/5
         [HttpPatch("{id}")]
-        public async Task<ActionResult> UpdateFeed(int id, [FromBody] Models.DTO.Feed feedDiff)
+        public async Task<ActionResult> UpdateFeed(int id, [FromBody] Feed feedDiff)
         {
             var feed = await GetFeedById(id);
             if (feed is null) return NotFound();
@@ -116,7 +119,7 @@ namespace Syndicator.Backend.Controllers
         }
 
         [HttpGet("{id}/items")]
-        public async Task<List<Models.DTO.Item>> GetItems(int id, ItemFilter? filter) =>
+        public async Task<List<Item>> GetItems(int id, ItemFilter? filter) =>
             await _userService.Owned(_context.Items)
                 .Where(i => i.FeedId == id)
                 .Filter(filter)
