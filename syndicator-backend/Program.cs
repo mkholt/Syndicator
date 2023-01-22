@@ -1,3 +1,4 @@
+using Ganss.Xss;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Identity.Web;
@@ -74,6 +75,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<UserService, UserService>();
 builder.Services.AddScoped<TagService, TagService>();
 builder.Services.AddScoped<ISyncService, SyncService>();
+
+builder.Services.AddSingleton<HtmlSanitizer, HtmlSanitizer>();
 
 builder.Services.AddHttpClient();
 

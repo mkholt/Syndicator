@@ -6,6 +6,7 @@ using Syndicator.Backend;
 using System.Text;
 using System.Security.Cryptography;
 using LinqKit;
+using Ganss.Xss;
 
 namespace Syndicator.Functions.Sync
 {
@@ -13,12 +14,14 @@ namespace Syndicator.Functions.Sync
     {
         private readonly UserService _userService;
         private readonly SyndicatorContext _context;
+        private readonly HtmlSanitizer _sanitizer;
         private readonly ILogger<SyncService> _log;
 
-        public SyncService(UserService userService, SyndicatorContext context, ILogger<SyncService> log)
+        public SyncService(UserService userService, SyndicatorContext context, HtmlSanitizer sanitizer, ILogger<SyncService> log)
         {
             _userService = userService;
             _context = context;
+            _sanitizer = sanitizer;
             _log = log;
         }
 
@@ -62,28 +65,26 @@ namespace Syndicator.Functions.Sync
             return newItems.Length;
         }
 
-        private static IEnumerable<Models.DB.Item> ReadFeed(int feedId, string feedUrl, int userId)
+        private IEnumerable<Models.DB.Item> ReadFeed(int feedId, string feedUrl, int userId)
         {
             using var reader = XmlReader.Create(feedUrl);
             var remote = SyndicationFeed.Load(reader);
             return remote.Items.Select(i => MapItem(feedId, i, userId));
         }
 
-        private static Models.DB.Item MapItem(int feedId, SyndicationItem i, int userId)
+        private Models.DB.Item MapItem(int feedId, SyndicationItem i, int userId)
         {
             return new Models.DB.Item
             {
                 FeedId = feedId,
                 UserId = userId,
+                Unread = true,
                 Title = i.Title.Text,
-                Author = string.Join(", ", i.Authors?.Select(a => a.Name) ?? Enumerable.Empty<string>()),
+                Author = GetAuthor(i.Authors),
                 Content = ReadContent(i.Content),
                 Datetime = i.PublishDate.UtcDateTime,
                 UpdateTime = i.LastUpdatedTime.UtcDateTime,
-                Link = i.Links.FirstOrDefault()?.Uri.ToString() ?? "",
-                Icon = "",
-                Thumbnail = "",
-                Unread = true,
+                Link = GetLink(i.Links),
                 UniqueId = GetId(i)
             };
         }
@@ -115,10 +116,25 @@ namespace Syndicator.Functions.Sync
             return builder.ToString();
         }
 
-        private static string ReadContent(SyndicationContent content)
+        private static string? GetLink(IEnumerable<SyndicationLink> links) => links.FirstOrDefault()?.Uri.ToString();
+
+        private static string? GetAuthor(IEnumerable<SyndicationPerson> authors)
         {
+            var author = authors.FirstOrDefault();
+            if (author is null) return null;
+
+            if (!string.IsNullOrWhiteSpace(author.Name)) return author.Name;
+            if (!string.IsNullOrWhiteSpace(author.Email)) return author.Email;
+
+            return null;
+        }
+
+        private string? ReadContent(SyndicationContent? content)
+        {
+            if (content is null) return null;
+
             if (content is TextSyndicationContent textContent)
-                return Sanitize(textContent.Text);
+                return _sanitizer.Sanitize(textContent.Text);
 
             if (content is UrlSyndicationContent urlContent)
                 return urlContent.Url.ToString();
@@ -126,9 +142,7 @@ namespace Syndicator.Functions.Sync
             if (content is XmlSyndicationContent)
                 return "Unhandled XmlContent";
 
-            return string.Empty;
+            return null;
         }
-
-        private static string Sanitize(string content) { return content; }
     }
 }

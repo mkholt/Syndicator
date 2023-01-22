@@ -10,19 +10,15 @@
 
         public string Title { get; set; }
 
-        public string Content { get; set; }
+        public string? Content { get; set; }
 
-        public string Thumbnail { get; set; }
+        public string? Link { get; set; }
 
-        public string Icon { get; set; }
+        public string? Author { get; set; }
 
         public bool Unread { get; set; }
 
         public bool Starred { get; set; }
-
-        public string Link { get; set; }
-
-        public string Author { get; set; }
     }
 
     public enum ItemFilter

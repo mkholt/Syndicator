@@ -11,6 +11,7 @@ namespace Syndicator.Backend.Extensions
             Id = f.FeedId,
             Name = f.Name,
             Url = f.URL,
+            Icon = f.Icon,
             ItemCount = f.Items.Count,
             Items = includeItems ? f.Items.Select(i => ItemToDto().Invoke(i)).ToList() : new(),
             Tags = f.Tags.Select(t => t.Name).ToList()
@@ -22,10 +23,8 @@ namespace Syndicator.Backend.Extensions
             Author = i.Author,
             Content = i.Content,
             Datetime = i.Datetime,
-            Icon = i.Icon,
             Link = i.Link,
             Starred = i.Starred,
-            Thumbnail = i.Thumbnail,
             Title = i.Title,
             Unread = i.Unread,
             UpdateTime = i.UpdateTime
