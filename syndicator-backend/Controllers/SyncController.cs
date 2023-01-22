@@ -17,7 +17,7 @@ namespace Syndicator.Backend.Controllers
     [Produces("application/json")]
     public class SyncController : ControllerBase
     {
-        private readonly ISyncService _syncService;
+        private readonly SyncService _syncService;
         private readonly SyndicatorContext _context;
         private readonly UserService _userService;
 
@@ -26,7 +26,7 @@ namespace Syndicator.Backend.Controllers
                 .AsExpandable()
                 .Select(f => Converters.FeedToDto(false).Invoke(f));
 
-        public SyncController(ISyncService syncService, SyndicatorContext context, UserService userService)
+        public SyncController(SyncService syncService, SyndicatorContext context, UserService userService)
         {
             _context = context;
             _syncService = syncService;

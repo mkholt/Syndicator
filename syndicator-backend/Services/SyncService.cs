@@ -5,30 +5,27 @@ using System.Text;
 using System.Security.Cryptography;
 using LinqKit;
 using Ganss.Xss;
-using Microsoft.EntityFrameworkCore;
 
 namespace Syndicator.Backend.Services
 {
-    internal class SyncService : ISyncService
+    public class SyncService
     {
         private readonly UserService _userService;
         private readonly SyndicatorContext _context;
         private readonly HtmlSanitizer _sanitizer;
-        private readonly HttpClient _httpClient;
         private readonly ImageService _imageHandler;
         private readonly ILogger<SyncService> _log;
 
-        public SyncService(UserService userService, SyndicatorContext context, HtmlSanitizer sanitizer, ILogger<SyncService> log, IHttpClientFactory httpClientFactory, ImageService imageHandler)
+        public SyncService(UserService userService, SyndicatorContext context, HtmlSanitizer sanitizer, ILogger<SyncService> log, ImageService imageHandler)
         {
             _userService = userService;
             _context = context;
             _sanitizer = sanitizer;
             _log = log;
-            _httpClient = httpClientFactory.CreateClient();
             _imageHandler = imageHandler;
         }
 
-        public async Task<SyncStatus> SyncFeed(Feed feed)
+        public async Task<SyncStatus> SyncFeed(Feed feed, SyncOptions? options = null)
         {
             _log.LogInformation("Syncing feed ({id}) \"{name}\": {url}", feed.Id, feed.Name, feed.Url);
 
@@ -39,7 +36,7 @@ namespace Syndicator.Backend.Services
 
             try
             {
-                var items = await ReadFeed(feed.Id, feed.Url, userId.Value, feed.Icon);
+                var items = await ReadFeed(feed.Id, feed.Url, userId.Value, feed.Icon, options);
                 var count = await SaveItems(feed, items);
 
                 _log.LogInformation("Added {count} items for feed {id}", count, feed.Id);
@@ -69,12 +66,15 @@ namespace Syndicator.Backend.Services
             return newItems.Length;
         }
 
-        private async Task<IEnumerable<Models.DB.Item>> ReadFeed(int feedId, string feedUrl, int userId, string? feedIcon)
+        private async Task<IEnumerable<Models.DB.Item>> ReadFeed(int feedId, string feedUrl, int userId, string? feedIcon, SyncOptions? options)
         {
             using var reader = XmlReader.Create(feedUrl);
             var remoteFeed = SyndicationFeed.Load(reader);
 
-            if (feedIcon is null) await UpdateFeedIcon(feedId, remoteFeed);
+            if (feedIcon is null || options?.RefreshImage == true)
+            {
+                await UpdateFeedIcon(feedId, remoteFeed);
+            }
 
             return remoteFeed.Items.Select(i => MapItem(feedId, i, userId));
         }
@@ -159,5 +159,10 @@ namespace Syndicator.Backend.Services
             if (!updated) updated = await _imageHandler.UpdateIconByFavicon(feedId, GetLink(feed.Links));
             if (!updated) await _imageHandler.UpdateIconByFavicon(feedId, feed.BaseUri.ToString());
         }
+    }
+
+    public class SyncOptions
+    {
+        public bool RefreshImage { get; set; }
     }
 }

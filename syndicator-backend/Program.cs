@@ -1,4 +1,5 @@
 using Ganss.Xss;
+using LinqKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Identity.Web;
@@ -16,7 +17,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .EnableTokenAcquisitionToCallDownstreamApi()
             .AddMicrosoftGraph(builder.Configuration.GetSection("MicrosoftGraph"))
             .AddInMemoryTokenCaches();
-
 
 // The following lines code instruct the asp.net core middleware to use the data in the "roles" claim in the Authorize attribute and User.IsInrole()
 // See https://docs.microsoft.com/aspnet/core/security/authorization/roles?view=aspnetcore-2.2 for more info.
@@ -71,10 +71,10 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddDbContext<SyndicatorContext>();
 builder.Services.AddHttpContextAccessor();
 
-builder.Services.AddScoped<UserService, UserService>();
-builder.Services.AddScoped<TagService, TagService>();
-builder.Services.AddScoped<ISyncService, SyncService>();
-builder.Services.AddScoped<ImageService, ImageService>();
+// Register all service types
+typeof(Program).Assembly.GetTypes()
+    .Where(s => s.Namespace == typeof(SyncService).Namespace && s.Name.EndsWith("Service") && !s.IsInterface)
+    .ForEach(s => builder.Services.Add(new ServiceDescriptor(s, s, ServiceLifetime.Scoped)));
 
 builder.Services.AddSingleton<HtmlSanitizer, HtmlSanitizer>();
 
