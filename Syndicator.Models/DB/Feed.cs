@@ -1,4 +1,4 @@
-﻿namespace Syndicator.Backend.Models
+﻿namespace Syndicator.Models.DB
 {
     public class Feed : IUserOwned
     {
@@ -11,6 +11,8 @@
         public string? Name { get; set; }
 
         public string? URL { get; set; }
+
+        public List<SyncStatus> Status { get; set; } = new();
 
         public List<Item> Items { get; } = new();
 

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web.Resource;
 using Syndicator.Backend.Extensions;
 using Syndicator.Backend.Services;
+using Syndicator.Models.DB;
 using Syndicator.Models.DTO;
 
 namespace Syndicator.Backend.Controllers
@@ -20,7 +21,7 @@ namespace Syndicator.Backend.Controllers
         private readonly UserService _userService;
         private readonly TagService _tagService;
 
-        private IQueryable<Models.Tag> Tags => _userService.Owned(_context.Tags);
+        private IQueryable<Models.DB.Tag> Tags => _userService.Owned(_context.Tags);
 
         public TagsController(SyndicatorContext context, UserService userService, TagService tagService)
         {
@@ -31,7 +32,7 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/Tags
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Tag>>> GetTags()
+        public async Task<ActionResult<IEnumerable<Models.DTO.Tag>>> GetTags()
         {
             return await Tags
                 .AsExpandable()
@@ -41,7 +42,7 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/Tags/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Tag>> GetTag(int id)
+        public async Task<ActionResult<Models.DTO.Tag>> GetTag(int id)
         {
             var tag = await Tags
                 .Where(t => t.Id == id)
@@ -49,13 +50,13 @@ namespace Syndicator.Backend.Controllers
                 .Select(t => Converters.TagToDto().Invoke(t))
                 .FirstOrDefaultAsync();
 
-            return tag ?? (ActionResult<Tag>)NotFound();
+            return tag ?? (ActionResult<Models.DTO.Tag>)NotFound();
         }
 
         // PUT: api/Tags/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPatch("{id}")]
-        public async Task<IActionResult> PutTag(int id, Tag tagDiff)
+        public async Task<IActionResult> PutTag(int id, Models.DTO.Tag tagDiff)
         {
             var tag = await Tags
                 .Where(t => t.Id == id)
@@ -96,7 +97,7 @@ namespace Syndicator.Backend.Controllers
         // POST: api/Tags
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPost]
-        public async Task<ActionResult<Tag>> PostTag(Tag tag, int? userId)
+        public async Task<ActionResult<Models.DTO.Tag>> PostTag(Models.DTO.Tag tag, int? userId)
         {
             if (!TagService.IsValidColor(tag.Color))
             {
@@ -116,7 +117,7 @@ namespace Syndicator.Backend.Controllers
             var ownerId = await _userService.GetUserId(userId);
             if (ownerId is null) return BadRequest("Could not identify user id");
 
-            var tagEntity = new Models.Tag
+            var tagEntity = new Models.DB.Tag
             {
                 Name = tag.Name,
                 UserId = ownerId.Value,

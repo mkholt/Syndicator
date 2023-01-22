@@ -1,11 +1,11 @@
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
-using Azure.Core;
-using Azure.Identity;
 using Microsoft.Azure.WebJobs;
 using Microsoft.Extensions.Logging;
+using Syndicator.Functions.Sync;
 using Syndicator.Models.DTO;
 
 namespace FeedSync
@@ -13,10 +13,12 @@ namespace FeedSync
     public class Sync
     {
         private readonly HttpClient _client;
+        private readonly IAuthService _authService;
 
-        public Sync(IHttpClientFactory httpClientFactory)
+        public Sync(IHttpClientFactory httpClientFactory, IAuthService authService)
         {
             _client = httpClientFactory.CreateClient();
+            _authService = authService;
         }
 
 
@@ -25,16 +27,16 @@ namespace FeedSync
         {
             log.LogInformation($"{nameof(Sync)} function executed at: {DateTime.Now}");
 
-            log.LogInformation("Authenticating");
-            var creds = new DefaultAzureCredential();
-            var ctx = new TokenRequestContext(new[] { "api://da9b08df-deb6-4670-9d89-609763af4b13/.default" });
-            var token = await creds.GetTokenAsync(ctx);
-
-            log.LogInformation("Got token, getting feeds");
-            _client.DefaultRequestHeaders.Authorization = new("Bearer", token.Token);
-            var feeds = await _client.GetFromJsonAsync<Feed[]>("https://localhost:5001/api/feeds");
-
-            log.LogInformation($"Found {feeds.Length} feeds");
+            await _authService.AddAuth(_client, log);
+            log.LogInformation("Got token, triggering sync");
+            var resp = await _client.PutAsync("https://localhost:5001/api/sync", null);
+            if (resp.IsSuccessStatusCode)
+            {
+                log.LogInformation("Sync started");
+            } else
+            {
+                log.LogError("Sync failed: " + resp.StatusCode + " " + (await resp.Content?.ReadAsStringAsync()));
+            }
         }
     }
 }

@@ -1,8 +1,10 @@
-﻿namespace Syndicator.Backend.Models
+﻿namespace Syndicator.Models.DB
 {
     public class Item : IUserOwned
     {
         public int ItemId { get; set; }
+
+        public string UniqueId { get; set; }
 
         public DateTime Datetime { get; set; }
 

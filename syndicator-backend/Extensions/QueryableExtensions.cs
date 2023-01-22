@@ -1,8 +1,10 @@
-﻿namespace Syndicator.Backend.Extensions
+﻿using Syndicator.Models.DB;
+
+namespace Syndicator.Backend.Extensions
 {
     internal static class QueryableExtensions
     {
-        public static IQueryable<Models.Item> Filter(this IQueryable<Models.Item> query, Syndicator.Models.DTO.ItemFilter? filter) =>
+        public static IQueryable<Item> Filter(this IQueryable<Item> query, Syndicator.Models.DTO.ItemFilter? filter) =>
             filter switch
             {
                 Syndicator.Models.DTO.ItemFilter.Unread => query.Where(f => f.Unread),

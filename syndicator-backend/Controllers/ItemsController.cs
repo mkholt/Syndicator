@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Syndicator.Backend.Extensions;
 using Syndicator.Backend.Security;
 using Syndicator.Backend.Services;
+using Syndicator.Models.DB;
 using Syndicator.Models.DTO;
 
 namespace Syndicator.Backend.Controllers
@@ -22,7 +23,7 @@ namespace Syndicator.Backend.Controllers
         private readonly SyndicatorContext _context;
         private readonly UserService _userService;
 
-        private IQueryable<Models.Item> Items => _userService.Owned(_context.Items);
+        private IQueryable<Models.DB.Item> Items => _userService.Owned(_context.Items);
 
         public ItemsController(SyndicatorContext context, UserService userService)
         {
@@ -32,7 +33,7 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/Items
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Item>>> GetItems(ItemFilter? filter = null, int? count = null)
+        public async Task<ActionResult<IEnumerable<Models.DTO.Item>>> GetItems(ItemFilter? filter = null, int? count = null)
         {
             return await Items
                 .Filter(filter)
@@ -45,7 +46,7 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/Items/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Item>> GetItem(int id)
+        public async Task<ActionResult<Models.DTO.Item>> GetItem(int id)
         {
             var item = await Items
                 .Where(i => i.ItemId == id)
@@ -53,7 +54,7 @@ namespace Syndicator.Backend.Controllers
                 .Select(i => Converters.ItemToDto().Invoke(i))
                 .FirstOrDefaultAsync();
 
-            return item ?? (ActionResult<Item>)NotFound();
+            return item ?? (ActionResult<Models.DTO.Item>)NotFound();
         }
 
         [HttpPatch("{id}/read")]

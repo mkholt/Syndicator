@@ -5,6 +5,7 @@ using Microsoft.OpenApi.Models;
 using Syndicator.Backend;
 using Syndicator.Backend.Security;
 using Syndicator.Backend.Services;
+using Syndicator.Functions.Sync;
 using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,7 +30,7 @@ builder.Services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.Authentic
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(AuthorizationPolicies.AdministratorRequired, policy => policy.RequireRole(AppRole.Administrators));
-    options.AddPolicy(AuthorizationPolicies.UserRequired, policy => policy.RequireRole(AppRole.User, AppRole.Administrators));
+    options.AddPolicy(AuthorizationPolicies.UserRequired, policy => policy.RequireRole(AppRole.User));
 });
 
 builder.Services.AddControllers();
@@ -69,8 +70,12 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddDbContext<SyndicatorContext>();
 builder.Services.AddHttpContextAccessor();
+
 builder.Services.AddScoped<UserService, UserService>();
 builder.Services.AddScoped<TagService, TagService>();
+builder.Services.AddScoped<ISyncService, SyncService>();
+
+builder.Services.AddHttpClient();
 
 var app = builder.Build();
 

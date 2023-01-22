@@ -1,5 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Syndicator.Backend.Models;
+using Syndicator.Models.DB;
 
 namespace Syndicator.Backend
 {
@@ -12,6 +12,8 @@ namespace Syndicator.Backend
         public DbSet<Item> Items { get; set; }
 
         public DbSet<Tag> Tags { get; set; }
+
+        public DbSet<SyncStatus> SyncStatuses { get; set; }
 
         public string DbPath { get; }
 

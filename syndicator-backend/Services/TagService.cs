@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Syndicator.Models.DB;
 using System.Text.RegularExpressions;
 
 namespace Syndicator.Backend.Services
@@ -14,7 +15,7 @@ namespace Syndicator.Backend.Services
             _userService = userService;
         }
 
-        public async Task<List<Models.Tag>> GetTagsByName(int userId, List<string> names, bool createMissing = false)
+        public async Task<List<Tag>> GetTagsByName(int userId, List<string> names, bool createMissing = false)
         {
             var trimmed = names.ConvertAll(n => n.Trim());
             if (trimmed.Count == 0)
@@ -31,7 +32,7 @@ namespace Syndicator.Backend.Services
 
             var found = existing.Select(e => e.Name);
 
-            var missing = trimmed.Except(found).Select(t => new Models.Tag
+            var missing = trimmed.Except(found).Select(t => new Tag
             {
                 Name = t,
                 UserId = userId

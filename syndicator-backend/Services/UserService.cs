@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Syndicator.Backend.Extensions;
-using Syndicator.Backend.Models;
 using Syndicator.Backend.Security;
+using Syndicator.Models.DB;
 
 namespace Syndicator.Backend.Services
 {
@@ -21,7 +21,7 @@ namespace Syndicator.Backend.Services
         public string Username => _httpContext.HttpContext?.User?.Username() ?? throw new Exception("Cannot find username in HttpContext");
 
         private int? _userId;
-        public async Task<int?> GetUserId(int? adminUserId)
+        public async Task<int?> GetUserId(int? adminUserId = null)
         {
             if (IsAdmin) return adminUserId;
             if (_userId is not null) return _userId.Value;

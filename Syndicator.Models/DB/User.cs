@@ -1,4 +1,4 @@
-﻿namespace Syndicator.Backend.Models
+﻿namespace Syndicator.Models.DB
 {
     public class User
     {

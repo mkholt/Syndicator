@@ -9,6 +9,7 @@ const App = (props: {}) => {
     const [feeds, setFeeds] = React.useState<Feed[]>([])
     const [loading, setLoading] = React.useState(true)
     const [token, setToken] = React.useState<string>()
+    const [sync, setSync] = React.useState<string>()
 
     const scopes = useMemo(() => ["api://da9b08df-deb6-4670-9d89-609763af4b13/access_as_user"], [])
 
@@ -44,6 +45,16 @@ const App = (props: {}) => {
         })()
     }, [account, instance, scopes])
 
+    const onUpdate = React.useCallback(async () => {
+        const response = await fetch('api/sync', {
+            method: 'PUT',
+            headers: { Authorization: `Bearer ${token}` }
+        });
+
+        var data = await response.text()
+        setSync(data);
+    }, [token])
+
     let contents = loading
         ? <p><em>Loading...</em></p>
         : renderForecastsTable(feeds);
@@ -54,8 +65,11 @@ const App = (props: {}) => {
             <p>This component demonstrates fetching data from the server.</p>
             <AuthenticatedTemplate>
                 <p>Signed in as: {accounts[0]?.username}</p>
-                <button onClick={() => instance.logout()}>Logout</button><br/>
+                <button onClick={() => instance.logout()}>Logout</button>{` `}
+                <button onClick={onUpdate}>Update feeds</button>
+                <br/>
                 <p>{token}</p>
+                <p>{sync}</p>
             </AuthenticatedTemplate>
             <UnauthenticatedTemplate>
                 <p>No users are signed in!</p>

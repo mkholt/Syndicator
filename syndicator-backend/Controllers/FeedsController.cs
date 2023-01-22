@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Identity.Web.Resource;
 using Syndicator.Models.DTO;
 using LinqKit;
 using Syndicator.Backend.Extensions;
@@ -25,7 +24,7 @@ namespace Syndicator.Backend.Controllers
         private readonly UserService _userService;
         private readonly TagService _tagService;
 
-        private IQueryable<Models.Feed> Feeds => _userService.Owned(_context.Feeds);
+        private IQueryable<Models.DB.Feed> Feeds => _userService.Owned(_context.Feeds);
 
         public FeedsController(SyndicatorContext context, UserService userService, TagService tagService)
         {
@@ -36,7 +35,7 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/<FeedController>
         [HttpGet]
-        public async Task<List<Feed>> GetFeeds() =>
+        public async Task<List<Models.DTO.Feed>> GetFeeds() =>
             await Feeds
                 .OrderBy(f => f.Name)
                 .AsExpandable()
@@ -45,12 +44,12 @@ namespace Syndicator.Backend.Controllers
 
         // POST api/<FeedController>
         [HttpPost]
-        public async Task<ActionResult<Feed>> CreateFeed([FromBody] Feed newFeed, int? userId)
+        public async Task<ActionResult<Models.DTO.Feed>> CreateFeed([FromBody] Models.DTO.Feed newFeed)
         {
-            var ownerId = await _userService.GetUserId(userId);
+            var ownerId = await _userService.GetUserId();
             if (ownerId is null) return BadRequest("Could not identify user id");
 
-            var feedEntity = new Models.Feed
+            var feedEntity = new Models.DB.Feed
             {
                 Name = newFeed.Name,
                 URL = newFeed.Url,
@@ -68,19 +67,19 @@ namespace Syndicator.Backend.Controllers
 
         // GET api/<FeedController>/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Feed>> GetFeed(int id)
+        public async Task<ActionResult<Models.DTO.Feed>> GetFeed(int id)
         {
             var feed = await Feeds
                 .AsExpandable()
                 .Select(f => Converters.FeedToDto(true).Invoke(f))
                 .FirstOrDefaultAsync(f => f.Id == id);
 
-            return feed ?? (ActionResult<Feed>)NotFound();
+            return feed ?? (ActionResult<Models.DTO.Feed>)NotFound();
         }
 
         // PUT api/<FeedController>/5
         [HttpPatch("{id}")]
-        public async Task<ActionResult> UpdateFeed(int id, [FromBody] Feed feedDiff)
+        public async Task<ActionResult> UpdateFeed(int id, [FromBody] Models.DTO.Feed feedDiff)
         {
             var feed = await GetFeedById(id);
             if (feed is null) return NotFound();
@@ -117,7 +116,7 @@ namespace Syndicator.Backend.Controllers
         }
 
         [HttpGet("{id}/items")]
-        public async Task<List<Item>> GetItems(int id, ItemFilter? filter) =>
+        public async Task<List<Models.DTO.Item>> GetItems(int id, ItemFilter? filter) =>
             await _userService.Owned(_context.Items)
                 .Where(i => i.FeedId == id)
                 .Filter(filter)
@@ -125,37 +124,8 @@ namespace Syndicator.Backend.Controllers
                 .Select(i => Converters.ItemToDto().Invoke(i))
                 .ToListAsync();
 
-        [HttpPost("{id}/items")]
-        public async Task<ActionResult> CreateItems(int id, [FromBody] List<Item> items, int? userId)
-        {
-            var ownerId = await _userService.GetUserId(userId);
-            if (ownerId is null) return BadRequest("Could not identify user id");
-
-            var models = items.ConvertAll(i => new Models.Item
-            {
-                Title = i.Title,
-                Content = i.Content,
-                Thumbnail = i.Thumbnail,
-                Icon = i.Icon,
-                Unread = true,
-                Starred = false,
-                Link = i.Link,
-                Author = i.Author,
-                FeedId = id,
-                UserId = ownerId.Value,
-                UpdateTime = i.UpdateTime,
-                Datetime = DateTime.Now,
-            });
-
-            await _context.Items.AddRangeAsync(models);
-            await _context.SaveChangesAsync();
-
-            return CreatedAtAction(nameof(GetItems),
-                new { id }, models.Select(i => Converters.ItemToDto().Invoke(i)));
-        }
-
         [HttpPut("{id}/tag")]
-        public async Task<ActionResult> AddTag(int id, [FromBody] List<string> tags, int? userId)
+        public async Task<ActionResult> AddTag(int id, [FromBody] List<string> tags)
         {
             var feed = await GetFeedById(id);
             if (feed is null)
@@ -163,7 +133,7 @@ namespace Syndicator.Backend.Controllers
                 return NotFound();
             }
 
-            var ownerId = await _userService.GetUserId(userId);
+            var ownerId = await _userService.GetUserId();
             if (ownerId is null) return BadRequest("Could not identify user id");
 
             var foundTags = await _tagService.GetTagsByName(ownerId.Value, tags, true);
@@ -195,7 +165,7 @@ namespace Syndicator.Backend.Controllers
             return NoContent();
         }
 
-        private async Task<Models.Feed?> GetFeedById(int id) =>
+        private async Task<Models.DB.Feed?> GetFeedById(int id) =>
             await Feeds.Include(f => f.Tags).FirstOrDefaultAsync(f => f.FeedId == id);
 
         private bool FeedExists(int id) =>
