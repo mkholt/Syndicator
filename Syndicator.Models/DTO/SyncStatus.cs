@@ -12,18 +12,18 @@
 
         public string? Error { get; set; }
 
-        public SyncStatus(int feedId, string feed, int itemCount)
+        public SyncStatus(int feedId, string? feed, int itemCount)
         {
             FeedId = feedId;
-            Feed = feed;
+            Feed = feed ?? "";
             Status = true;
             ItemCount = itemCount;
         }
 
-        public SyncStatus(int feedId, string feed, string? error)
+        public SyncStatus(int feedId, string? feed, string? error)
         {
             FeedId = feedId;
-            Feed = feed;
+            Feed = feed ?? "";
             Status = false;
             Error = error;
         }

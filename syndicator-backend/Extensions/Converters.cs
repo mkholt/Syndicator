@@ -6,7 +6,7 @@ namespace Syndicator.Backend.Extensions
 {
     internal static class Converters
     {
-        public static Expression<Func<Feed, Syndicator.Models.DTO.Feed>> FeedToDto(bool includeItems) => (f) => new()
+        public static Expression<Func<Feed, Models.DTO.Feed>> FeedToDto(bool includeItems) => (f) => new()
         {
             Id = f.FeedId,
             Name = f.Name,
@@ -16,7 +16,7 @@ namespace Syndicator.Backend.Extensions
             Tags = f.Tags.Select(t => t.Name).ToList()
         };
 
-        public static Expression<Func<Item, Syndicator.Models.DTO.Item>> ItemToDto() => (i) => new()
+        public static Expression<Func<Item, Models.DTO.Item>> ItemToDto() => (i) => new()
         {
             ItemId = i.ItemId,
             Author = i.Author,
@@ -31,7 +31,7 @@ namespace Syndicator.Backend.Extensions
             UpdateTime = i.UpdateTime
         };
 
-        public static Expression<Func<Tag, Syndicator.Models.DTO.Tag>> TagToDto() => (t) => new()
+        public static Expression<Func<Tag, Models.DTO.Tag>> TagToDto() => (t) => new()
         {
             Id = t.Id,
             Name = t.Name,

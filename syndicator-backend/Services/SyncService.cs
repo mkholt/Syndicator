@@ -27,43 +27,19 @@ namespace Syndicator.Functions.Sync
             _log.LogInformation("Syncing feed ({id}) \"{name}\": {url}", feed.Id, feed.Name, feed.Url);
 
             if (feed.Url is null) return new SyncStatus(feed.Id, feed.Name, "Missing URL in feed");
+
             var userId = await _userService.GetUserId();
             if (userId is null) return new SyncStatus(feed.Id, feed.Name, "Could not identify user");
 
             try
             {
-                using var reader = XmlReader.Create(feed.Url);
-                var remote = SyndicationFeed.Load(reader);
+                var items = ReadFeed(feed.Id, feed.Url, userId.Value);
+                var count = await SaveItems(feed, items);
 
-                var items = remote.Items
-                    .Select(i => new Models.DB.Item
-                    {
-                        FeedId = feed.Id,
-                        UserId = userId.Value,
-                        Title = i.Title.Text,
-                        Author = string.Join(", ", i.Authors?.Select(a => a.Name) ?? Enumerable.Empty<string>()),
-                        Content = ReadContent(i.Content),
-                        Datetime = i.PublishDate.UtcDateTime,
-                        UpdateTime = i.LastUpdatedTime.UtcDateTime,
-                        Link = i.Links.FirstOrDefault()?.Uri.ToString() ?? "",
-                        Icon = "",
-                        Thumbnail = "",
-                        Unread = true,
-                        UniqueId = GetId(i)
-                    });
-
-                var existing = _userService.Owned(_context.Items).Where(i => i.FeedId == feed.Id).Select(i => i.UniqueId).ToHashSet();
-                var newItems = items.ExceptBy(existing, i => i.UniqueId).ToArray();
-
-                await _context.AddRangeAsync(newItems);
-                await _context.AddAsync(new Models.DB.SyncStatus(feed.Id, newItems.Length));
-
-                await _context.SaveChangesAsync();
-
-                _log.LogInformation("Synced {count} items for feed {id}", newItems.Length, feed.Id);
-
-                return new SyncStatus(feed.Id, feed.Name, newItems.Length);
-            } catch (Exception e)
+                _log.LogInformation("Added {count} items for feed {id}", count, feed.Id);
+                return new SyncStatus(feed.Id, feed.Name, count);
+            }
+            catch (Exception e)
             {
                 _log.LogError(e, "An error occurred adding the items");
 
@@ -72,6 +48,44 @@ namespace Syndicator.Functions.Sync
 
                 return new SyncStatus(feed.Id, feed.Name, e.Message);
             }
+        }
+
+        private async Task<int> SaveItems(Feed feed, IEnumerable<Models.DB.Item> items)
+        {
+            var existing = _userService.Owned(_context.Items).Where(i => i.FeedId == feed.Id).Select(i => i.UniqueId).ToHashSet();
+            var newItems = items.ExceptBy(existing, i => i.UniqueId).ToArray();
+
+            await _context.AddRangeAsync(newItems);
+            await _context.AddAsync(new Models.DB.SyncStatus(feed.Id, newItems.Length));
+            await _context.SaveChangesAsync();
+
+            return newItems.Length;
+        }
+
+        private static IEnumerable<Models.DB.Item> ReadFeed(int feedId, string feedUrl, int userId)
+        {
+            using var reader = XmlReader.Create(feedUrl);
+            var remote = SyndicationFeed.Load(reader);
+            return remote.Items.Select(i => MapItem(feedId, i, userId));
+        }
+
+        private static Models.DB.Item MapItem(int feedId, SyndicationItem i, int userId)
+        {
+            return new Models.DB.Item
+            {
+                FeedId = feedId,
+                UserId = userId,
+                Title = i.Title.Text,
+                Author = string.Join(", ", i.Authors?.Select(a => a.Name) ?? Enumerable.Empty<string>()),
+                Content = ReadContent(i.Content),
+                Datetime = i.PublishDate.UtcDateTime,
+                UpdateTime = i.LastUpdatedTime.UtcDateTime,
+                Link = i.Links.FirstOrDefault()?.Uri.ToString() ?? "",
+                Icon = "",
+                Thumbnail = "",
+                Unread = true,
+                UniqueId = GetId(i)
+            };
         }
 
         private static string GetId(SyndicationItem item)

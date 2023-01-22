@@ -22,6 +22,11 @@ namespace Syndicator.Backend.Controllers
         private readonly SyndicatorContext _context;
         private readonly UserService _userService;
 
+        private IQueryable<Feed> Feeds => _userService
+                .Owned(_context.Feeds)
+                .AsExpandable()
+                .Select(f => Converters.FeedToDto(false).Invoke(f));
+
         public SyncController(ISyncService syncService, SyndicatorContext context, UserService userService)
         {
             _context = context;
@@ -33,40 +38,24 @@ namespace Syndicator.Backend.Controllers
         /// Updates all known feeds
         /// </summary>
         [HttpPut]
-        public async Task<IEnumerable<SyncStatus>> SyncAll()
-        {
-            var statuses = await Task.WhenAll(_userService
-                .Owned(_context.Feeds)
-                .AsExpandable()
-                .Select(f => Converters.FeedToDto(false).Invoke(f))
+        public async Task<IEnumerable<SyncStatus>> SyncAll() =>
+            await Task.WhenAll(
+                Feeds
                 .ToList()
                 .Select(f => _syncService.SyncFeed(f)));
-
-            _context.SaveChanges();
-
-            return statuses;
-        }
 
         /// <summary>
         /// Update the feed by ID
         /// </summary>
         /// <param name="feedId"></param>
         /// <exception cref="NotImplementedException"></exception>
-        [HttpPut("feed/{id}")]
-        public async Task<SyncStatus> SyncFeed(int feedId)
+        [HttpPut("feed/{feedId}")]
+        public async Task<ActionResult<SyncStatus>> SyncFeed(int feedId)
         {
-            throw new NotImplementedException();
-        }
+            var feed = Feeds.Where(f => f.Id == feedId).FirstOrDefault();
+            if (feed is null) return NotFound();
 
-        /// <summary>
-        /// Update all feeds for a given user
-        /// </summary>
-        /// <param name="userId"></param>
-        [HttpPut("user/{id}")]
-        [Authorize(Policy = AuthorizationPolicies.AdministratorRequired)]
-        public async Task SyncUser(int userId)
-        {
-            throw new NotImplementedException();
+            return await _syncService.SyncFeed(feed);
         }
     }
 }
