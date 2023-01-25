@@ -2,17 +2,20 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using Syndicator.Backend;
+using Syndicator.Data;
 
 #nullable disable
 
 namespace syndicatorbackend.Migrations
 {
     [DbContext(typeof(SyndicatorContext))]
-    partial class SyndicatorContextModelSnapshot : ModelSnapshot
+    [Migration("20230108171124_ItemUserOwned")]
+    partial class ItemUserOwned
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
+        /// <inheritdoc />
+        protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "7.0.1");
@@ -32,21 +35,16 @@ namespace syndicatorbackend.Migrations
                     b.ToTable("FeedTag");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.Feed", b =>
+            modelBuilder.Entity("syndicator_backend.Models.Feed", b =>
                 {
                     b.Property<int>("FeedId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Icon")
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("Name")
-                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("URL")
-                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<int>("UserId")
@@ -59,16 +57,18 @@ namespace syndicatorbackend.Migrations
                     b.ToTable("Feeds");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.Item", b =>
+            modelBuilder.Entity("syndicator_backend.Models.Item", b =>
                 {
                     b.Property<int>("ItemId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Author")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Content")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("Datetime")
@@ -77,17 +77,22 @@ namespace syndicatorbackend.Migrations
                     b.Property<int>("FeedId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Link")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("Starred")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Title")
+                    b.Property<string>("Thumbnail")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("UniqueId")
+                    b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -109,35 +114,7 @@ namespace syndicatorbackend.Migrations
                     b.ToTable("Items");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.SyncStatus", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Error")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("FeedId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("ItemCount")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("Status")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTimeOffset>("SyncTime")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("FeedId");
-
-                    b.ToTable("SyncStatuses");
-                });
-
-            modelBuilder.Entity("Syndicator.Models.DB.Tag", b =>
+            modelBuilder.Entity("syndicator_backend.Models.Tag", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -161,7 +138,7 @@ namespace syndicatorbackend.Migrations
                     b.ToTable("Tags");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.User", b =>
+            modelBuilder.Entity("syndicator_backend.Models.User", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -182,22 +159,22 @@ namespace syndicatorbackend.Migrations
 
             modelBuilder.Entity("FeedTag", b =>
                 {
-                    b.HasOne("Syndicator.Models.DB.Feed", null)
+                    b.HasOne("syndicator_backend.Models.Feed", null)
                         .WithMany()
                         .HasForeignKey("FeedsFeedId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Syndicator.Models.DB.Tag", null)
+                    b.HasOne("syndicator_backend.Models.Tag", null)
                         .WithMany()
                         .HasForeignKey("TagsId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.Feed", b =>
+            modelBuilder.Entity("syndicator_backend.Models.Feed", b =>
                 {
-                    b.HasOne("Syndicator.Models.DB.User", "User")
+                    b.HasOne("syndicator_backend.Models.User", "User")
                         .WithMany("Feeds")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -206,15 +183,15 @@ namespace syndicatorbackend.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.Item", b =>
+            modelBuilder.Entity("syndicator_backend.Models.Item", b =>
                 {
-                    b.HasOne("Syndicator.Models.DB.Feed", "Feed")
+                    b.HasOne("syndicator_backend.Models.Feed", "Feed")
                         .WithMany("Items")
                         .HasForeignKey("FeedId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Syndicator.Models.DB.User", "User")
+                    b.HasOne("syndicator_backend.Models.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -225,20 +202,9 @@ namespace syndicatorbackend.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.SyncStatus", b =>
+            modelBuilder.Entity("syndicator_backend.Models.Tag", b =>
                 {
-                    b.HasOne("Syndicator.Models.DB.Feed", "Feed")
-                        .WithMany("Status")
-                        .HasForeignKey("FeedId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Feed");
-                });
-
-            modelBuilder.Entity("Syndicator.Models.DB.Tag", b =>
-                {
-                    b.HasOne("Syndicator.Models.DB.User", "User")
+                    b.HasOne("syndicator_backend.Models.User", "User")
                         .WithMany("Tags")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -247,14 +213,12 @@ namespace syndicatorbackend.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.Feed", b =>
+            modelBuilder.Entity("syndicator_backend.Models.Feed", b =>
                 {
                     b.Navigation("Items");
-
-                    b.Navigation("Status");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.User", b =>
+            modelBuilder.Entity("syndicator_backend.Models.User", b =>
                 {
                     b.Navigation("Feeds");
 

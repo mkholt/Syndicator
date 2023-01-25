@@ -3,9 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Syndicator.Backend.Extensions;
-using Syndicator.Backend.Security;
-using Syndicator.Backend.Services;
+using Syndicator.Data;
 using Syndicator.Models.DTO;
+using Syndicator.Services;
+using Syndicator.Services.Security;
 
 namespace Syndicator.Backend.Controllers
 {

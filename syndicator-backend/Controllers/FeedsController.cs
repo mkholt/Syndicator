@@ -4,8 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using Syndicator.Models.DTO;
 using LinqKit;
 using Syndicator.Backend.Extensions;
-using Syndicator.Backend.Services;
-using Syndicator.Backend.Security;
+using Syndicator.Services.Security;
+using Syndicator.Data;
+using Syndicator.Services;
 
 // For more information on enabling Web API for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 
@@ -24,7 +25,7 @@ namespace Syndicator.Backend.Controllers
         private readonly UserService _userService;
         private readonly TagService _tagService;
 
-        private IQueryable<Models.DB.Feed> Feeds => _userService.Owned(_context.Feeds);
+        private IQueryable<Data.Models.Feed> Feeds => _userService.Owned(_context.Feeds);
 
         public FeedsController(SyndicatorContext context, UserService userService, TagService tagService)
         {
@@ -52,7 +53,7 @@ namespace Syndicator.Backend.Controllers
             var ownerId = await _userService.GetUserId();
             if (ownerId is null) return BadRequest("Could not identify user id");
 
-            var feedEntity = new Models.DB.Feed
+            var feedEntity = new Data.Models.Feed
             {
                 Name = newFeed.Name,
                 URL = newFeed.Url,
@@ -168,7 +169,7 @@ namespace Syndicator.Backend.Controllers
             return NoContent();
         }
 
-        private async Task<Models.DB.Feed?> GetFeedById(int id) =>
+        private async Task<Data.Models.Feed?> GetFeedById(int id) =>
             await Feeds.Include(f => f.Tags).FirstOrDefaultAsync(f => f.FeedId == id);
 
         private bool FeedExists(int id) =>

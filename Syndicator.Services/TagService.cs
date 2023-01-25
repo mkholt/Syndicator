@@ -1,8 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Syndicator.Models.DB;
+using Syndicator.Data;
+using Syndicator.Data.Models;
 using System.Text.RegularExpressions;
 
-namespace Syndicator.Backend.Services
+namespace Syndicator.Services
 {
     public class TagService
     {

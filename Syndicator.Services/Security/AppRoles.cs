@@ -1,4 +1,4 @@
-﻿namespace Syndicator.Backend.Security
+﻿namespace Syndicator.Services.Security
 {
     /// <summary>
     /// Contains a list of all the Azure AD app roles this app depends on and works with.

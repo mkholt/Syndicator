@@ -1,6 +1,6 @@
 ﻿using System.Linq.Expressions;
 using LinqKit;
-using Syndicator.Models.DB;
+using Syndicator.Data.Models;
 
 namespace Syndicator.Backend.Extensions
 {

@@ -1,8 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Identity.Web.Resource;
-using Syndicator.Backend.Extensions;
 using Syndicator.Models.DTO;
+using Syndicator.Services.Extensions;
 
 namespace Syndicator.Backend.Controllers
 {

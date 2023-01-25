@@ -3,10 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Syndicator.Backend.Extensions;
-using Syndicator.Backend.Security;
-using Syndicator.Backend.Services;
-using Syndicator.Models.DB;
+using Syndicator.Data;
 using Syndicator.Models.DTO;
+using Syndicator.Services;
+using Syndicator.Services.Security;
 
 namespace Syndicator.Backend.Controllers
 {
@@ -23,7 +23,7 @@ namespace Syndicator.Backend.Controllers
         private readonly SyndicatorContext _context;
         private readonly UserService _userService;
 
-        private IQueryable<Models.DB.Item> Items => _userService.Owned(_context.Items);
+        private IQueryable<Data.Models.Item> Items => _userService.Owned(_context.Items);
 
         public ItemsController(SyndicatorContext context, UserService userService)
         {

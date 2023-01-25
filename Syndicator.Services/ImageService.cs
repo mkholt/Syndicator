@@ -1,7 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using System.Net.Http;
+using Microsoft.Extensions.Logging;
+using Syndicator.Data;
 
-namespace Syndicator.Backend.Services
+namespace Syndicator.Services
 {
     public class ImageService
     {

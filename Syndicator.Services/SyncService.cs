@@ -3,10 +3,11 @@ using Syndicator.Models.DTO;
 using System.Xml;
 using System.Text;
 using System.Security.Cryptography;
-using LinqKit;
 using Ganss.Xss;
+using Syndicator.Data;
+using Microsoft.Extensions.Logging;
 
-namespace Syndicator.Backend.Services
+namespace Syndicator.Services
 {
     public class SyncService
     {
@@ -47,26 +48,26 @@ namespace Syndicator.Backend.Services
             {
                 _log.LogError(e, "An error occurred adding the items");
 
-                await _context.AddAsync(new Models.DB.SyncStatus(feed.Id, e.Message));
+                await _context.AddAsync(new Data.Models.SyncStatus(feed.Id, e.Message));
                 await _context.SaveChangesAsync();
 
                 return new SyncStatus(feed.Id, feed.Name, e.Message);
             }
         }
 
-        private async Task<int> SaveItems(Feed feed, IEnumerable<Models.DB.Item> items)
+        private async Task<int> SaveItems(Feed feed, IEnumerable<Data.Models.Item> items)
         {
             var existing = _userService.Owned(_context.Items).Where(i => i.FeedId == feed.Id).Select(i => i.UniqueId).ToHashSet();
             var newItems = items.ExceptBy(existing, i => i.UniqueId).ToArray();
 
             await _context.AddRangeAsync(newItems);
-            await _context.AddAsync(new Models.DB.SyncStatus(feed.Id, newItems.Length));
+            await _context.AddAsync(new Data.Models.SyncStatus(feed.Id, newItems.Length));
             await _context.SaveChangesAsync();
 
             return newItems.Length;
         }
 
-        private async Task<IEnumerable<Models.DB.Item>> ReadFeed(int feedId, string feedUrl, int userId, string? feedIcon, SyncOptions? options)
+        private async Task<IEnumerable<Data.Models.Item>> ReadFeed(int feedId, string feedUrl, int userId, string? feedIcon, SyncOptions? options)
         {
             using var reader = XmlReader.Create(feedUrl);
             var remoteFeed = SyndicationFeed.Load(reader);
@@ -79,9 +80,9 @@ namespace Syndicator.Backend.Services
             return remoteFeed.Items.Select(i => MapItem(feedId, i, userId));
         }
 
-        private Models.DB.Item MapItem(int feedId, SyndicationItem i, int userId)
+        private Data.Models.Item MapItem(int feedId, SyndicationItem i, int userId)
         {
-            return new Models.DB.Item
+            return new Data.Models.Item
             {
                 FeedId = feedId,
                 UserId = userId,
@@ -118,10 +119,8 @@ namespace Syndicator.Backend.Services
             }
 
             var hash = SHA256.HashData(Encoding.UTF8.GetBytes(key));
-            var builder = new StringBuilder();
-            hash.ForEach(i => builder.Append(i.ToString("x2")));
-
-            return builder.ToString();
+            var hashString = hash.Aggregate(new StringBuilder(), (p, c) => p.Append(c.ToString("x2")));
+            return hashString.ToString();
         }
 
         private static string? GetLink(IEnumerable<SyndicationLink> links) => links.FirstOrDefault()?.Uri.ToString();

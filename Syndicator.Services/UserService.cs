@@ -1,9 +1,11 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Syndicator.Backend.Extensions;
-using Syndicator.Backend.Security;
-using Syndicator.Models.DB;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Syndicator.Data;
+using Syndicator.Data.Models;
+using Syndicator.Services.Extensions;
+using Syndicator.Services.Security;
 
-namespace Syndicator.Backend.Services
+namespace Syndicator.Services
 {
     public class UserService
     {

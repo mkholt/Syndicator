@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Identity.Web;
 using Microsoft.OpenApi.Models;
-using Syndicator.Backend;
-using Syndicator.Backend.Security;
-using Syndicator.Backend.Services;
+using Syndicator.Data;
+using Syndicator.Services;
+using Syndicator.Services.Security;
 using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -72,8 +72,8 @@ builder.Services.AddDbContext<SyndicatorContext>();
 builder.Services.AddHttpContextAccessor();
 
 // Register all service types
-typeof(Program).Assembly.GetTypes()
-    .Where(s => s.Namespace == typeof(SyncService).Namespace && s.Name.EndsWith("Service") && !s.IsInterface)
+typeof(SyncService).Assembly.GetTypes()
+    .Where(s => s.Name.EndsWith("Service") && !s.IsInterface)
     .ForEach(s => builder.Services.Add(new ServiceDescriptor(s, s, ServiceLifetime.Scoped)));
 
 builder.Services.AddSingleton<HtmlSanitizer, HtmlSanitizer>();

@@ -4,21 +4,36 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using Syndicator.Backend;
+using Syndicator.Data;
 
 #nullable disable
 
 namespace syndicatorbackend.Migrations
 {
     [DbContext(typeof(SyndicatorContext))]
-    [Migration("20230106230305_InitialCreate")]
-    partial class InitialCreate
+    [Migration("20230107212953_TagColor")]
+    partial class TagColor
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "7.0.1");
+
+            modelBuilder.Entity("FeedTag", b =>
+                {
+                    b.Property<int>("FeedsFeedId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TagsId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("FeedsFeedId", "TagsId");
+
+                    b.HasIndex("TagsId");
+
+                    b.ToTable("FeedTag");
+                });
 
             modelBuilder.Entity("syndicator_backend.Models.Feed", b =>
                 {
@@ -90,6 +105,40 @@ namespace syndicatorbackend.Migrations
                     b.HasIndex("FeedId");
 
                     b.ToTable("Items");
+                });
+
+            modelBuilder.Entity("syndicator_backend.Models.Tag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Tags");
+                });
+
+            modelBuilder.Entity("FeedTag", b =>
+                {
+                    b.HasOne("syndicator_backend.Models.Feed", null)
+                        .WithMany()
+                        .HasForeignKey("FeedsFeedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("syndicator_backend.Models.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("syndicator_backend.Models.Item", b =>

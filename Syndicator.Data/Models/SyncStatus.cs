@@ -1,4 +1,4 @@
-﻿namespace Syndicator.Models.DB
+﻿namespace Syndicator.Data.Models
 {
     public class SyncStatus
     {
