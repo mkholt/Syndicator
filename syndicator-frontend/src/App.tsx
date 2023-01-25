@@ -100,7 +100,7 @@ function renderForecastsTable(feeds: Feed[]) {
                     <tr key={feed.id}>
                         <td>{feed.name}</td>
                         <td>{feed.url}</td>
-                        <td>{feed.itemCount}</td>
+                        <td>{feed.unreadCount} / {feed.itemCount}</td>
                         <td>{feed.tags?.join(", ")}</td>
                     </tr>
                 )}

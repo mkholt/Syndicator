@@ -6,6 +6,7 @@ export interface Feed {
 	user: string
 	name: string
 	url: string
+	unreadCount: number
 	itemCount: number
 	items: Item[]
 	tags: Tag[]

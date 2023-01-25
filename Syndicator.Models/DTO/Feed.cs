@@ -12,6 +12,8 @@
 
         public int ItemCount { get; set; }
 
+        public int UnreadCount { get; set; }
+
         public List<Item> Items { get; set; } = new();
 
         public List<string> Tags { get; set; } = new();

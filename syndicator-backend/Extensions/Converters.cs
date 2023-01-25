@@ -13,6 +13,7 @@ namespace Syndicator.Backend.Extensions
             Url = f.URL,
             Icon = f.Icon,
             ItemCount = f.Items.Count,
+            UnreadCount = f.Items.Count(i => i.Unread),
             Items = includeItems ? f.Items.Select(i => ItemToDto().Invoke(i)).ToList() : new(),
             Tags = f.Tags.Select(t => t.Name).ToList()
         };
