@@ -1,11 +1,11 @@
-import { Item } from "./item"
-import { Tag } from "./tag"
+import { Item, Tag } from "models"
 
 export interface Feed {
 	id: number
 	user: string
 	name: string
 	url: string
+	icon: string
 	unreadCount: number
 	itemCount: number
 	items: Item[]

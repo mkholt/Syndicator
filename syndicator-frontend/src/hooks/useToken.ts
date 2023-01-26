@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
 import { useMsal } from "@azure/msal-react"
-import { loginRequest } from "../auth"
+import { loginRequest } from "auth"
 
-const useToken = (): [string?, string?] => {
+export const useToken = (): [string?, string?] => {
 	const { instance, accounts } = useMsal()
 	const [ accessToken, setAccessToken ] = useState<string>()
 
@@ -24,5 +24,3 @@ const useToken = (): [string?, string?] => {
 
 	return [accessToken, accounts[0]?.name]
 }
-
-export default useToken

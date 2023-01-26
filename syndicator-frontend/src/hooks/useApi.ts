@@ -1,7 +1,8 @@
+import { DependencyList } from "react"
 import { useEffect, useState } from "react"
-import useToken from "./useToken"
+import { useToken } from "."
 
-const useApi = <TResult>(path: string, method?: string) => {
+export const useApi = <TResult>(path: string, deps: DependencyList) => {
 	const [ response, setResponse ] = useState<TResult>()
 	const [ token ] = useToken()
 
@@ -9,8 +10,8 @@ const useApi = <TResult>(path: string, method?: string) => {
 		if (!token) return;
 
 		(async () => {
-			const response = await fetch(`api/${path}`, {
-				method: method ?? "GET",
+			const response = await fetch(`/api/${path}`, {
+				method: "GET",
 				headers: {
 					Authorization: `Bearer ${token}`,
 					"Content-Type": "application/json"
@@ -19,9 +20,7 @@ const useApi = <TResult>(path: string, method?: string) => {
 
 			setResponse(await response.json() as TResult)
 		})()
-	}, [token])
+	}, [...deps, token])
 
 	return response
 }
-
-export default useApi

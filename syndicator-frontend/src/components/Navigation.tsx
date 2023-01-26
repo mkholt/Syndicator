@@ -1,94 +1,66 @@
 import React from "react"
-import { Divider, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText } from "@mui/material"
-import MuiDrawer from "@mui/material/Drawer"
-import { styled, useTheme, Theme, CSSObject } from "@mui/material/styles"
-import InboxIcon from "@mui/icons-material/MoveToInbox"
-import MailIcon from "@mui/icons-material/Mail"
-import ChevronRightIcon from "@mui/icons-material/ChevronRight"
+import { StarFilled, NotificationFilled } from "@ant-design/icons"
 import { Link } from "react-router-dom"
-import { Tag } from "../models/tag"
-import useApi from "../hooks/useApi"
-import NavigationButton from "./NavigationButton"
+import { Feed, Tag } from "models"
+import { useApi } from "hooks"
+import { Badge, Menu, MenuProps, Space } from "antd"
 
-export const DrawerWidth = 240
+export const Navigation: React.FC = () => {
+	const tags = useApi<Tag[]>("tags", [])
+	const feeds = useApi<Feed[]>("feeds", [])
 
-export type NavigationProps = {
-	open: boolean
-	onClose: () => void
-}
-
-const openedMixin = (theme: Theme): CSSObject => ({
-	width: DrawerWidth,
-	transition: theme.transitions.create("width", {
-		easing: theme.transitions.easing.sharp,
-		duration: theme.transitions.duration.enteringScreen
-	}),
-	overflowX: "hidden"
-})
-
-const closedMixin = (theme: Theme): CSSObject => ({
-	transition: theme.transitions.create("width", {
-		easing: theme.transitions.easing.sharp,
-		duration: theme.transitions.duration.leavingScreen
-	}),
-	overflowX: "hidden",
-	width: `calc(${theme.spacing(7)} + 1px)`,
-	[theme.breakpoints.up("sm")]: {
-		width: `calc(${theme.spacing(8)} + 1px)`
-	}
-})
-
-const DrawerHeader = styled("div")(({ theme }) => ({
-	display: "flex",
-	alignItems: "center",
-	justifyContent: "flex-end",
-	padding: theme.spacing(0, 1),
-	// necessary for content to be below app bar
-	...theme.mixins.toolbar
-}))
-
-const Drawer = styled(MuiDrawer, {
-	shouldForwardProp: (prop) => prop !== "open"
-})(({ theme, open }) => ({
-	width: DrawerWidth,
-	flexShrink: 0,
-	whiteSpace: "nowrap",
-	boxSizing: "border-box",
-	...(open && {
-		...openedMixin(theme),
-		"& .MuiDrawer-paper": openedMixin(theme)
-	}),
-	...(!open && {
-		...closedMixin(theme),
-		"& .MuiDrawer-paper": closedMixin(theme)
-	})
-}))
-
-const Navigation: React.FC<NavigationProps> = ({ open, onClose }) => {
-	const tags = useApi<Tag[]>("tags")
+	const items: MenuProps["items"] = [
+		{
+			key: "itm-unread",
+			icon: <NotificationFilled />,
+			label: (
+				<Space>
+					<Link to="/unread">Unread</Link>
+					<Badge count={5} size="small" />
+				</Space>
+			)
+		},
+		{
+			key: "itm-starred",
+			icon: <StarFilled />,
+			label: (
+				<Space>
+					<Link to="/starred">Starred</Link>
+					<Badge count={500} size="small" />
+				</Space>
+			)
+		},
+		{
+			key: "group-tags",
+			label: "Tags",
+			type: "group",
+			children: (tags ?? []).map(t => ({
+				key: `tag-${t.id}`,
+				icon: <Badge size="small" color={t.color} count={2} showZero />,
+				label: <Link to={`/tag/${t.id}`}>{t.name}</Link>
+			}))
+		},
+		{
+			key: "group-feeds",
+			label: "Feeds",
+			type: "group",
+			children: (feeds ?? []).map(f => ({
+				key: `feed-${f.id}`,
+				icon: <img src={`data:image/png;base64,${f.icon}`} alt={f.name} width="14" height="14" />,
+				label: (
+					<Badge count={f.itemCount} dot>
+						<Link to={`/feed/${f.id}`}>{f.name}</Link>
+					</Badge>
+				)
+			}))
+		}
+	]
 
 	return (
-		<Drawer variant="permanent" open={open}>
-			<DrawerHeader>
-				<IconButton onClick={onClose}>
-					<ChevronRightIcon />
-				</IconButton>
-			</DrawerHeader>
-			<Divider />
-			<List>
-				<NavigationButton open={open} text="Unread" to="unread" icon={<InboxIcon />} />
-				<NavigationButton open={open} text="Starred" to="starred" icon={<InboxIcon />} />
-			</List>
-			<Divider />
-			<List>
-				{tags ? (
-					tags.map((tag, index) => (
-						<NavigationButton open={open} text={tag.name} key={tag.name} icon={index % 2 === 0 ? <InboxIcon /> : <MailIcon />} to={`tag/${tag.id}`} />
-					))
-				) : ("Loading...")}
-			</List>
-		</Drawer>
+		<Menu
+			mode="inline"
+			defaultSelectedKeys={["4"]}
+			items={items}
+		/>
 	)
 }
-
-export default Navigation

@@ -1,17 +1,17 @@
-import { Feed } from "./feed"
+import { Feed } from "models"
 
 export interface Item {
-	ItemId: number
-	Datetime: Date
-	UpdateTime: Date
-	Title: string
-	Content: string
-	Thumbnail: string
-	Icon: string
-	Unread: boolean
-	Starred: boolean
-	Link: string
-	Author: string
-	FeedId: number
-	Feed: Feed
+	itemId: number
+	datetime: Date
+	updateTime: Date
+	title: string
+	content: string
+	thumbnail: string
+	icon: string
+	unread: boolean
+	starred: boolean
+	link: string
+	author: string
+	feedId: number
+	feed: Feed
 }

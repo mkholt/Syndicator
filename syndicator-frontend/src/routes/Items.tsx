@@ -5,10 +5,8 @@ export type HomeProps = {
 	starred?: boolean
 }
 
-const Items: React.FC<HomeProps> = ({ unread, starred }) => {
+export const Items: React.FC<HomeProps> = ({ unread, starred }) => {
 	return (
 		<p>Hello, {unread ? "Unread" : ""} {starred ? "Starred" : ""}</p>
 	)
 }
-
-export default Items

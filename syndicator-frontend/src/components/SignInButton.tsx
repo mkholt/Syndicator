@@ -1,7 +1,7 @@
 import React from "react"
 import { useMsal } from "@azure/msal-react"
-import { loginRequest } from "../auth"
-import Button from "@mui/material/Button"
+import { loginRequest } from "auth"
+import { Button } from "antd"
 
 export const SignInButton = () => {
 	const { instance } = useMsal()
