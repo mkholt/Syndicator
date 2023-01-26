@@ -45,7 +45,7 @@ namespace Syndicator.Backend.Controllers
 
         // POST api/<FeedController>
         [HttpPost]
-        public async Task<ActionResult<Feed>> CreateFeed([FromBody] Feed newFeed)
+        public async Task<ActionResult<Feed>> CreateFeed([FromBody] FeedCreate newFeed)
         {
             if (newFeed.Name is null) return BadRequest("Missing feed name");
             if (newFeed.Url is null) return BadRequest("Missing feed URL");
@@ -83,7 +83,7 @@ namespace Syndicator.Backend.Controllers
 
         // PUT api/<FeedController>/5
         [HttpPatch("{id}")]
-        public async Task<ActionResult> UpdateFeed(int id, [FromBody] Feed feedDiff)
+        public async Task<ActionResult> UpdateFeed(int id, [FromBody] FeedCreate feedDiff)
         {
             var feed = await GetFeedById(id);
             if (feed is null) return NotFound();

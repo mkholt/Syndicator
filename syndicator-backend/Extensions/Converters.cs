@@ -15,7 +15,7 @@ namespace Syndicator.Backend.Extensions
             ItemCount = f.Items.Count,
             UnreadCount = f.Items.Count(i => i.Unread),
             Items = includeItems ? f.Items.Select(i => ItemToDto().Invoke(i)).ToList() : new(),
-            Tags = f.Tags.Select(t => t.Name).ToList()
+            Tags = f.Tags.Select(t => SimpleTagToDto().Invoke(t)).ToList()
         };
 
         public static Expression<Func<Item, Models.DTO.Item>> ItemToDto() => (i) => new()
@@ -37,6 +37,13 @@ namespace Syndicator.Backend.Extensions
             Name = t.Name,
             Color = t.Color,
             Feeds = t.Feeds.Select(f => FeedToDto(false).Invoke(f)).ToList()
+        };
+
+        public static Expression<Func<Tag, Models.DTO.Tag>> SimpleTagToDto() => (t) => new()
+        {
+            Id = t.Id,
+            Name = t.Name,
+            Color = t.Color
         };
     }
 }

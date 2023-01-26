@@ -36,7 +36,7 @@ namespace Syndicator.Backend.Controllers
         {
             return await Tags
                 .AsExpandable()
-                .Select(t => Converters.TagToDto().Invoke(t))
+                .Select(t => Converters.SimpleTagToDto().Invoke(t))
                 .ToListAsync();
         }
 
