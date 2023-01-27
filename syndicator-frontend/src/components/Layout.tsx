@@ -30,8 +30,8 @@ export const Layout = () => {
 				</div>
 				<Navigation />
 			</Sider>
-			<Content style={{ margin: "24px 16px 0" }}>
-				<div style={{ padding: "1em", minHeight: 360, background: colorBgContainer }}>
+			<Content>
+				<div style={{ padding: "1em", minHeight: 360, background: colorBgContainer, height: "100vh" }}>
 					<Outlet />
 				</div>
 			</Content>
