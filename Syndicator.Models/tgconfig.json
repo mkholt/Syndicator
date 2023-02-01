@@ -1,0 +1,7 @@
+{
+  "useTabCharacter": true,
+  "outputPath": "../syndicator-frontend/src/models",
+  "generationSpecs": [
+    "GeneratorSpec"
+  ]
+}

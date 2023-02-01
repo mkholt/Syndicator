@@ -1,11 +1,23 @@
 ﻿namespace Syndicator.Models.DTO
 {
-    public class Feed
+    public class BaseFeed
     {
         public int Id { get; set; }
 
+        public string Name { get; set; }
+    }
+
+    public class FeedCreate
+    {
         public string? Name { get; set; }
 
+        public string? Url { get; set; }
+
+        public List<string> Tags { get; set; } = new();
+    }
+
+    public class Feed : TagFeed
+    {
         public string? Url { get; set; }
 
         public bool HasIcon { get; set; }
@@ -16,8 +28,6 @@
 
         public int StarredCount { get; set; }
 
-        public List<Item> Items { get; set; } = new();
-
-        public List<Tag> Tags { get; set; } = new();
+        public List<BaseTag> Tags { get; set; } = new();
     }
 }

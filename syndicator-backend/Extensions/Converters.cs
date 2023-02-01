@@ -45,10 +45,16 @@ namespace Syndicator.Backend.Extensions
             Starred = i.Starred,
             Title = i.Title,
             Unread = i.Unread,
-            UpdateTime = i.UpdateTime
+            UpdateTime = i.UpdateTime,
+            Feed = new()
+            {
+                Id = i.Feed.FeedId,
+                Name = i.Feed.Name,
+                Tags = i.Feed.Tags.Select(t => SimpleTagToDto().Invoke(t)).ToList()
+            }
         };
 
-        public static Expression<Func<Tag, Models.DTO.Tag>> SimpleTagToDto() => (t) => new()
+        public static Expression<Func<Tag, Models.DTO.BaseTag>> SimpleTagToDto() => (t) => new()
         {
             Id = t.Id,
             Name = t.Name,

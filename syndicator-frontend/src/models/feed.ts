@@ -1,13 +1,16 @@
-import { Item, Tag } from "models"
+/**
+ * This is a TypeGen auto-generated file.
+ * Any changes made to this file can be lost when this file is regenerated.
+ */
 
-export interface Feed {
-	id: number
-	name: string
-	url: string
-	unreadCount: number
-	starredCount: number
-	itemCount: number
-	hasIcon: boolean
-	items: Item[]
-	tags: Tag[]
+import { TagFeed } from "./tag-feed"
+import { BaseTag } from "./base-tag"
+
+export interface Feed extends TagFeed {
+	url: string;
+	hasIcon: boolean;
+	itemCount: number;
+	unreadCount: number;
+	starredCount: number;
+	tags: BaseTag[];
 }

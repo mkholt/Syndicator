@@ -29,7 +29,7 @@
             "double"
         ],
         "semi": [
-            "warn",
+            "error",
             "never"
         ]
     }

@@ -32,7 +32,7 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/Tags
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Tag>>> GetTags()
+        public async Task<ActionResult<IEnumerable<BaseTag>>> GetTags()
         {
             return await Tags
                 .AsExpandable()

@@ -19,11 +19,25 @@
         public bool Unread { get; set; }
 
         public bool Starred { get; set; }
+
+        public ItemFeed Feed { get; set; }
     }
 
     public enum ItemFilter
     {
         Unread,
         Starred
+    }
+
+    public class ItemMarker
+    {
+        public bool? Unread { get; set; }
+
+        public bool? Starred { get; set; }
+    }
+
+    public class ItemFeed : BaseFeed
+    {
+        public List<BaseTag> Tags { get; set; } = new();
     }
 }
