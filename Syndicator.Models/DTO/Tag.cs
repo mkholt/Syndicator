@@ -8,6 +8,6 @@
 
         public string? Color { get; set; }
 
-        public List<Feed> Feeds { get; set; } = new();
+        public List<TagFeed> Feeds { get; set; } = new();
     }
 }

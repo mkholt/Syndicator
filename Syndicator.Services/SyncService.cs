@@ -1,11 +1,13 @@
 ﻿using System.ServiceModel.Syndication;
-using Syndicator.Models.DTO;
 using System.Xml;
 using System.Text;
 using System.Security.Cryptography;
 using Ganss.Xss;
-using Syndicator.Data;
 using Microsoft.Extensions.Logging;
+using Syndicator.Data;
+using Syndicator.Data.Models;
+using DBSyncStatus = Syndicator.Data.Models.SyncStatus;
+using SyncStatus = Syndicator.Models.DTO.SyncStatus;
 
 namespace Syndicator.Services
 {
@@ -28,46 +30,46 @@ namespace Syndicator.Services
 
         public async Task<SyncStatus> SyncFeed(Feed feed, SyncOptions? options = null)
         {
-            _log.LogInformation("Syncing feed ({id}) \"{name}\": {url}", feed.Id, feed.Name, feed.Url);
+            _log.LogInformation("Syncing feed ({id}) \"{name}\": {url}", feed.FeedId, feed.Name, feed.URL);
 
-            if (feed.Url is null) return new SyncStatus(feed.Id, feed.Name, "Missing URL in feed");
+            if (feed.URL is null) return new SyncStatus(feed.FeedId, feed.Name, "Missing URL in feed");
 
             var userId = await _userService.GetUserId();
-            if (userId is null) return new SyncStatus(feed.Id, feed.Name, "Could not identify user");
+            if (userId is null) return new SyncStatus(feed.FeedId, feed.Name, "Could not identify user");
 
             try
             {
-                var items = await ReadFeed(feed.Id, feed.Url, userId.Value, feed.Icon, options);
+                var items = await ReadFeed(feed.FeedId, feed.URL, userId.Value, feed.Icon, options);
                 var count = await SaveItems(feed, items);
 
-                _log.LogInformation("Added {count} items for feed {id}", count, feed.Id);
+                _log.LogInformation("Added {count} items for feed {id}", count, feed.FeedId);
 
-                return new SyncStatus(feed.Id, feed.Name, count);
+                return new SyncStatus(feed.FeedId, feed.Name, count);
             }
             catch (Exception e)
             {
                 _log.LogError(e, "An error occurred adding the items");
 
-                await _context.AddAsync(new Data.Models.SyncStatus(feed.Id, e.Message));
+                await _context.AddAsync(new DBSyncStatus(feed.FeedId, e.Message));
                 await _context.SaveChangesAsync();
 
-                return new SyncStatus(feed.Id, feed.Name, e.Message);
+                return new SyncStatus(feed.FeedId, feed.Name, e.Message);
             }
         }
 
-        private async Task<int> SaveItems(Feed feed, IEnumerable<Data.Models.Item> items)
+        private async Task<int> SaveItems(Feed feed, IEnumerable<Item> items)
         {
-            var existing = _userService.Owned(_context.Items).Where(i => i.FeedId == feed.Id).Select(i => i.UniqueId).ToHashSet();
+            var existing = _userService.Owned(_context.Items).Where(i => i.FeedId == feed.FeedId).Select(i => i.UniqueId).ToHashSet();
             var newItems = items.ExceptBy(existing, i => i.UniqueId).ToArray();
 
             await _context.AddRangeAsync(newItems);
-            await _context.AddAsync(new Data.Models.SyncStatus(feed.Id, newItems.Length));
+            await _context.AddAsync(new DBSyncStatus(feed.FeedId, newItems.Length));
             await _context.SaveChangesAsync();
 
             return newItems.Length;
         }
 
-        private async Task<IEnumerable<Data.Models.Item>> ReadFeed(int feedId, string feedUrl, int userId, string? feedIcon, SyncOptions? options)
+        private async Task<IEnumerable<Item>> ReadFeed(int feedId, string feedUrl, int userId, string? feedIcon, SyncOptions? options)
         {
             using var reader = XmlReader.Create(feedUrl);
             var remoteFeed = SyndicationFeed.Load(reader);
@@ -80,9 +82,9 @@ namespace Syndicator.Services
             return remoteFeed.Items.Select(i => MapItem(feedId, i, userId));
         }
 
-        private Data.Models.Item MapItem(int feedId, SyndicationItem i, int userId)
+        private Item MapItem(int feedId, SyndicationItem i, int userId)
         {
-            return new Data.Models.Item
+            return new Item
             {
                 FeedId = feedId,
                 UserId = userId,

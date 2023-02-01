@@ -23,10 +23,8 @@ namespace Syndicator.Backend.Controllers
         private readonly SyndicatorContext _context;
         private readonly UserService _userService;
 
-        private IQueryable<Feed> Feeds => _userService
-                .Owned(_context.Feeds)
-                .AsExpandable()
-                .Select(f => Converters.FeedToDto(false).Invoke(f));
+        private IQueryable<Data.Models.Feed> Feeds => _userService
+                .Owned(_context.Feeds);
 
         public SyncController(SyncService syncService, SyndicatorContext context, UserService userService)
         {
@@ -42,7 +40,6 @@ namespace Syndicator.Backend.Controllers
         public async Task<IEnumerable<SyncStatus>> SyncAll([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SyncOptions? syncOptions = null) =>
             await Task.WhenAll(
                 Feeds
-                .ToList()
                 .Select(f => _syncService.SyncFeed(f, syncOptions)));
 
         /// <summary>
@@ -54,7 +51,7 @@ namespace Syndicator.Backend.Controllers
         [HttpPut("feed/{feedId}")]
         public async Task<ActionResult<SyncStatus>> SyncFeed(int feedId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SyncOptions? syncOptions = null)
         {
-            var feed = Feeds.Where(f => f.Id == feedId).FirstOrDefault();
+            var feed = Feeds.Where(f => f.FeedId == feedId).FirstOrDefault();
             if (feed is null) return NotFound();
 
             return await _syncService.SyncFeed(feed, syncOptions);

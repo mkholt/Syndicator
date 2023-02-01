@@ -33,32 +33,25 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/Items
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Models.DTO.Item>>> GetItems(ItemFilter? filter = null, int? count = null)
-        {
-            return await Items
-                .Filter(filter)
+        public async Task<ActionResult<IEnumerable<Item>>> GetItems(ItemFilter? filter = null, int? count = null) =>
+            await Items
+                .AsExpandable()
+                .Where(filter.ToPredicate())
                 .OrderBy(i => i.Datetime)
                 .Take(count ?? int.MaxValue)
-                .AsExpandable()
-                .Select(i => Converters.ItemToDto().Invoke(i))
-                .ToListAsync();
-        }
+                .Select(i => Converters.ItemToDto().Invoke(i)).ToListAsync();
 
         // GET: api/Items/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<Models.DTO.Item>> GetItem(int id)
-        {
-            var item = await Items
+        public async Task<ActionResult<Item>> GetItem(int id) =>
+            await Items
                 .Where(i => i.ItemId == id)
                 .AsExpandable()
                 .Select(i => Converters.ItemToDto().Invoke(i))
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync() ?? (ActionResult<Item>)NotFound();
 
-            return item ?? (ActionResult<Models.DTO.Item>)NotFound();
-        }
-
-        [HttpPatch("{id}/read")]
-        public async Task<ActionResult> MarkAsRead(int id, [FromBody] bool isRead)
+        [HttpPatch("{id}/mark")]
+        public async Task<ActionResult> MarkItem(int id, [FromBody] ItemMarker marker)
         {
             var item = await Items
                 .Where(i => i.ItemId == id)
@@ -69,7 +62,16 @@ namespace Syndicator.Backend.Controllers
                 return NotFound();
             }
 
-            item.Unread = !isRead;
+            if (marker.Starred is not null)
+            {
+                item.Starred = marker.Starred.Value;
+            }
+
+            if (marker.Unread is not null)
+            {
+                item.Unread = marker.Unread.Value;
+            }
+
             await _context.SaveChangesAsync();
 
             return NoContent();

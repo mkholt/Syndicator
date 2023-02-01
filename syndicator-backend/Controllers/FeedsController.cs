@@ -24,14 +24,16 @@ namespace Syndicator.Backend.Controllers
         private readonly SyndicatorContext _context;
         private readonly UserService _userService;
         private readonly TagService _tagService;
+        private readonly ImageService _imageService;
 
         private IQueryable<Data.Models.Feed> Feeds => _userService.Owned(_context.Feeds);
 
-        public FeedsController(SyndicatorContext context, UserService userService, TagService tagService)
+        public FeedsController(SyndicatorContext context, UserService userService, TagService tagService, ImageService imageService)
         {
             _context = context;
             _userService = userService;
             _tagService = tagService;
+            _imageService = imageService;
         }
 
         // GET: api/<FeedController>
@@ -40,7 +42,7 @@ namespace Syndicator.Backend.Controllers
             await Feeds
                 .OrderBy(f => f.Name)
                 .AsExpandable()
-                .Select(f => Converters.FeedToDto(false).Invoke(f))
+                .Select(f => Converters.FeedToDto().Invoke(f))
                 .ToListAsync();
 
         // POST api/<FeedController>
@@ -66,7 +68,7 @@ namespace Syndicator.Backend.Controllers
 
             return CreatedAtAction(nameof(GetFeed),
                 new { id = feedEntity.FeedId },
-                Converters.FeedToDto(true).Invoke(feedEntity));
+                Converters.FeedToDto().Invoke(feedEntity));
         }
 
         // GET api/<FeedController>/5
@@ -75,10 +77,20 @@ namespace Syndicator.Backend.Controllers
         {
             var feed = await Feeds
                 .AsExpandable()
-                .Select(f => Converters.FeedToDto(true).Invoke(f))
+                .Select(f => Converters.FeedToDto().Invoke(f))
                 .FirstOrDefaultAsync(f => f.Id == id);
 
             return feed ?? (ActionResult<Feed>)NotFound();
+        }
+
+        [HttpGet("{id}/icon")]
+        public async Task<ActionResult<string>> GetFeedIcon(int id)
+        {
+            var feed = await GetFeedById(id);
+            if (feed?.Icon is null) return NotFound();
+            var (contentType, image) = _imageService.LoadImage(feed.Icon);
+
+            return File(image, contentType);
         }
 
         // PUT api/<FeedController>/5
@@ -120,13 +132,16 @@ namespace Syndicator.Backend.Controllers
         }
 
         [HttpGet("{id}/items")]
-        public async Task<List<Item>> GetItems(int id, ItemFilter? filter) =>
-            await _userService.Owned(_context.Items)
-                .Where(i => i.FeedId == id)
-                .Filter(filter)
+        public async Task<ActionResult<Feed>> GetItems(int id, ItemFilter? filter) {
+            var pred = filter.ToPredicate();
+
+            var feed = await Feeds
                 .AsExpandable()
-                .Select(i => Converters.ItemToDto().Invoke(i))
-                .ToListAsync();
+                .Select(f => Converters.FeedToDtoWithItems(pred).Invoke(f))
+                .FirstOrDefaultAsync(f => f.Id == id);
+
+            return feed ?? (ActionResult<Feed>)NotFound();
+        }
 
         [HttpPut("{id}/tag")]
         public async Task<ActionResult> AddTag(int id, [FromBody] List<string> tags)

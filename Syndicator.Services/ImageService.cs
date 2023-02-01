@@ -1,6 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Syndicator.Data;
+using Syndicator.Data.Models;
+using System.Net.Http.Headers;
 
 namespace Syndicator.Services
 {
@@ -22,6 +24,8 @@ namespace Syndicator.Services
             if (string.IsNullOrWhiteSpace(url)) return false;
 
             var image = await FetchImage(url);
+            if (image is null) return false;
+
             return await StoreImage(feedId, image);
         }
 
@@ -34,35 +38,48 @@ namespace Syndicator.Services
             if (authority is null) return false;
 
             var image = await FetchImage($"{authority}/favicon.ico");
+            if (image is null) return false;
+
             return await StoreImage(feedId, image);
         }
 
-        private async Task<byte[]> FetchImage(string url)
+        public (string, byte[]) LoadImage(string feedIcon)
+        {
+            var parts = feedIcon.Split(";");
+
+            return (parts[0], Convert.FromBase64String(parts[1]));
+        }
+
+        private async Task<string?> FetchImage(string url)
         {
             try
             {
-                return await _httpClient.GetByteArrayAsync(url);
+                var resp = await _httpClient.GetAsync(url);
+                if (!resp.IsSuccessStatusCode) return null;
+
+                var contentType = resp.Content.Headers.ContentType?.MediaType;
+                var content = await resp.Content.ReadAsByteArrayAsync();
+                if (content.Length == 0) return null;
+
+                return $"{contentType ?? "image/unknown"};{Convert.ToBase64String(content)}";
             }
             catch (Exception e)
             {
                 _log.LogError(e, "Could not fetch image for feed on url: {url}", url);
-                return Array.Empty<byte>();
+                return null;
             }
         }
 
-        private async Task<bool> StoreImage(int feedId, byte[] image)
+        private async Task<bool> StoreImage(int feedId, string image)
         {
-            if (image.Length == 0) return false;
-
             try
             {
-                var imageString = Convert.ToBase64String(image);
-
-                var dbFeed = await _context.Feeds
+                var feed = await _context.Feeds
                     .FirstOrDefaultAsync(f => f.FeedId == feedId);
-                if (dbFeed is null) return false;
+                
+                if (feed is null) return false;
 
-                dbFeed.Icon = imageString;
+                feed.Icon = image;
 
                 await _context.SaveChangesAsync();
 

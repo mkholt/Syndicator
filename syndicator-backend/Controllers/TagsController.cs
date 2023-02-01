@@ -53,6 +53,19 @@ namespace Syndicator.Backend.Controllers
             return tag ?? (ActionResult<Tag>)NotFound();
         }
 
+        [HttpGet("{id}/items")]
+        public async Task<ActionResult<Tag>> GetItems(int id, ItemFilter? filter)
+        {
+            var itemSelector = filter.ToPredicate();
+            var tag = await Tags
+                        .Where(t => t.Id == id)
+                        .AsExpandable()
+                        .Select(t => Converters.TagToDtoWithItems(itemSelector).Invoke(t))
+                        .FirstOrDefaultAsync();
+
+            return tag ?? (ActionResult<Tag>)NotFound();
+        }
+
         // PUT: api/Tags/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPatch("{id}")]
