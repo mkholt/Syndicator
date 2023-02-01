@@ -1,5 +1,3 @@
-import { Feed } from "models"
-
 export interface Item {
 	itemId: number
 	datetime: Date
@@ -12,6 +10,13 @@ export interface Item {
 	starred: boolean
 	link: string
 	author: string
-	feedId: number
-	feed: Feed
+	feed: {
+		id: number
+		name: string
+		tags: {
+			id: number
+			name: string
+			color: string
+		}[]
+	}
 }

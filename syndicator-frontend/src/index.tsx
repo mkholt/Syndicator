@@ -8,8 +8,7 @@ import { msalConfig } from "lib/auth"
 import { createBrowserRouter, RouterProvider } from "react-router-dom"
 import { Layout } from "components"
 import { QueryClient, QueryClientProvider } from "react-query"
-import { Feed } from "routes/Feed"
-import { Tag } from "routes/Tag"
+import { Feed, StarredItems, Tag, UnreadItems } from "routes"
 
 const rootElm = document.getElementById("root")
 if (!rootElm) throw Error("Could not find root element")
@@ -27,11 +26,11 @@ const router = createBrowserRouter([
 			},
 			{
 				path: "unread",
-				//element: <ItemList unread />
+				element: <UnreadItems />
 			},
 			{
 				path: "starred",
-				//element: <ItemList starred />
+				element: <StarredItems />
 			},
 			{
 				path: "tag/:id",
