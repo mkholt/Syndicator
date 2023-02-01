@@ -8,6 +8,8 @@ export interface ItemActionProps {
 }
 
 export const ItemActions: React.FC<ItemActionProps> = ({ item }) => {
+	const stopClick = (e: React.MouseEvent) => e.stopPropagation()
+
 	const markStarred = React.useCallback((e: React.MouseEvent) => { console.log("Star"); e.stopPropagation() }, [])
 	const markUnStarred = React.useCallback((e: React.MouseEvent) => { console.log("Unstar"); e.stopPropagation() }, [])
 	const markRead = React.useCallback((e: React.MouseEvent) => { console.log("Read"); e.stopPropagation() }, [])
@@ -27,11 +29,11 @@ export const ItemActions: React.FC<ItemActionProps> = ({ item }) => {
 			}
 			{item.link ? (
 				<Tooltip title="Visit site">
-					<a href={item.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Visit site">
+					<a href={item.link} target="_blank" rel="noreferrer" onClick={stopClick} title="Visit site">
 						<LinkOutlined />
 					</a>
 				</Tooltip>
-			) : (<Tooltip title="No link"><LinkOutlined onClick={(e) => e.stopPropagation()} /></Tooltip>)}
+			) : (<Tooltip title="No link"><LinkOutlined onClick={stopClick} /></Tooltip>)}
 		</Space>
 	)
 }

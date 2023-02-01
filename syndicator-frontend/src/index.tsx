@@ -5,7 +5,7 @@ import reportWebVitals from "./reportWebVitals"
 import { PublicClientApplication } from "@azure/msal-browser"
 import { MsalProvider } from "@azure/msal-react"
 import { msalConfig } from "lib/auth"
-import { createBrowserRouter, RouterProvider } from "react-router-dom"
+import { createBrowserRouter, redirect, RouterProvider } from "react-router-dom"
 import { Layout } from "components"
 import { QueryClient, QueryClientProvider } from "react-query"
 import { Feed, StarredItems, Tag, UnreadItems } from "routes"
@@ -22,7 +22,7 @@ const router = createBrowserRouter([
 		children: [
 			{
 				path: "/",
-				//element: <ItemList />
+				loader: () => redirect("/unread")
 			},
 			{
 				path: "unread",
