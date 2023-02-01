@@ -9,8 +9,6 @@ export const useItems = (variant: ItemFilter, token: string|undefined) => {
 		queryKey: ["items", variant],
 		queryFn: async () => {
 			return await api<Item[]>(`items/?filter=${variant}`, token ?? "")
-
-			//return feed.items.map<Item>(i => ({ ...i, feed: feed }))
 		},
 		enabled: !!token
 	})
