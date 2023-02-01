@@ -4,19 +4,18 @@ import "./index.css"
 import reportWebVitals from "./reportWebVitals"
 import { PublicClientApplication } from "@azure/msal-browser"
 import { MsalProvider } from "@azure/msal-react"
-import { msalConfig } from "auth"
-import { createBrowserRouter, LoaderFunctionArgs, RouterProvider } from "react-router-dom"
+import { msalConfig } from "lib/auth"
+import { createBrowserRouter, RouterProvider } from "react-router-dom"
 import { Layout } from "components"
-import { FeedItems, Items, TagItems } from "routes"
+import { QueryClient, QueryClientProvider } from "react-query"
+import { Feed } from "routes/Feed"
+import { Tag } from "routes/Tag"
 
 const rootElm = document.getElementById("root")
 if (!rootElm) throw Error("Could not find root element")
 
 const msalInstance = new PublicClientApplication(msalConfig)
-
-const Loader = ({ params }: LoaderFunctionArgs) => {
-	return [params.id ?? ""]
-}
+const queryClient = new QueryClient()
 
 const router = createBrowserRouter([
 	{
@@ -24,25 +23,23 @@ const router = createBrowserRouter([
 		children: [
 			{
 				path: "/",
-				element: <Items />
+				//element: <ItemList />
 			},
 			{
 				path: "unread",
-				element: <Items unread />
+				//element: <ItemList unread />
 			},
 			{
 				path: "starred",
-				element: <Items starred />
+				//element: <ItemList starred />
 			},
 			{
 				path: "tag/:id",
-				loader: Loader,
-				element: <TagItems />
+				element: <Tag />
 			},
 			{
 				path: "feed/:id",
-				loader: Loader,
-				element: <FeedItems />
+				element: <Feed />
 			}
 		]
 	}
@@ -52,7 +49,9 @@ const root = ReactDOM.createRoot(rootElm)
 root.render(
 	<React.StrictMode>
 		<MsalProvider instance={msalInstance}>
-			<RouterProvider router={router} />
+			<QueryClientProvider client={queryClient}>
+				<RouterProvider router={router} />
+			</QueryClientProvider>
 		</MsalProvider>
 	</React.StrictMode>
 )

@@ -1,0 +1,11 @@
+import { api } from "lib"
+import { Tag } from "models"
+import { useQuery } from "react-query"
+
+export const useTags = (token?: string) => {
+	return useQuery({
+		queryKey: ["tags"],
+		queryFn: async () => await api<Tag[]>("tags", token ?? ""),
+		enabled: !!token
+	})
+}

@@ -1,14 +1,13 @@
 import { Space, Tag, Tooltip } from "antd"
-import { Feed, Item } from "models"
+import { Item } from "models"
 import { LinkOutlined, StarOutlined, CheckCircleOutlined, StarFilled, CheckCircleFilled } from "@ant-design/icons"
 import React from "react"
 
 export interface ItemActionProps {
 	item: Item
-	feed: Feed
 }
 
-export const ItemActions: React.FC<ItemActionProps> = ({item, feed}) => {
+export const ItemActions: React.FC<ItemActionProps> = ({ item }) => {
 	const markStarred = React.useCallback((e: React.MouseEvent) => { console.log("Star"); e.stopPropagation() }, [])
 	const markUnStarred = React.useCallback((e: React.MouseEvent) => { console.log("Unstar"); e.stopPropagation() }, [])
 	const markRead = React.useCallback((e: React.MouseEvent) => { console.log("Read"); e.stopPropagation() }, [])
@@ -16,8 +15,8 @@ export const ItemActions: React.FC<ItemActionProps> = ({item, feed}) => {
 
 	return (
 		<Space>
-			{feed.name}
-			{feed.tags.map(t => <Tag key={`itm-${item.itemId}-tag-${t.id}`} color={t.color}>{t.name}</Tag>)}
+			{item.feed.name}
+			{item.feed.tags.map(t => <Tag key={`itm-${item.itemId}-tag-${t.id}`} color={t.color}>{t.name}</Tag>)}
 			{item.starred
 				? <Tooltip title="Unstar"><StarFilled onClick={markUnStarred} /></Tooltip>
 				: <Tooltip title="Star"><StarOutlined onClick={markStarred} /></Tooltip>

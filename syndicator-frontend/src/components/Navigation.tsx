@@ -1,13 +1,16 @@
 import React from "react"
-import { StarFilled, NotificationFilled } from "@ant-design/icons"
+import { StarFilled, NotificationFilled, LoadingOutlined } from "@ant-design/icons"
 import { Link } from "react-router-dom"
-import { Feed, Tag } from "models"
-import { useApi } from "hooks"
+import { QueryStatus, useFeeds, useTags, useToken } from "hooks"
 import { Badge, Menu, MenuProps, Space } from "antd"
+import { FeedIcon } from "components"
+import { Feed, Tag } from "models"
 
 export const Navigation: React.FC = () => {
-	const tags = useApi<Tag[]>("tags", [])
-	const feeds = useApi<Feed[]>("feeds", [])
+	const [token] = useToken()
+
+	const { status: tagStatus, data: tags } = useTags(token)
+	const { status: feedStatus, data: feeds } = useFeeds(token)
 
 	const items: MenuProps["items"] = [
 		{
@@ -16,7 +19,7 @@ export const Navigation: React.FC = () => {
 			label: (
 				<Space>
 					<Link to="/unread">Unread</Link>
-					<Badge count={5} size="small" />
+					<Badge count={feeds?.reduce((p, c) => p + (c.unreadCount), 0) ?? 0} size="small" />
 				</Space>
 			)
 		},
@@ -26,7 +29,7 @@ export const Navigation: React.FC = () => {
 			label: (
 				<Space>
 					<Link to="/starred">Starred</Link>
-					<Badge count={500} size="small" />
+					<Badge count={feeds?.reduce((p, c) => p + (c.starredCount), 0) ?? 0} size="small" />
 				</Space>
 			)
 		},
@@ -34,25 +37,13 @@ export const Navigation: React.FC = () => {
 			key: "group-tags",
 			label: "Tags",
 			type: "group",
-			children: (tags ?? []).map(t => ({
-				key: `tag-${t.id}`,
-				icon: <Badge size="small" color={t.color} count={2} showZero />,
-				label: <Link to={`/tag/${t.id}`}>{t.name}</Link>
-			}))
+			children: tagItems(tagStatus, tags)
 		},
 		{
 			key: "group-feeds",
 			label: "Feeds",
 			type: "group",
-			children: (feeds ?? []).map(f => ({
-				key: `feed-${f.id}`,
-				icon: <img src={`data:image/png;base64,${f.icon}`} alt={f.name} width="14" height="14" />,
-				label: (
-					<Badge count={f.itemCount} dot>
-						<Link to={`/feed/${f.id}`}>{f.name}</Link>
-					</Badge>
-				)
-			}))
+			children: feedItems(feedStatus, feeds)
 		}
 	]
 
@@ -63,4 +54,29 @@ export const Navigation: React.FC = () => {
 			items={items}
 		/>
 	)
+}
+
+function tagItems(status: QueryStatus, tags: Tag[]|undefined) {
+	if (status == "loading") return [{ key: "tag-spin", label: <LoadingOutlined /> }]
+
+	return (tags ?? []).map(t => ({
+		key: `tag-${t.id}`,
+		icon: <Badge size="small" color={t.color} count={2} showZero />,
+		label: <Link to={`/tag/${t.id}`}>{t.name}</Link>
+	}))
+}
+
+function feedItems(status: QueryStatus, feeds: Feed[]|undefined) {
+	if (status == "loading") return [{ key: "feed-spin", label: <LoadingOutlined /> }]
+
+	return (feeds ?? []).map(f => ({
+		key: `feed-${f.id}`,
+		icon: <FeedIcon feed={f} />,
+		label: (
+			<>
+				<Link to={`/feed/${f.id}`}>{f.name}</Link>
+				<Badge count={f.itemCount} dot />
+			</>
+		)
+	}))
 }

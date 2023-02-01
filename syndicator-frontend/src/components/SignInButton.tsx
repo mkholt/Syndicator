@@ -1,6 +1,6 @@
 import React from "react"
 import { useMsal } from "@azure/msal-react"
-import { loginRequest } from "auth"
+import { loginRequest } from "lib/auth"
 import { Button } from "antd"
 
 export const SignInButton = () => {

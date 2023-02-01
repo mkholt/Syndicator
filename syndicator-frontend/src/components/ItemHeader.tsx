@@ -13,7 +13,7 @@ export const ItemHeader: React.FC<ItemHeaderProps> = ({item}) => {
 	return (
 		<Space>
 			{item.title}
-			<span style={{ fontSize: ".8em" }}>{author}</span>
+			<em>{author}</em>
 		</Space>
 	)
 }

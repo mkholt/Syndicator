@@ -1,13 +1,11 @@
-import { Item, Tag } from "models"
+import { Tag } from "models"
+import { TagFeed } from "./tagFeed"
 
-export interface Feed {
-	id: number
-	user: string
-	name: string
+export interface Feed extends TagFeed {
 	url: string
-	icon: string
 	unreadCount: number
+	starredCount: number
 	itemCount: number
-	items: Item[]
+	hasIcon: boolean
 	tags: Tag[]
 }
