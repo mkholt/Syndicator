@@ -8,6 +8,8 @@
 
         public string? Url { get; set; }
 
+        public bool HasIcon { get; set; }
+
         public int ItemCount { get; set; }
 
         public int UnreadCount { get; set; }

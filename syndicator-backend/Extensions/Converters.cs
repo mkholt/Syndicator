@@ -11,6 +11,7 @@ namespace Syndicator.Backend.Extensions
             Id = f.FeedId,
             Name = f.Name,
             Url = f.URL,
+            HasIcon = f.Icon != null,
             ItemCount = f.Items.Count,
             UnreadCount = f.Items.Count(i => i.Unread),
             StarredCount = f.Items.Count(i => i.Starred),
