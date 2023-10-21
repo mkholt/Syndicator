@@ -1,10 +1,10 @@
 import React from "react"
 import { Outlet } from "react-router-dom"
 import { useIsAuthenticated } from "@azure/msal-react"
-import { Navigation, SignInButton } from "components"
+import { Navigation, PageHeader, SignInButton } from "components"
 import { Layout as AntLayout, theme } from "antd"
 
-const { Content, Sider } = AntLayout
+const { Content, Sider, Header } = AntLayout
 
 export const Layout = () => {
 	const isAuthenticated = useIsAuthenticated()
@@ -30,11 +30,16 @@ export const Layout = () => {
 				</div>
 				<Navigation />
 			</Sider>
-			<Content>
-				<div style={{ padding: "1em", minHeight: 360, background: colorBgContainer, height: "100vh" }}>
-					<Outlet />
-				</div>
-			</Content>
+			<AntLayout>
+				<Header style={{ padding: 0, background: colorBgContainer }}>
+					<PageHeader />
+				</Header>
+				<Content>
+					<div style={{ padding: "1em", minHeight: 360, background: colorBgContainer, height: "100vh" }}>
+						<Outlet />
+					</div>
+				</Content>
+			</AntLayout>
 		</AntLayout>
 	)
 }

@@ -7,7 +7,7 @@ export const SignInButton = () => {
 	const { instance } = useMsal()
 
 	const handleLogin = () => {
-		instance.loginRedirect(loginRequest).catch(e => {
+		instance.loginPopup(loginRequest).catch(e => {
 			console.log(e)
 		})
 	}
