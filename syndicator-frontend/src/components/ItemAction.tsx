@@ -16,13 +16,12 @@ export const ItemAction: React.FC<ItemActionProp> = ({ tooltip, onRenderIcon, op
 	const path = React.useMemo(() => `items/${itemId}/mark`, [itemId])
 
 	const clickAction = React.useCallback((e: React.MouseEvent) => {
-		e.stopPropagation()
+		console.log("Operation: " + operation)
 
-		console.log("Star")
+		e.stopPropagation()
 
 		if (!token) {
 			console.error("Missing token")
-			e.stopPropagation()
 			return
 		}
 
@@ -37,7 +36,7 @@ export const ItemAction: React.FC<ItemActionProp> = ({ tooltip, onRenderIcon, op
 				console.error("Status:", statusCode, statusText)
 			}
 		})
-	}, [])
+	}, [token, operation])
 
 	return (
 		<Tooltip title={tooltip}>
