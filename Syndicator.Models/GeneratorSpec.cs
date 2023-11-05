@@ -10,15 +10,22 @@ namespace Syndicator.Models
             var targetNs = typeof(Feed).Namespace;
             foreach (var type in typeof(GeneratorSpec).Assembly
                 .GetTypes()
-                .Where(t => t.Namespace == targetNs && t.IsClass))
+                .Where(t => t.Namespace == targetNs && (t.IsClass || t.IsEnum)))
             {
-                AddInterface(type);
+                if (type.IsClass)
+                {
+                    AddInterface(type);
+                } else if (type.IsEnum)
+                {
+                    AddEnum(type, "enums");
+                }
             }
         }
 
         public override void OnBeforeBarrelGeneration(OnBeforeBarrelGenerationArgs args)
         {
             AddBarrel(".", BarrelScope.Files);
+            AddBarrel("enums", BarrelScope.Files);
         }
     }
 }

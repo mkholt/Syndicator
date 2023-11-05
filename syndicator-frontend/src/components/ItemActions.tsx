@@ -1,7 +1,9 @@
 import { Space, Tag, Tooltip } from "antd"
 import { Item } from "models"
+import { ItemOperation } from "models/enums"
 import { LinkOutlined, StarOutlined, CheckCircleOutlined, StarFilled, CheckCircleFilled } from "@ant-design/icons"
 import React from "react"
+import { ItemAction } from "components"
 
 export interface ItemActionProps {
 	item: Item
@@ -10,22 +12,17 @@ export interface ItemActionProps {
 export const ItemActions: React.FC<ItemActionProps> = ({ item }) => {
 	const stopClick = (e: React.MouseEvent) => e.stopPropagation()
 
-	const markStarred = React.useCallback((e: React.MouseEvent) => { console.log("Star"); e.stopPropagation() }, [])
-	const markUnStarred = React.useCallback((e: React.MouseEvent) => { console.log("Unstar"); e.stopPropagation() }, [])
-	const markRead = React.useCallback((e: React.MouseEvent) => { console.log("Read"); e.stopPropagation() }, [])
-	const markUnread = React.useCallback((e: React.MouseEvent) => { console.log("Unread"); e.stopPropagation() }, [])
-
 	return (
 		<Space>
 			{item.feed.name}
 			{item.feed.tags.map(t => <Tag key={`itm-${item.itemId}-tag-${t.id}`} color={t.color}>{t.name}</Tag>)}
 			{item.starred
-				? <Tooltip title="Unstar"><StarFilled onClick={markUnStarred} /></Tooltip>
-				: <Tooltip title="Star"><StarOutlined onClick={markStarred} /></Tooltip>
+				? <ItemAction tooltip="Unstar" onRenderIcon={a => <StarFilled onClick={a} />} itemId={item.itemId} operation={ItemOperation.Unstar} />
+				: <ItemAction tooltip="Star" onRenderIcon={a => <StarOutlined onClick={a} />} itemId={item.itemId} operation={ItemOperation.Star} />
 			}
 			{item.unread
-				? <Tooltip title="Mark read"><CheckCircleOutlined onClick={markRead} /></Tooltip>
-				: <Tooltip title="Mark unread"><CheckCircleFilled onClick={markUnread} /></Tooltip>
+				? <ItemAction tooltip="Mark read" onRenderIcon={a => <CheckCircleOutlined onClick={a} />} itemId={item.itemId} operation={ItemOperation.Read} />
+				: <ItemAction tooltip="Mark unread" onRenderIcon={a => <CheckCircleFilled onClick={a} />} itemId={item.itemId} operation={ItemOperation.Unread} />
 			}
 			{item.link ? (
 				<Tooltip title="Visit site">

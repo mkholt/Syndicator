@@ -8,7 +8,7 @@ export const useItems = (variant: ItemFilter, token: string|undefined) => {
 	return useQuery({
 		queryKey: ["items", variant],
 		queryFn: async () => {
-			return await api<Item[]>(`items/?filter=${variant}`, token ?? "")
+			return await api<Item[]>({ path: `items/?filter=${variant}`, token: token ?? "" })
 		},
 		enabled: !!token
 	})

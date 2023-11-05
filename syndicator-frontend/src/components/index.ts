@@ -1,4 +1,5 @@
 export * from "./FeedIcon"
+export * from "./ItemAction"
 export * from "./ItemActions"
 export * from "./ItemHeader"
 export * from "./ItemList"

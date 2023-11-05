@@ -5,7 +5,7 @@ import { useQuery } from "react-query"
 export const useTags = (token?: string) => {
 	return useQuery({
 		queryKey: ["tags"],
-		queryFn: async () => await api<Tag[]>("tags", token ?? ""),
+		queryFn: async () => await api<Tag[]>({ path: "tags", token: token ?? "" }),
 		enabled: !!token
 	})
 }

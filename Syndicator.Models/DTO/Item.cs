@@ -29,11 +29,17 @@
         Starred
     }
 
+    public enum ItemOperation
+    {
+        Star,
+        Unstar,
+        Read,
+        Unread
+    }
+
     public class ItemMarker
     {
-        public bool? Unread { get; set; }
-
-        public bool? Starred { get; set; }
+        public ItemOperation Operation { get; set; }
     }
 
     public class ItemFeed : BaseFeed

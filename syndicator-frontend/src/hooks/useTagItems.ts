@@ -6,7 +6,7 @@ export const useTagItems = (id?: string, token?: string) => {
 	return useQuery({
 		queryKey: ["tag", id, "items"],
 		queryFn: async () => {
-			const tag = await api<Tag>(`tags/${id}/items`, token ?? "")
+			const tag = await api<Tag>({path: `tags/${id}/items`, token: token ?? ""})
 
 			return tag.feeds.flatMap(f => f.items.map<Item>(i => (
 				{

@@ -4,7 +4,7 @@ import { useEffect } from "react"
 
 export const useImage = (src: string, deps: DependencyList) => {	
 	const [ imageUrl, setImageUrl ] = useState<string>()
-	const response = useApiRaw(src, deps)
+	const response = useApiRaw({ path: src }, deps)
 
 	useEffect(() => {
 		if (!response || !response.ok) {

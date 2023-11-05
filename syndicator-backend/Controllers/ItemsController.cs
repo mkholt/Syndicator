@@ -62,14 +62,16 @@ namespace Syndicator.Backend.Controllers
                 return NotFound();
             }
 
-            if (marker.Starred is not null)
+            switch (marker.Operation)
             {
-                item.Starred = marker.Starred.Value;
-            }
-
-            if (marker.Unread is not null)
-            {
-                item.Unread = marker.Unread.Value;
+                case ItemOperation.Star:
+                case ItemOperation.Unstar:
+                    item.Starred = marker.Operation == ItemOperation.Star;
+                    break;
+                case ItemOperation.Read:
+                case ItemOperation.Unread:
+                    item.Unread = marker.Operation == ItemOperation.Unread;
+                    break;
             }
 
             await _context.SaveChangesAsync();

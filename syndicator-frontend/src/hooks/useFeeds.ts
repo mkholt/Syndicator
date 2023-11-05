@@ -5,7 +5,7 @@ import { useQuery } from "react-query"
 export const useFeeds = (token?: string) => {
 	return useQuery({
 		queryKey: ["feeds"],
-		queryFn: async () => await api<Feed[]>("feeds", token ?? ""),
+		queryFn: async () => await api<Feed[]>({ path: "feeds", token: token ?? "" }),
 		enabled: !!token
 	})
 }

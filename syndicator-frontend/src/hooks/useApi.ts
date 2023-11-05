@@ -1,12 +1,12 @@
 import { DependencyList } from "react"
 import { useEffect, useState } from "react"
 import { useToken } from "hooks"
-import { apiRaw } from "lib"
+import { ApiOpts, apiRaw } from "lib"
 
-export const useApi = <TResult>(path: string, deps: DependencyList) => {
+export const useApi = <TResult>(opts: Omit<ApiOpts, "token">, deps: DependencyList) => {
 	const [ response, setResponse ] = useState<TResult>()
 
-	const resp = useApiRaw(path, deps, "application/json")
+	const resp = useApiRaw(opts, deps)
 
 	useEffect(() => {
 		if (!resp) {
@@ -20,14 +20,14 @@ export const useApi = <TResult>(path: string, deps: DependencyList) => {
 	return response
 }
 
-export const useApiRaw = (path: string, deps: DependencyList, contentType?: string) => {
+export const useApiRaw = (opts: Omit<ApiOpts, "token">, deps: DependencyList) => {
 	const [ response, setResponse ] = useState<Response>()
 	const [ token ] = useToken()
 
 	useEffect(() => {
-		if (!token || !path) return;
+		if (!token) return;
 
-		(async () => setResponse(await apiRaw(path, token, contentType)))()
+		(async () => setResponse(await apiRaw({ ...opts, token })))()
 	}, [...deps, token])
 
 	return response
