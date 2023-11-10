@@ -31,6 +31,8 @@ const hasBody = (opts: ApiOpts|ApiWithBodyOpts): opts is ApiWithBodyOpts => !!(o
 export async function apiRaw(opts: ApiOpts): Promise<Response>;
 export async function apiRaw(opts: ApiWithBodyOpts): Promise<Response>;
 export async function apiRaw(opts: ApiOpts|ApiWithBodyOpts): Promise<Response> {
+	if (!opts.path) return new Response(undefined, { status: 400, statusText: "Bad Request" })
+
 	const [method, body] = hasBody(opts)
 		? [opts.method, JSON.stringify(opts.body)]
 		: [opts.method ?? "GET", undefined]
