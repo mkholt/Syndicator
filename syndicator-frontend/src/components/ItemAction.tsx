@@ -1,8 +1,10 @@
+import React from "react"
 import { Tooltip } from "antd"
-import { useToken } from "hooks"
+import useNotification from "antd/es/notification/useNotification"
+import { useToken, useQueryKey } from "hooks"
 import { api } from "lib"
 import { ItemOperation } from "models/enums"
-import React from "react"
+import { useQueryClient } from "react-query"
 
 export interface ItemActionProp {
 	itemId: number
@@ -14,14 +16,21 @@ export interface ItemActionProp {
 export const ItemAction: React.FC<ItemActionProp> = ({ tooltip, onRenderIcon, operation, itemId }) => {
 	const [token] = useToken()
 	const path = React.useMemo(() => `items/${itemId}/mark`, [itemId])
+	const [notification, contextHolder] = useNotification()
+	const queryClient = useQueryClient()
+
+	const queryKey = useQueryKey()
 
 	const clickAction = React.useCallback((e: React.MouseEvent) => {
-		console.log("Operation: " + operation)
-
 		e.stopPropagation()
 
 		if (!token) {
-			console.error("Missing token")
+			notification.error({
+				message: "Unexpected error",
+				description: "The authentication token was not set, please refresh and try again",
+				placement: "topRight"
+			})
+
 			return
 		}
 
@@ -31,16 +40,34 @@ export const ItemAction: React.FC<ItemActionProp> = ({ tooltip, onRenderIcon, op
 			method: "PATCH",
 			body: { "operation": operation }
 		}, true).then(r => {
-			const [ok, statusCode, statusText] = r 
-			if (!ok) {
+			const [ok, statusCode, statusText] = r
+
+			if (ok) {
+				queryClient.invalidateQueries(queryKey)
+				queryClient.invalidateQueries("feeds")
+
+				notification.success({
+					message: "Action completed",
+					description: `The item was marked as "${operation}"`,
+					placement: "topRight"
+				})
+			} else {
+				notification.error({
+					message: "Action failed",
+					description: `An unexpected error occurred marking the item as "${operation}"`,
+					placement: "topRight"
+				})
 				console.error("Status:", statusCode, statusText)
 			}
 		})
-	}, [token, operation])
+	}, [token, operation, queryKey])
 
 	return (
-		<Tooltip title={tooltip}>
-			{onRenderIcon(clickAction)}
-		</Tooltip>
+		<>
+			{contextHolder}
+			<Tooltip title={tooltip}>
+				{onRenderIcon(clickAction)}
+			</Tooltip>
+		</>
 	)
 }
