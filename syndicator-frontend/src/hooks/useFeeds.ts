@@ -1,6 +1,6 @@
 import { api } from "lib"
 import { Feed } from "models"
-import { useQuery } from "react-query"
+import { useQuery } from "@tanstack/react-query"
 
 export const useFeeds = (token?: string) => {
 	return useQuery({

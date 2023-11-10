@@ -4,7 +4,7 @@ import useNotification from "antd/es/notification/useNotification"
 import { useToken, useQueryKey } from "hooks"
 import { api } from "lib"
 import { ItemOperation } from "models/enums"
-import { useQueryClient } from "react-query"
+import { useQueryClient } from "@tanstack/react-query"
 
 export interface ItemActionProp {
 	itemId: number
@@ -43,8 +43,8 @@ export const ItemAction: React.FC<ItemActionProp> = ({ tooltip, onRenderIcon, op
 			const [ok, statusCode, statusText] = r
 
 			if (ok) {
-				queryClient.invalidateQueries(queryKey)
-				queryClient.invalidateQueries("feeds")
+				queryClient.invalidateQueries({ queryKey: queryKey})
+				queryClient.invalidateQueries({ queryKey: ["feeds"]})
 
 				notification.success({
 					message: "Action completed",

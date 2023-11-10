@@ -1,6 +1,6 @@
 import { api } from "lib"
 import { Item, Tag } from "models"
-import { useQuery } from "react-query"
+import { useQuery } from "@tanstack/react-query"
 
 export const useTagItems = (id?: string, token?: string) => {
 	return useQuery({

@@ -3,7 +3,7 @@ import { Collapse, CollapseProps, Empty, Spin } from "antd"
 import { ItemActions, ItemHeader } from "components"
 import { Item } from "models"
 import { useHotkeys } from "react-hotkeys-hook"
-import { UseQueryResult, useQueryClient } from "react-query"
+import { UseQueryResult, useQueryClient } from "@tanstack/react-query"
 
 export type ItemListProps = {
 	items?: Item[]
@@ -28,7 +28,7 @@ export const ItemList: React.FC<ItemListProps> = ({items, status, error}) => {
 		setKeyIndex(idx)
 	}
 
-	if (status == "loading" || !items) return (<Spin />)
+	if (status == "pending" || !items) return (<Spin />)
 	if (status == "error") return (<>Error: {JSON.stringify(error)}</>)
 	if (items.length == 0) return (<Empty description="No items :(" />)
 

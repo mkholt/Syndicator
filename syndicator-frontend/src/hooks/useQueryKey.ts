@@ -11,7 +11,7 @@ export const useQueryKey = () => {
 			return ["items", match]
 		}
 
-		return match
+		return [match]
 	}, [location.pathname])
 
 	return queryKey

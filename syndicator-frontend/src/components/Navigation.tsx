@@ -57,7 +57,7 @@ export const Navigation: React.FC = () => {
 }
 
 function tagItems(status: QueryStatus, tags: Tag[]|undefined) {
-	if (status == "loading") return [{ key: "tag-spin", label: <LoadingOutlined /> }]
+	if (status == "pending") return [{ key: "tag-spin", label: <LoadingOutlined /> }]
 
 	return (tags ?? []).map(t => ({
 		key: `tag-${t.id}`,
@@ -67,7 +67,7 @@ function tagItems(status: QueryStatus, tags: Tag[]|undefined) {
 }
 
 function feedItems(status: QueryStatus, feeds: Feed[]|undefined) {
-	if (status == "loading") return [{ key: "feed-spin", label: <LoadingOutlined /> }]
+	if (status == "pending") return [{ key: "feed-spin", label: <LoadingOutlined /> }]
 
 	return (feeds ?? []).map(f => ({
 		key: `feed-${f.id}`,

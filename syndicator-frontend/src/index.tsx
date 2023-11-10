@@ -7,7 +7,7 @@ import { MsalProvider } from "@azure/msal-react"
 import { msalConfig } from "lib/auth"
 import { createBrowserRouter, redirect, RouterProvider } from "react-router-dom"
 import { Layout } from "components"
-import { QueryClient, QueryClientProvider } from "react-query"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Feed, StarredItems, Tag, UnreadItems } from "routes"
 
 const rootElm = document.getElementById("root")
