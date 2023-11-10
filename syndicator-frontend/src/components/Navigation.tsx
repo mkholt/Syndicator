@@ -50,7 +50,6 @@ export const Navigation: React.FC = () => {
 	return (
 		<Menu
 			mode="inline"
-			defaultSelectedKeys={["4"]}
 			items={items}
 		/>
 	)
