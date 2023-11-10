@@ -1,10 +1,9 @@
-import { Collapse, Empty, Spin } from "antd"
+import React from "react"
+import { Collapse, CollapseProps, Empty, Spin } from "antd"
 import { ItemActions, ItemHeader } from "components"
 import { Item } from "models"
-import React from "react"
-import { UseQueryResult } from "react-query"
-
-const { Panel } = Collapse
+import { useHotkeys } from "react-hotkeys-hook"
+import { UseQueryResult, useQueryClient } from "react-query"
 
 export type ItemListProps = {
 	items?: Item[]
@@ -13,22 +12,44 @@ export type ItemListProps = {
 }
 
 export const ItemList: React.FC<ItemListProps> = ({items, status, error}) => {
+	const [keyIndex, setKeyIndex] = React.useState(0)
+
+	const queryClient = useQueryClient()
+
+	useHotkeys("t", () => setKeyIndex(k => (k+1)%(items?.length ?? 0)), [items])
+	useHotkeys("shift+t", () => setKeyIndex(k => k == 0 ? (items?.length ?? 0) - 1 : k -1), [items])
+	useHotkeys("r", () => queryClient.invalidateQueries())
+
+	const callback = (k: CollapseProps["activeKey"]) => {
+		const idx = (Array.isArray(k))
+			? (k.length ? keys.indexOf(k[0]) : -1)
+			: keys.indexOf(k)
+
+		setKeyIndex(idx)
+	}
+
 	if (status == "loading" || !items) return (<Spin />)
 	if (status == "error") return (<>Error: {JSON.stringify(error)}</>)
-
 	if (items.length == 0) return (<Empty description="No items :(" />)
 
+	const panelItems: CollapseProps["items"] = items.map(i => (
+		{
+			key: `itm-${i.itemId}`,
+			label: (<ItemHeader item={i} />),
+			extra: (<ItemActions item={i} />),
+			children: (
+				i.content ? (
+					<div dangerouslySetInnerHTML={{__html: i.content}} />
+				) : (
+					<em>No post content. <a href={i.link} target="_blank" rel="noreferrer">Visit page</a></em>
+				)
+			)
+		}
+	))
+
+	const keys = panelItems.map(i => i.key)
+
 	return (
-		<Collapse>
-			{items.map(i => (
-				<Panel key={`itm-${i.itemId}`} header={<ItemHeader item={i} />} extra={<ItemActions item={i} />}>
-					{i.content ? (
-						<div dangerouslySetInnerHTML={{__html: i.content}} />
-					) : (
-						<em>No post content. <a href={i.link} target="_blank" rel="noreferrer">Visit page</a></em>
-					)}
-				</Panel>
-			))}
-		</Collapse>
+		<Collapse accordion items={panelItems} activeKey={keys[keyIndex]} onChange={callback} />
 	)
 }

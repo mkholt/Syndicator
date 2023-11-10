@@ -10,5 +10,5 @@ export const Tag: React.FC = () => {
 
 	const { status, data: items, error } = useTagItems(id, token)
 
-	return <ItemList items={items} status={status} error={error} />
+	return <ItemList key={`itmlist-tag-${id}`} items={items} status={status} error={error} />
 }

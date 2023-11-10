@@ -8,5 +8,5 @@ export const Feed: React.FC = () => {
 
 	const { status, data: items, error } = useFeedItems(id)
 
-	return <ItemList items={items} status={status} error={error} />
+	return <ItemList key={`itmlist-feed-${id}`} items={items} status={status} error={error} />
 }

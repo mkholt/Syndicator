@@ -13,5 +13,5 @@ export const Items: React.FC<ItemsProps> = ({variant}) => {
 	const [ token ] = useToken()
 	const { status, data, error } = useItems(variant, token)
 
-	return <ItemList status={status} error={error} items={data} />
+	return <ItemList key={`itmlist-items-${variant}`} status={status} error={error} items={data} />
 }
