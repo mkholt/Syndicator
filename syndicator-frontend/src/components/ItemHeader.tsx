@@ -7,13 +7,13 @@ export interface ItemHeaderProps {
 	item: Item
 }
 
-export const ItemHeader: React.FC<ItemHeaderProps> = ({item}) => {
+export const ItemHeader = React.forwardRef(function ItemHeader({item}: ItemHeaderProps, ref: React.ForwardedRef<HTMLDivElement>) {
 	const author = useMemo(() => item.author ? "by " + item.author : "", [item])
 
 	return (
-		<Space>
+		<Space ref={ref}>
 			{item.title}
 			<em>{author}</em>
 		</Space>
 	)
-}
+})
