@@ -58,20 +58,31 @@ export const ItemList: React.FC<ItemListProps> = ({items, status, error}) => {
 	const moveNext = React.useCallback(() => setKeyIndex(k => nextKey(k)), [nextKey])
 	const movePrev = React.useCallback(() => setKeyIndex(k => prevKey(k)), [prevKey])
 	const throwItem = React.useCallback(async (moveBack?: boolean) => {
-		if (!activeKey || !currentItem) return
+		if (!currentItem) return
 
 		await itemAction(currentItem, ItemOperation.Read)
 		if (moveBack) {
 			movePrev()
 		}
-	}, [activeKey, currentItem, movePrev])
+	}, [currentItem, movePrev])
+	const toggleStar = React.useCallback(async () => {
+		if (!currentItem) return
+
+		if (currentItem.starred) {
+			await itemAction(currentItem, ItemOperation.Unstar)
+		} else {
+			await itemAction(currentItem, ItemOperation.Star)
+		}
+	}, [currentItem])
 
 	useHotkeys(["j", "right"], moveNext, [moveNext])
-	useHotkeys(["k", "left"], movePrev, [movePrev])
+	useHotkeys(["k", "left",], movePrev, [movePrev])
+
+	useHotkeys("s", () => toggleStar(), [toggleStar])
 	useHotkeys("t", () => throwItem(), [throwItem])
 	useHotkeys("shift+t", () => throwItem(true), [throwItem])
-	useHotkeys("r", () => queryClient.invalidateQueries())
 	useHotkeys("v", () => currentItem?.link ? window.open(currentItem.link, "_blank")?.focus() : undefined, [currentItem])
+	useHotkeys("r", () => queryClient.invalidateQueries())
 
 	const callback = (k: CollapseProps["activeKey"]) => {
 		const idx = (Array.isArray(k))
