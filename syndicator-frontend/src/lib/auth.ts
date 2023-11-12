@@ -25,7 +25,8 @@ export const getToken = async (instance: IPublicClientApplication, accounts: Acc
 		// Silently acquires an access token which is then attached to a request for Microsoft Graph data
 		const response = await instance.acquireTokenSilent(request)
 		return response.accessToken
-	} catch {
+	} catch (e) {
+		console.error(e)
 		await instance.acquireTokenRedirect(request)
 		return undefined
 	}

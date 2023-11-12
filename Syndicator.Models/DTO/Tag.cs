@@ -4,9 +4,13 @@
     {
         public int Id { get; set; }
 
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
 
-        public string Color { get; set; }
+        public string Color { get; set; } = string.Empty;
+
+        public int ItemCount { get; set; }
+
+        public int UnreadCount { get; set; }
     }
 
     public class Tag : BaseTag

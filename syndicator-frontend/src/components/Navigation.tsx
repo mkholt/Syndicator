@@ -1,5 +1,5 @@
 import React from "react"
-import { StarFilled, NotificationFilled, LoadingOutlined } from "@ant-design/icons"
+import { StarFilled, NotificationFilled, LoadingOutlined, PlusOutlined, WifiOutlined, TagsOutlined } from "@ant-design/icons"
 import { Link } from "react-router-dom"
 import { QueryStatus, useFeeds, useTags, useToken } from "hooks"
 import { Badge, Menu, MenuProps, Space } from "antd"
@@ -35,14 +35,14 @@ export const Navigation: React.FC = () => {
 		},
 		{
 			key: "group-tags",
+			icon: <TagsOutlined />,
 			label: "Tags",
-			type: "group",
 			children: tagItems(tagStatus, tags)
 		},
 		{
 			key: "group-feeds",
+			icon: <WifiOutlined />,
 			label: "Feeds",
-			type: "group",
 			children: feedItems(feedStatus, feeds)
 		}
 	]
@@ -60,22 +60,28 @@ function tagItems(status: QueryStatus, tags: Tag[]|undefined) {
 
 	return (tags ?? []).map(t => ({
 		key: `tag-${t.id}`,
-		icon: <Badge size="small" color={t.color} count={2} showZero />,
-		label: <Link to={`/tag/${t.id}`}>{t.name}</Link>
+		icon: <Badge size="small" color={t.color} count={t.unreadCount} showZero />,
+		label: <Link to={`/tag/${t.id}`}>{t.name} ({t.itemCount})</Link>
 	}))
 }
 
 function feedItems(status: QueryStatus, feeds: Feed[]|undefined) {
 	if (status == "pending") return [{ key: "feed-spin", label: <LoadingOutlined /> }]
 
-	return (feeds ?? []).map(f => ({
+	return (feeds ?? []).map<NonNullable<MenuProps["items"]>[number]>(f => ({
 		key: `feed-${f.id}`,
 		icon: <FeedIcon feed={f} />,
 		label: (
 			<>
 				<Link to={`/feed/${f.id}`}>{f.name}</Link>
-				<Badge count={f.itemCount} dot />
+				<Badge count={f.unreadCount} dot />
 			</>
 		)
-	}))
+	})).concat([
+		{
+			key: "feed-new",
+			icon: <PlusOutlined />,
+			label: "Add feed"
+		}
+	])
 }

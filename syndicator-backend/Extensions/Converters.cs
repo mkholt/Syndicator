@@ -58,7 +58,9 @@ namespace Syndicator.Backend.Extensions
         {
             Id = t.Id,
             Name = t.Name,
-            Color = t.Color
+            Color = t.Color,
+            ItemCount = t.Feeds.Sum(f => f.Items.Count),
+            UnreadCount = t.Feeds.Sum(f => f.Items.Count(i => i.Unread))
         };
 
         public static Expression<Func<Tag, Models.DTO.Tag>> TagToDto() => (t) => new()
