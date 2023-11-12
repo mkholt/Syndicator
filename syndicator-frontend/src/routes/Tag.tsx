@@ -1,8 +1,8 @@
 import { useToken } from "hooks"
 import React from "react"
 import { useParams } from "react-router-dom"
-import { ItemList } from "components/ItemList"
-import { useTagItems } from "hooks/useTagItems"
+import { useTagItems } from "hooks"
+import { ItemView } from "components"
 
 export const Tag: React.FC = () => {
 	const { id } = useParams()
@@ -10,5 +10,5 @@ export const Tag: React.FC = () => {
 
 	const { status, data: items, error } = useTagItems(id, token)
 
-	return <ItemList key={`itmlist-tag-${id}`} items={items} status={status} error={error} />
+	return <ItemView key={`itmlist-tag-${id}`} items={items} status={status} error={error} />
 }

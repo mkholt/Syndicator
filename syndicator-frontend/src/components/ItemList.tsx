@@ -1,29 +1,25 @@
 import React from "react"
-import { Collapse, CollapseProps, Empty, Spin } from "antd"
+import { Collapse, CollapseProps, Empty } from "antd"
 import { ItemActions, ItemHeader } from "components"
 import { Item } from "models"
 import { useHotkeys } from "react-hotkeys-hook"
-import { UseQueryResult, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { useItemAction } from "hooks"
 import { ItemOperation } from "models/enums"
 
 export type ItemListProps = {
-	items?: Item[]
-	status: UseQueryResult["status"]
-	error?: unknown
+	items: Item[]
 }
 
-export const ItemList: React.FC<ItemListProps> = ({items, status, error}) => {
+export const ItemList: React.FC<ItemListProps> = ({items}) => {
 	const [keyIndex, setKeyIndex] = React.useState(0)
 	const domRefs = React.useRef<Record<string, HTMLElement|null>>({})
 
 	const queryClient = useQueryClient()
 	const [itemAction, contextHolder] = useItemAction()
 
-	const panelItems = React.useMemo(() => {
-		if (!items) return []
-
-		return items.map<NonNullable<CollapseProps["items"]>[number]>(i => (
+	const panelItems = React.useMemo(() =>
+		items.map<NonNullable<CollapseProps["items"]>[number]>(i => (
 			{
 				key: `itm-${i.itemId}`,
 				label: (<ItemHeader item={i} ref={r => domRefs.current[`itm-${i.itemId}`] = r} />),
@@ -36,11 +32,10 @@ export const ItemList: React.FC<ItemListProps> = ({items, status, error}) => {
 					)
 				)
 			}
-		))
-	}, [items, domRefs])
+		)), [items, domRefs])
 
 	const keys = React.useMemo(() => panelItems.map(i => i.key), [panelItems])
-	const currentItem = React.useMemo(() => items && keyIndex > -1 ? items[keyIndex] : undefined, [items, keyIndex])
+	const currentItem = React.useMemo(() => keyIndex > -1 ? items[keyIndex] : undefined, [items, keyIndex])
 	const activeKey = React.useMemo(() => keys && keyIndex > -1 ? keys[keyIndex] : undefined, [keys, keyIndex])
 
 	React.useEffect(() => {
@@ -52,8 +47,8 @@ export const ItemList: React.FC<ItemListProps> = ({items, status, error}) => {
 			ref.scrollIntoView({ behavior: "smooth" })
 	}, [activeKey])
 	
-	const nextKey = React.useCallback((k: number) => (k+1)%(items?.length ?? 0), [items])
-	const prevKey = React.useCallback((k: number) => k == 0 ? (items?.length ?? 0) - 1 : k -1, [items])
+	const nextKey = React.useCallback((k: number) => (k + 1) % items.length, [items])
+	const prevKey = React.useCallback((k: number) => k == 0 ? items.length - 1 : k -1, [items])
 
 	const moveNext = React.useCallback(() => setKeyIndex(k => nextKey(k)), [nextKey])
 	const movePrev = React.useCallback(() => setKeyIndex(k => prevKey(k)), [prevKey])
@@ -84,6 +79,8 @@ export const ItemList: React.FC<ItemListProps> = ({items, status, error}) => {
 	useHotkeys("v", () => currentItem?.link ? window.open(currentItem.link, "_blank")?.focus() : undefined, [currentItem])
 	useHotkeys("r", () => queryClient.invalidateQueries())
 
+	if (items.length == 0) return (<Empty description="No items :(" />)
+
 	const callback = (k: CollapseProps["activeKey"]) => {
 		const idx = (Array.isArray(k))
 			? (k.length ? keys.indexOf(k[0]) : -1)
@@ -91,10 +88,6 @@ export const ItemList: React.FC<ItemListProps> = ({items, status, error}) => {
 
 		setKeyIndex(idx)
 	}
-
-	if (status == "pending" || !items) return (<Empty description="Loading..."><Spin /></Empty>)
-	if (status == "error") return (<>Error: {JSON.stringify(error)}</>)
-	if (items.length == 0) return (<Empty description="No items :(" />)
 
 	return (
 		<>
