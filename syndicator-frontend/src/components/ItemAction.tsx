@@ -8,9 +8,11 @@ export interface ItemActionProp {
 	tooltip: string
 	operation: ItemOperation
 	onRenderIcon: (onClick: (e: React.MouseEvent) => void) => React.ReactElement
+	onSuccess: () => void
+	onFailure?: () => void
 }
 
-export const ItemAction: React.FC<ItemActionProp> = ({ tooltip, onRenderIcon, operation, itemId }) => {
+export const ItemAction: React.FC<ItemActionProp> = ({ tooltip, onRenderIcon, onSuccess, onFailure, operation, itemId }) => {
 	const [itemAction, contextHolder] = useItemAction()
 
 	return (
@@ -19,7 +21,7 @@ export const ItemAction: React.FC<ItemActionProp> = ({ tooltip, onRenderIcon, op
 			<Tooltip title={tooltip}>
 				{onRenderIcon((e) => {
 					e.stopPropagation()
-					itemAction(itemId, operation)
+					itemAction(itemId, operation).then(r => r ? onSuccess() : onFailure && onFailure())
 				})}
 			</Tooltip>
 		</>

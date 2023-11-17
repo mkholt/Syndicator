@@ -1,7 +1,7 @@
 import React from "react"
 import { useLocation } from "react-router-dom"
 
-export const useQueryKey = () => {
+export const useAPIKey = () => {
 	const location = useLocation()
 	const queryKey = React.useMemo(() => {
 		const parts = location.pathname.split("/")
