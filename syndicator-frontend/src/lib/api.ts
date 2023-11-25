@@ -1,5 +1,4 @@
-export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE"
-
+export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE" | "PUT"
 export type BodyType = typeof import("../models")
 
 export interface ApiOpts {

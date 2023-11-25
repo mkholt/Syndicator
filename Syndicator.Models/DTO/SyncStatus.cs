@@ -12,18 +12,22 @@
 
         public string? Error { get; set; }
 
-        public SyncStatus(int feedId, string? feed, int itemCount)
+        public DateTimeOffset SyncTime { get; set; } = DateTimeOffset.Now;
+
+        public SyncStatus(int feedId, string? feed)
         {
             FeedId = feedId;
-            Feed = feed ?? "";
+            Feed = feed ?? string.Empty;
+        }
+
+        public SyncStatus(int feedId, string? feed, int itemCount) : this(feedId, feed)
+        {
             Status = true;
             ItemCount = itemCount;
         }
 
-        public SyncStatus(int feedId, string? feed, string? error)
+        public SyncStatus(int feedId, string? feed, string? error) : this(feedId, feed)
         {
-            FeedId = feedId;
-            Feed = feed ?? "";
             Status = false;
             Error = error;
         }

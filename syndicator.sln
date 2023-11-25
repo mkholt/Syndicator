@@ -16,9 +16,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution files", "Solution 
 		.gitignore = .gitignore
 	EndProjectSection
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Syndicator.Services", "Syndicator.Services\Syndicator.Services.csproj", "{0E80AF35-F7E0-4D2B-AFEC-FCC7CA719BF0}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Syndicator.Services", "Syndicator.Services\Syndicator.Services.csproj", "{0E80AF35-F7E0-4D2B-AFEC-FCC7CA719BF0}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Syndicator.Data", "Syndicator.Data\Syndicator.Data.csproj", "{362A8E65-0DE6-4D92-B178-2C8C2FEBFD4C}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Syndicator.Data", "Syndicator.Data\Syndicator.Data.csproj", "{362A8E65-0DE6-4D92-B178-2C8C2FEBFD4C}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

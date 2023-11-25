@@ -9,4 +9,5 @@ export interface SyncStatus {
 	status: boolean;
 	itemCount: number;
 	error: string;
+	syncTime: Date;
 }

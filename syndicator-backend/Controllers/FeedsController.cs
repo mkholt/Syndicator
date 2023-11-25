@@ -38,8 +38,7 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/<FeedController>
         [HttpGet]
-        public async Task<List<Feed>> GetFeeds() =>
-            await Feeds
+        public async Task<List<Feed>> GetFeeds() => await Feeds
                 .OrderBy(f => f.Name)
                 .AsExpandable()
                 .Select(f => Converters.FeedToDto().Invoke(f))
@@ -105,6 +104,21 @@ namespace Syndicator.Backend.Controllers
 
             if (!string.IsNullOrWhiteSpace(feedDiff.Url) && feed.URL != feedDiff.Url)
                 feed.URL = feedDiff.Url;
+
+            if (feedDiff.Tags is not null)
+            {
+                var ownerId = await _userService.GetUserId();
+                if (ownerId is null) return BadRequest("Could not identify user id");
+
+                var existing = feed.Tags.ConvertAll(t => t.Name);
+
+                var toAdd = feedDiff.Tags.Except(existing).ToList();
+
+                var newTags = await _tagService.GetTagsByName(ownerId.Value, toAdd, true);
+
+                feed.Tags.RemoveAll(t => !feedDiff.Tags.Contains(t.Name));
+                feed.Tags.AddRange(await _tagService.GetTagsByName(ownerId.Value, feedDiff.Tags, true));
+            }
 
             try
             {

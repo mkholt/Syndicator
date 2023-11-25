@@ -1,5 +1,5 @@
 import React from "react"
-import { StarFilled, NotificationFilled, LoadingOutlined, PlusOutlined, WifiOutlined, TagsOutlined, EditOutlined } from "@ant-design/icons"
+import { StarFilled, NotificationFilled, LoadingOutlined, WifiOutlined, TagsOutlined, EditOutlined } from "@ant-design/icons"
 import { Link } from "react-router-dom"
 import { QueryStatus, useFeeds, useTags, useToken } from "hooks"
 import { Badge, Menu, MenuProps, Space } from "antd"
@@ -80,12 +80,6 @@ function feedItems(status: QueryStatus, feeds: Feed[]|undefined) {
 	})).concat([
 		{
 			type: "divider"
-		},
-		{
-			key: "feed-new",
-			icon: <PlusOutlined />,
-			label: "Add feed",
-			onClick: () => alert("Here")
 		},
 		{
 			key: "feed-edit",

@@ -15,7 +15,17 @@ namespace Syndicator.Backend.Extensions
             ItemCount = f.Items.Count,
             UnreadCount = f.Items.Count(i => i.Unread),
             StarredCount = f.Items.Count(i => i.Starred),
-            Tags = f.Tags.Select(t => SimpleTagToDto().Invoke(t)).ToList()
+            Tags = f.Tags.Select(t => SimpleTagToDto().Invoke(t)).ToList(),
+            Status = f.Status.OrderByDescending(s => s.Id).Select(s => StatusToDto().Invoke(s)).FirstOrDefault()
+        };
+
+        public static Expression<Func<SyncStatus, Models.DTO.SyncStatus>> StatusToDto() => (s) => new Models.DTO.SyncStatus(s.FeedId, null)
+        {
+            Error = s.Error,
+            FeedId = s.FeedId,
+            ItemCount = s.ItemCount,
+            Status = s.Status,
+            SyncTime = s.SyncTime
         };
 
         public static Expression<Func<Feed, Models.DTO.Feed>> FeedToDtoWithItems(ExpressionStarter<Item> itemSelector)

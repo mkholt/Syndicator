@@ -29,5 +29,7 @@
         public int StarredCount { get; set; }
 
         public List<BaseTag> Tags { get; set; } = new();
+
+        public SyncStatus? Status { get; set; }
     }
 }

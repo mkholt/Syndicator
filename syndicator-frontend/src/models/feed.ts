@@ -5,6 +5,7 @@
 
 import { TagFeed } from "./tag-feed"
 import { BaseTag } from "./base-tag"
+import { SyncStatus } from "./sync-status"
 
 export interface Feed extends TagFeed {
 	url: string;
@@ -13,4 +14,5 @@ export interface Feed extends TagFeed {
 	unreadCount: number;
 	starredCount: number;
 	tags: BaseTag[];
+	status: SyncStatus;
 }

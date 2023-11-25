@@ -1,46 +1,36 @@
 import React from "react"
-import { useToken } from "./useToken"
 import { useQueryClient } from "@tanstack/react-query"
-import { api } from "lib"
 import { ItemOperation } from "models/enums"
 import { Item } from "models"
-import { message } from "antd"
+import { ActionProps, ContextHolder, useAction } from "hooks"
 
-export const useItemAction = (): [(item: Item|number, operation: ItemOperation) => Promise<boolean>, ReturnType<typeof message.useMessage>[1]] => {
-	const [token] = useToken()
-	const [notification, contextHolder] = message.useMessage()
+export const useItemAction = (): [(item: Item|number, operation: ItemOperation) => Promise<boolean>, ContextHolder] => {
 	const queryClient = useQueryClient()
+	const [action, contextHolder] = useAction()
 
 	const cb = React.useCallback(async (item: Item|number, operation: ItemOperation) => {
-		if (!token) {
-			notification.error("The authentication token was not set, please refresh and try again")
-	
-			return false
-		}
-
 		const itemId = typeof item == "object" ? item.itemId : item
 		const path = `items/${itemId}/mark`
 
-		const [ok, statusCode, statusText] = await api({
+		const actionProps: ActionProps = {
 			path,
-			token,
 			method: "PATCH",
+			messages: {
+				success: `The item was marked as "${operation}"`,
+				error: `An unexpected error occurred marking the item as "${operation}"`,
+				loading: "Marking item"
+			},
 			body: { "operation": operation }
-		}, true)
+		}
 
-		if (ok) {
+		if (await action(actionProps)) {
 			queryClient.invalidateQueries({ queryKey: ["feeds"]})
 
-			notification.success(`The item was marked as "${operation}"`)
-
 			return true
-		} else {
-			notification.error(`An unexpected error occurred marking the item as "${operation}"`)
-			console.error("Status:", statusCode, statusText)
-
-			return false
 		}
-	}, [queryClient, notification, token])
+
+		return false
+	}, [action, queryClient])
 
 	return [cb, contextHolder]
 }
