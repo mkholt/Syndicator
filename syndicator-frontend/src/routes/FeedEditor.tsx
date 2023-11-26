@@ -1,7 +1,8 @@
 import React from "react"
 import { Collapse, CollapseProps, Empty } from "antd"
 import { useFeeds, useToken } from "hooks"
-import { FeedActions, FeedHeader, FeedEditorButtons, EditFeedForm, PageLayout } from "components"
+import { FeedActions, FeedHeader, FeedEditorButtons, EditFeedForm, PageLayout, PageHeader } from "components"
+import { EditOutlined } from "@ant-design/icons"
 
 export const FeedEditor: React.FC = () => {
 	const [ token ] = useToken()
@@ -16,7 +17,7 @@ export const FeedEditor: React.FC = () => {
 	}))
 	
 	return (
-		<PageLayout>
+		<PageLayout header={<PageHeader icon={<EditOutlined />}>Edit feeds</PageHeader>}>
 			<Collapse items={items} />
 			<FeedEditorButtons />
 		</PageLayout>
