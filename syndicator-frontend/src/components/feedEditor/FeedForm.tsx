@@ -12,17 +12,14 @@ type FullProps = {
 }
 
 export type FeedFormProps = 
-	| { mode: "compact" }
+	| { mode: "compact", form: FormInstance<FeedCreate> }
 	| { mode: "full" } & FullProps
 
-export type FeedFormRef = FormInstance<FeedCreate>
-
-export const FeedForm = React.forwardRef(function FeedForm(props: FeedFormProps, ref: React.ForwardedRef<FeedFormRef>) {
+export const FeedForm = (props: FeedFormProps) => {
 	const [ token ] = useToken()
 	const { data: tags } = useTags(token)
 
 	const [ form ] = Form.useForm<FeedCreate>()
-	React.useImperativeHandle(ref, () => form, [form])
 
 	const feed = props.mode == "full" ? props.feed : undefined
 
@@ -45,7 +42,7 @@ export const FeedForm = React.forwardRef(function FeedForm(props: FeedFormProps,
 
 	return (
 		<>
-			<Form {...formProps} form={form} initialValues={values}>
+			<Form {...formProps} form={props.mode === "compact" ? props.form : form} initialValues={values}>
 				<Form.Item name="name" label="Name" rules={[{ required: true, message: "Please enter feed name" }]}>
 					<Input />
 				</Form.Item>
@@ -87,7 +84,7 @@ export const FeedForm = React.forwardRef(function FeedForm(props: FeedFormProps,
 			</Form>
 		</>
 	)
-})
+}
 
 // eslint-disable-next-line react/display-name
 const onRenderTag = (tags: TagType[]) => ({ label, value, closable, onClose }: CustomTagProps) => {
