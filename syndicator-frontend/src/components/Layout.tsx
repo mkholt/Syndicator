@@ -1,7 +1,7 @@
 import React from "react"
 import { Outlet } from "react-router-dom"
 import { useIsAuthenticated } from "@azure/msal-react"
-import { Navigation, PageHeader, SignInButton } from "components"
+import { Navigation, PageHeader, SignInPage } from "components"
 import { Layout as AntLayout, Spin, theme } from "antd"
 import { useIsFetching } from "@tanstack/react-query"
 
@@ -16,7 +16,7 @@ export const Layout = () => {
 	} = theme.useToken()
 
 	if (!isAuthenticated) {
-		return (<SignInButton />)
+		return <SignInPage />
 	}
 
 	return (

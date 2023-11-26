@@ -6,12 +6,15 @@ import { Button } from "antd"
 export const SignInButton = () => {
 	const { instance } = useMsal()
 
-	const handleLogin = () => {
-		instance.loginPopup(loginRequest).catch(e => {
-			console.log(e)
-		})
-	}
+	const handleLogin = React.useCallback(async () => {
+		try {
+			await instance.loginPopup(loginRequest)
+		} catch (e) {
+			console.error(e)
+		}
+	}, [instance])
+
 	return (
-		<Button onClick={() => handleLogin()}>Sign in</Button>
+		<Button size="large" onClick={() => handleLogin()}>Sign in</Button>
 	)
 }
