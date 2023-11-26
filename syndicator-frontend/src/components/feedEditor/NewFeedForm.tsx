@@ -1,6 +1,6 @@
 import React from "react"
-import { FeedForm } from "components"
-import { Form, Modal } from "antd"
+import { FeedForm, FeedFormRef } from "components"
+import { Modal } from "antd"
 import { ActionProps, useAction } from "hooks"
 import { useQueryClient } from "@tanstack/react-query"
 
@@ -10,13 +10,15 @@ export type NewFeedFormProps = {
 }
 
 export const NewFeedForm: React.FC<NewFeedFormProps> = ({ open, onClose }) => {
-	const [ form ] = Form.useForm()
 	const [ action, contextHolder ] = useAction()
 	const queryClient = useQueryClient()
+	const ref = React.useRef<FeedFormRef>(null)
+
+	const form = React.useMemo(() => ref.current, [ref.current])
 
 	const onOk = React.useCallback(async () => {
 		try {
-			const values = await form.validateFields()
+			const values = await form?.validateFields()
 			console.log("Received values from form:", values)
 
 			const actionProps: ActionProps = {
@@ -32,7 +34,7 @@ export const NewFeedForm: React.FC<NewFeedFormProps> = ({ open, onClose }) => {
 
 			if (await action(actionProps)) {
 				queryClient.invalidateQueries({ queryKey: ["feeds"] })
-				form.resetFields()
+				form?.resetFields()
 				onClose()
 			}
 		} catch (info) {
@@ -49,12 +51,12 @@ export const NewFeedForm: React.FC<NewFeedFormProps> = ({ open, onClose }) => {
 				okText="Add"
 				cancelText="Cancel"
 				onCancel={() => {
-					form.resetFields()
+					form?.resetFields()
 					onClose()
 				}}
 				onOk={onOk}
 			>
-				<FeedForm mode="compact" form={form} />
+				<FeedForm mode="compact" ref={ref} />
 			</Modal>
 		</>
 	)

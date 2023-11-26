@@ -1,7 +1,6 @@
 import React from "react"
 import type { Feed, FeedCreate } from "models"
 import { type ActionProps, useAction } from "hooks"
-import { Form } from "antd"
 import { useQueryClient } from "@tanstack/react-query"
 import { FeedForm } from "./FeedForm"
 
@@ -10,7 +9,6 @@ export type EditFeedFormProps = {
 }
 
 export const EditFeedForm: React.FC<EditFeedFormProps> = ({ feed }) => {
-	const [ form ] = Form.useForm<FeedCreate>()
 	const [ action, contextHolder ] = useAction()
 	const queryClient = useQueryClient()
 
@@ -34,7 +32,7 @@ export const EditFeedForm: React.FC<EditFeedFormProps> = ({ feed }) => {
 	return (
 		<>
 			{contextHolder}
-			<FeedForm mode="full" form={form} feed={feed} onFinish={onSaveFeed} />
+			<FeedForm mode="full" feed={feed} onFinish={onSaveFeed} />
 		</>		
 	)
 }

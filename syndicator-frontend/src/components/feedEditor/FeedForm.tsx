@@ -6,22 +6,23 @@ import { useTags, useToken } from "hooks"
 import type { CustomTagProps } from "rc-select/lib/BaseSelect"
 import { SaveOutlined, UndoOutlined } from "@ant-design/icons"
 
-type BaseProps = {
-	form: FormInstance<FeedCreate>
-}
-
 type FullProps = {
 	feed: Feed
 	onFinish: (feedId: number, values: FeedCreate) => void
 }
 
 export type FeedFormProps = 
-	| { mode: "compact" } & BaseProps
-	| { mode: "full" } & FullProps & BaseProps
+	| { mode: "compact" }
+	| { mode: "full" } & FullProps
 
-export const FeedForm = (props: FeedFormProps) => {
+export type FeedFormRef = FormInstance<FeedCreate>
+
+export const FeedForm = React.forwardRef(function FeedForm(props: FeedFormProps, ref: React.ForwardedRef<FeedFormRef>) {
 	const [ token ] = useToken()
 	const { data: tags } = useTags(token)
+
+	const [ form ] = Form.useForm<FeedCreate>()
+	React.useImperativeHandle(ref, () => form, [form])
 
 	const feed = props.mode == "full" ? props.feed : undefined
 
@@ -44,7 +45,7 @@ export const FeedForm = (props: FeedFormProps) => {
 
 	return (
 		<>
-			<Form {...formProps} form={props.form} initialValues={values}>
+			<Form {...formProps} form={form} initialValues={values}>
 				<Form.Item name="name" label="Name" rules={[{ required: true, message: "Please enter feed name" }]}>
 					<Input />
 				</Form.Item>
@@ -75,7 +76,7 @@ export const FeedForm = (props: FeedFormProps) => {
 							<Button type="primary" htmlType="submit" icon={<SaveOutlined />}>
 								Update
 							</Button>
-							<Button htmlType="button" onClick={() => props.form.resetFields()} icon={<UndoOutlined />}>
+							<Button htmlType="button" onClick={() => form.resetFields()} icon={<UndoOutlined />}>
 								Reset
 							</Button>
 							<FeedSyncButton feed={props.feed} />
@@ -86,7 +87,7 @@ export const FeedForm = (props: FeedFormProps) => {
 			</Form>
 		</>
 	)
-}
+})
 
 // eslint-disable-next-line react/display-name
 const onRenderTag = (tags: TagType[]) => ({ label, value, closable, onClose }: CustomTagProps) => {
