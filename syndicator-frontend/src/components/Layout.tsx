@@ -10,6 +10,7 @@ const { Content, Sider, Header } = AntLayout
 export const Layout = () => {
 	const isAuthenticated = useIsAuthenticated()
 	const isFetching = useIsFetching()
+	const [ header, setHeader ] = React.useState(<PageHeader />)
 
 	const {
 		token: { colorBgContainer, colorTextHeading, colorBgElevated },
@@ -38,11 +39,11 @@ export const Layout = () => {
 			</Sider>
 			<AntLayout>
 				<Header style={{ padding: 0, background: colorBgContainer }}>
-					<PageHeader />
+					{header}
 				</Header>
 				<Content>
 					<div style={{ padding: "1em", minHeight: 360, background: colorBgContainer, height: "100vh" }}>
-						<Outlet />
+						<Outlet context={{ header, setHeader }} />
 					</div>
 				</Content>
 			</AntLayout>

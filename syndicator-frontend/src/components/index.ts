@@ -1,5 +1,6 @@
 export * from "./feedEditor"
 export * from "./icons"
+export * from "./FeedPageHeader"
 export * from "./ItemAction"
 export * from "./ItemActions"
 export * from "./ItemHeader"

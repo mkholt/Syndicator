@@ -19,7 +19,7 @@ export type FeedFormProps =
 	| { mode: "compact" } & BaseProps
 	| { mode: "full" } & FullProps & BaseProps
 
-export const FeedForm: React.FC<FeedFormProps> = (props) => {
+export const FeedForm = (props: FeedFormProps) => {
 	const [ token ] = useToken()
 	const { data: tags } = useTags(token)
 

@@ -4,7 +4,6 @@ import { PlusOutlined, SyncOutlined } from "@ant-design/icons"
 import { NewFeedForm } from "components"
 import { type ActionProps, useAction, isSyncStatus } from "hooks"
 import { useQueryClient } from "@tanstack/react-query"
-import { SyncStatus } from "models"
 
 export const FeedEditorButtons: React.FC = () => {
 	const [ open, setOpen ] = React.useState(false)
