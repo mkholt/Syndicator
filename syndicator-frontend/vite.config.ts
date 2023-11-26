@@ -22,6 +22,12 @@ export default defineConfig(({ mode }) => {
 			open: true,
 			// this sets a default port to 3000  
 			port: 3000,
+			proxy: {
+				"/api": {
+					target: "https://localhost:5001",
+					secure: false
+				}
+			},
 			https: {
 				cert: env.SSL_CRT_FILE,
 				key: env.SSL_KEY_FILE
