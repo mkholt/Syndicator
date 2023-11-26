@@ -1,28 +1,46 @@
 import React from "react"
-import { GlobalToken, Space, theme, Typography } from "antd"
+import { GlobalToken, Space, theme, Tooltip, Typography } from "antd"
 import { TextProps } from "antd/es/typography/Text"
 
 export type BaseIconProps = {
 	onRenderIcon: (token: GlobalToken) => React.ReactNode
 }
 
-type MessageIconProps = { message: string, messageType: NonNullable<TextProps["type"]> } & BaseIconProps
+type MessageIconProps = {
+	message: string
+	messageType: NonNullable<TextProps["type"]>
+	tooltip?: boolean
+} & BaseIconProps
 
 export type IconProps = 
-	| MessageIconProps
+	| MessageIconProps & BaseIconProps
 	| BaseIconProps
 
-export const BaseIcon: React.FC<IconProps> = (props) => {
+const { Text } = Typography
+
+export const BaseIcon = ({onRenderIcon, ...props}: IconProps) => {
 	const { token } = theme.useToken()
+
+	const icon = onRenderIcon(token)
+
+	const [message, tooltip] = translate(props, icon)
 
 	return (
 		<>
 			<Space>
-				{hasMessage(props) ? <Typography.Text type={props.messageType}>{props.message}</Typography.Text> : (<></>)}
-				{props.onRenderIcon(token)}
+				{message}
+				{tooltip ?? icon}
 			</Space>
 		</>
 	)
 }
 
-const hasMessage = (props: IconProps): props is MessageIconProps => !!(props as MessageIconProps)?.message
+const hasMessage = (props: unknown): props is MessageIconProps => !!(props as MessageIconProps)?.message
+
+const translate = (props: unknown, icon: React.ReactNode) => {
+	if (!hasMessage(props)) return [undefined, undefined]
+
+	return (props.tooltip)
+		? [undefined, <Tooltip key="icon-tooltip" title={props.message}>{icon}</Tooltip>]
+		: [<Text key="icon-message" type={props.messageType}>{props.message}</Text>, undefined]
+}

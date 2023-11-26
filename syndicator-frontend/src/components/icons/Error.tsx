@@ -5,12 +5,15 @@ import { GlobalToken } from "antd"
 
 export type ErrorProps = {
 	message?: string
+	tooltip?: boolean
 }
 
-export const Error: React.FC<ErrorProps> = ({ message }) => {
+export const Error = ({ message, tooltip }: ErrorProps) => {
 	const onRenderIcon = (t: GlobalToken) => <CloseCircleTwoTone twoToneColor={t.colorError} />
 
-	return message
-		? <BaseIcon message={message} messageType="danger" onRenderIcon={onRenderIcon} />
-		: <BaseIcon onRenderIcon={onRenderIcon} />
+	const messageProps = message
+		? { message, messageType: "danger", tooltip }
+		: {}
+
+	return <BaseIcon {...messageProps} onRenderIcon={onRenderIcon} />
 }

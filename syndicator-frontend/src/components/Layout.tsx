@@ -1,19 +1,18 @@
 import React from "react"
 import { Outlet } from "react-router-dom"
 import { useIsAuthenticated } from "@azure/msal-react"
-import { Navigation, PageHeader, SignInPage } from "components"
+import { Navigation, SignInPage } from "components"
 import { Layout as AntLayout, Spin, theme } from "antd"
 import { useIsFetching } from "@tanstack/react-query"
 
-const { Content, Sider, Header } = AntLayout
+const { Sider } = AntLayout
 
 export const Layout = () => {
 	const isAuthenticated = useIsAuthenticated()
 	const isFetching = useIsFetching()
-	const [ header, setHeader ] = React.useState(<PageHeader />)
 
 	const {
-		token: { colorBgContainer, colorTextHeading, colorBgElevated },
+		token: { colorTextHeading, colorBgElevated },
 	} = theme.useToken()
 
 	if (!isAuthenticated) {
@@ -37,16 +36,7 @@ export const Layout = () => {
 				</div>
 				<Navigation />
 			</Sider>
-			<AntLayout>
-				<Header style={{ padding: 0, background: colorBgContainer }}>
-					{header}
-				</Header>
-				<Content>
-					<div style={{ padding: "1em", minHeight: 360, background: colorBgContainer, height: "100vh" }}>
-						<Outlet context={{ header, setHeader }} />
-					</div>
-				</Content>
-			</AntLayout>
+			<Outlet />
 		</AntLayout>
 	)
 }

@@ -1,4 +1,4 @@
-import { ItemView } from "components"
+import { ItemView, PageLayout } from "components"
 import { ItemFilter, useItems, useToken } from "hooks"
 import React from "react"
 
@@ -13,5 +13,9 @@ export const Items: React.FC<ItemsProps> = ({variant}) => {
 	const [ token ] = useToken()
 	const { status, data, error } = useItems(variant, token)
 
-	return <ItemView key={`itmlist-items-${variant}`} status={status} error={error} items={data} />
+	return  (
+		<PageLayout>
+			<ItemView key={`itmlist-items-${variant}`} status={status} error={error} items={data} />
+		</PageLayout>
+	)
 }

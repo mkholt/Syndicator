@@ -5,12 +5,15 @@ import { BaseIcon } from "./BaseIcon"
 
 export type SuccessProps = {
 	message?: string
+	tooltip?: boolean
 }
 
-export const Success: React.FC<SuccessProps> = ({ message }) => {
+export const Success: React.FC<SuccessProps> = ({ message, tooltip }) => {
 	const onRenderIcon = (t: GlobalToken) => <CheckCircleTwoTone twoToneColor={t.colorSuccess} />
 
-	return message
-		? <BaseIcon message={message} messageType="success" onRenderIcon={onRenderIcon} />
-		: <BaseIcon onRenderIcon={onRenderIcon} />
+	const messageProps = message
+		? { message, messageType: "success", tooltip }
+		: {}
+
+	return <BaseIcon {...messageProps} onRenderIcon={onRenderIcon} />
 }

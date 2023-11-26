@@ -1,7 +1,7 @@
 import React from "react"
 import { Collapse, CollapseProps, Empty } from "antd"
 import { useFeeds, useToken } from "hooks"
-import { FeedActions, FeedHeader, FeedEditorButtons, EditFeedForm } from "components"
+import { FeedActions, FeedHeader, FeedEditorButtons, EditFeedForm, PageLayout } from "components"
 
 export const FeedEditor: React.FC = () => {
 	const [ token ] = useToken()
@@ -16,9 +16,9 @@ export const FeedEditor: React.FC = () => {
 	}))
 	
 	return (
-		<>
+		<PageLayout>
 			<Collapse items={items} />
 			<FeedEditorButtons />
-		</>
+		</PageLayout>
 	)
 }
