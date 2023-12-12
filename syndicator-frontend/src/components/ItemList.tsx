@@ -1,6 +1,6 @@
 import React from "react"
 import { Collapse, CollapseProps, Empty } from "antd"
-import { ItemActions, ItemHeader } from "components"
+import { FeedItem, ItemActions, ItemHeader } from "components"
 import { Item } from "models"
 import { useHotkeys } from "react-hotkeys-hook"
 import { useQueryClient } from "@tanstack/react-query"
@@ -24,13 +24,7 @@ export const ItemList: React.FC<ItemListProps> = ({items}) => {
 				key: `itm-${i.itemId}`,
 				label: (<ItemHeader item={i} ref={r => domRefs.current[`itm-${i.itemId}`] = r} />),
 				extra: (<ItemActions item={i} selected={keyIndex === idx} onThrow={(mb) => mb ? movePrev() : moveNext()} />),
-				children: (
-					i.content ? (
-						<div dangerouslySetInnerHTML={{ __html: i.content }} />
-					) : (
-						<em>No post content. <a href={i.link} target="_blank" rel="noreferrer">Visit page</a></em>
-					)
-				)
+				children: <FeedItem item={i} />
 			}
 		)), [items, domRefs, keyIndex, movePrev, moveNext])
 
