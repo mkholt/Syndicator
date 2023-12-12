@@ -42,6 +42,12 @@
         public ItemOperation Operation { get; set; }
     }
 
+    public class BulkItemMarker
+    {
+        public ItemOperation Operation { get; set; }
+        public List<int> ItemIds { get; set; } = new();
+    }
+
     public class ItemFeed : BaseFeed
     {
         public List<BaseTag> Tags { get; set; } = new();

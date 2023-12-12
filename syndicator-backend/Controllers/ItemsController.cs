@@ -62,21 +62,43 @@ namespace Syndicator.Backend.Controllers
                 return NotFound();
             }
 
-            switch (marker.Operation)
+            MarkItem(marker.Operation, item);
+
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
+        [HttpPatch("mark")]
+        public async Task<ActionResult> MarkItems([FromBody] BulkItemMarker marker)
+        {
+            var items = await Items
+                .Where(i => marker.ItemIds.Contains(i.ItemId))
+                .ToListAsync();
+
+            foreach (var item in items)
             {
-                case ItemOperation.Star:
-                case ItemOperation.Unstar:
-                    item.Starred = marker.Operation == ItemOperation.Star;
-                    break;
-                case ItemOperation.Read:
-                case ItemOperation.Unread:
-                    item.Unread = marker.Operation == ItemOperation.Unread;
-                    break;
+                MarkItem(marker.Operation, item);
             }
 
             await _context.SaveChangesAsync();
 
             return NoContent();
+        }
+
+        private static void MarkItem(ItemOperation operation, Data.Models.Item item)
+        {
+            switch (operation)
+            {
+                case ItemOperation.Star:
+                case ItemOperation.Unstar:
+                    item.Starred = operation == ItemOperation.Star;
+                    break;
+                case ItemOperation.Read:
+                case ItemOperation.Unread:
+                    item.Unread = operation == ItemOperation.Unread;
+                    break;
+            }
         }
 
         // DELETE: api/Items/5
