@@ -5,6 +5,7 @@
 
 export * from "./base-feed"
 export * from "./base-tag"
+export * from "./bulk-item-marker"
 export * from "./feed-create"
 export * from "./feed"
 export * from "./item-feed"

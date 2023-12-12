@@ -11,6 +11,8 @@ export const useTagItems = (id?: string, token?: string) => {
 			return tag.feeds.flatMap(f => f.items.map<Item>(i => (
 				{
 					...i,
+					datetime: new Date(i.datetime),
+					updateTime: new Date(i.updateTime),
 					feed: {
 						...f,
 						url: "",
