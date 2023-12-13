@@ -24,7 +24,7 @@ export const ItemList: React.FC<ItemListProps> = ({items}) => {
 				key: `itm-${i.itemId}`,
 				label: (<ItemHeader item={i} ref={r => domRefs.current[`itm-${i.itemId}`] = r} />),
 				extra: (<ItemActions item={i} selected={keyIndex === idx} onThrow={(mb) => mb ? movePrev() : moveNext()} />),
-				children: <FeedItem item={i} />
+				children: (<FeedItem item={i} />)
 			}
 		)), [items, domRefs, keyIndex, movePrev, moveNext])
 

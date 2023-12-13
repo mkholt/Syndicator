@@ -158,7 +158,7 @@ namespace Syndicator.Services
         {
             var updated = await _imageHandler.UpdateIconByUrl(feedId, feed.ImageUrl?.ToString());
             if (!updated) updated = await _imageHandler.UpdateIconByFavicon(feedId, GetLink(feed.Links));
-            if (!updated) await _imageHandler.UpdateIconByFavicon(feedId, feed.BaseUri.ToString());
+            if (!updated) await _imageHandler.UpdateIconByFavicon(feedId, feed.BaseUri?.ToString());
         }
     }
 

@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using AngleSharp.Html.Parser;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Syndicator.Data;
 using Syndicator.Data.Models;
@@ -37,8 +38,11 @@ namespace Syndicator.Services
             var authority = uri.GetLeftPart(UriPartial.Authority);
             if (authority is null) return false;
 
-            var image = await FetchImage($"{authority}/favicon.ico");
-            if (image is null) return false;
+            var image = await FetchImage($"{authority}/favicon.ico") ?? await GetIconLink(authority);
+            if (image is null)
+            {
+                return false;
+            }
 
             return await StoreImage(feedId, image);
         }
@@ -68,6 +72,17 @@ namespace Syndicator.Services
                 _log.LogError(e, "Could not fetch image for feed on url: {url}", url);
                 return null;
             }
+        }
+
+        private async Task<string?> GetIconLink(string url)
+        {
+            var resp = await _httpClient.GetStringAsync(url);
+            var parser = new HtmlParser();
+            var document = await parser.ParseDocumentAsync(resp);
+            var iconLink = document.All.Where(m => m.LocalName == "link" && m.GetAttribute("rel") == "icon").Select(m => m.GetAttribute("href")).FirstOrDefault();
+            if (iconLink == null) return null;
+
+            return await FetchImage($"{url}/{iconLink}");
         }
 
         private async Task<bool> StoreImage(int feedId, string image)
