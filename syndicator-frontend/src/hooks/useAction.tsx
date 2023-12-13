@@ -2,7 +2,7 @@ import React from "react"
 import { message } from "antd"
 import { useToken } from "hooks"
 import { BodyType, HttpMethod, api } from "lib"
-import { MessageInstance } from "antd/es/message/interface"
+import type { MessageInstance } from "antd/es/message/interface"
 
 export type ActionProps = {
 	path: string
