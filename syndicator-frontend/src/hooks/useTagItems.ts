@@ -1,6 +1,7 @@
 import { api } from "lib"
 import { Item, Tag } from "models"
 import { useQuery } from "@tanstack/react-query"
+import { normalizeItem } from "./useItems"
 
 export const useTagItems = (id?: string, token?: string) => {
 	return useQuery({
@@ -10,16 +11,9 @@ export const useTagItems = (id?: string, token?: string) => {
 
 			return tag.feeds.flatMap(f => f.items.map<Item>(i => (
 				{
-					...i,
-					datetime: new Date(i.datetime),
-					updateTime: new Date(i.updateTime),
+					...(normalizeItem(i)),
 					feed: {
 						...f,
-						url: "",
-						hasIcon: false,
-						unreadCount: 0,
-						starredCount: 0,
-						itemCount: 0,
 						tags: [tag]
 					}
 				}

@@ -1,6 +1,7 @@
 import { api } from "lib"
 import { Feed, Item } from "models"
 import { useQuery } from "@tanstack/react-query"
+import { normalizeItem } from "./useItems"
 
 export const useFeedItems = (id?: string, token?: string) => {
 	return useQuery({
@@ -8,7 +9,10 @@ export const useFeedItems = (id?: string, token?: string) => {
 		queryFn: async () => {
 			const feed = await api<Feed>({ path: `feeds/${id}/items`, token: token ?? "" })
 
-			return feed.items.map<Item>(i => ({ ...i, feed: { id: feed.id, name: feed.name, tags: feed.tags } }))
+			return feed.items.map<Item>(i => ({
+				...(normalizeItem(i)),
+				feed: {...feed}
+			}))
 		},
 		enabled: !!token
 	})
