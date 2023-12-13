@@ -91,7 +91,7 @@ namespace Syndicator.Services
                 Unread = true,
                 Title = i.Title.Text,
                 Author = GetAuthor(i.Authors),
-                Content = ReadContent(i.Content),
+                Content = ReadContent(i.Content ?? i.Summary),
                 Datetime = i.PublishDate.UtcDateTime,
                 UpdateTime = i.LastUpdatedTime.UtcDateTime,
                 Link = GetLink(i.Links),
