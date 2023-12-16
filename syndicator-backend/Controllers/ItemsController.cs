@@ -21,14 +21,12 @@ namespace Syndicator.Backend.Controllers
     public class ItemsController : ControllerBase
     {
         private readonly SyndicatorContext _context;
-        private readonly UserService _userService;
 
-        private IQueryable<Data.Models.Item> Items => _userService.Owned(_context.Items);
+        private IQueryable<Data.Models.Item> Items => _context.Items;
 
-        public ItemsController(SyndicatorContext context, UserService userService)
+        public ItemsController(SyndicatorContext context)
         {
             _context = context;
-            _userService = userService;
         }
 
         // GET: api/Items

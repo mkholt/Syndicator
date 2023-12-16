@@ -22,16 +22,14 @@ namespace Syndicator.Backend.Controllers
     public class FeedsController : ControllerBase
     {
         private readonly SyndicatorContext _context;
-        private readonly UserService _userService;
         private readonly TagService _tagService;
         private readonly ImageService _imageService;
 
-        private IQueryable<Data.Models.Feed> Feeds => _userService.Owned(_context.Feeds);
+        private IQueryable<Data.Models.Feed> Feeds => _context.Feeds;
 
-        public FeedsController(SyndicatorContext context, UserService userService, TagService tagService, ImageService imageService)
+        public FeedsController(SyndicatorContext context, TagService tagService, ImageService imageService)
         {
             _context = context;
-            _userService = userService;
             _tagService = tagService;
             _imageService = imageService;
         }
@@ -51,15 +49,11 @@ namespace Syndicator.Backend.Controllers
             if (newFeed.Name is null) return BadRequest("Missing feed name");
             if (newFeed.Url is null) return BadRequest("Missing feed URL");
 
-            var ownerId = await _userService.GetUserId();
-            if (ownerId is null) return BadRequest("Could not identify user id");
-
             var feedEntity = new Data.Models.Feed
             {
                 Name = newFeed.Name,
                 URL = newFeed.Url,
-                UserId = ownerId.Value,
-                Tags = { await _tagService.GetTagsByName(ownerId.Value, newFeed.Tags, true) }
+                Tags = { await _tagService.GetTagsByName(newFeed.Tags, true) }
             };
 
             _context.Feeds.Add(feedEntity);
@@ -107,17 +101,14 @@ namespace Syndicator.Backend.Controllers
 
             if (feedDiff.Tags is not null)
             {
-                var ownerId = await _userService.GetUserId();
-                if (ownerId is null) return BadRequest("Could not identify user id");
-
                 var existing = feed.Tags.ConvertAll(t => t.Name);
 
                 var toAdd = feedDiff.Tags.Except(existing).ToList();
 
-                var newTags = await _tagService.GetTagsByName(ownerId.Value, toAdd, true);
+                var newTags = await _tagService.GetTagsByName(toAdd, true);
 
                 feed.Tags.RemoveAll(t => !feedDiff.Tags.Contains(t.Name));
-                feed.Tags.AddRange(await _tagService.GetTagsByName(ownerId.Value, feedDiff.Tags, true));
+                feed.Tags.AddRange(await _tagService.GetTagsByName(feedDiff.Tags, true));
             }
 
             try
@@ -166,10 +157,7 @@ namespace Syndicator.Backend.Controllers
                 return NotFound();
             }
 
-            var ownerId = await _userService.GetUserId();
-            if (ownerId is null) return BadRequest("Could not identify user id");
-
-            var foundTags = await _tagService.GetTagsByName(ownerId.Value, tags, true);
+            var foundTags = await _tagService.GetTagsByName(tags, true);
             var tagsToAdd = foundTags.Where(t => !feed.Tags.Exists(ft => ft.Name == t.Name)).ToList();
             if (tagsToAdd.Count == 0)
             {

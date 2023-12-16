@@ -2,9 +2,11 @@ using Ganss.Xss;
 using LinqKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 using Microsoft.OpenApi.Models;
 using Syndicator.Data;
+using Syndicator.Data.Auth;
 using Syndicator.Services;
 using Syndicator.Services.Security;
 using System.Reflection;
@@ -73,7 +75,8 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-builder.Services.AddDbContext<SyndicatorContext>();
+builder.Services.AddScoped<IGetClaimsProvider, GetClaimsFromUser>();
+builder.Services.AddDbContext<SyndicatorContext>(options => options.UseSqlite($"Data Source={SyndicatorContext.DbPath}"));
 builder.Services.AddHttpContextAccessor();
 
 // Register all service types

@@ -18,15 +18,13 @@ namespace Syndicator.Backend.Controllers
     public class TagsController : ControllerBase
     {
         private readonly SyndicatorContext _context;
-        private readonly UserService _userService;
         private readonly TagService _tagService;
 
-        private IQueryable<Data.Models.Tag> Tags => _userService.Owned(_context.Tags);
+        private IQueryable<Data.Models.Tag> Tags => _context.Tags;
 
-        public TagsController(SyndicatorContext context, UserService userService, TagService tagService)
+        public TagsController(SyndicatorContext context, TagService tagService)
         {
             _context = context;
-            _userService = userService;
             _tagService = tagService;
         }
 
@@ -127,13 +125,9 @@ namespace Syndicator.Backend.Controllers
                 return BadRequest("Missing required parameter Color");
             }
 
-            var ownerId = await _userService.GetUserId(userId);
-            if (ownerId is null) return BadRequest("Could not identify user id");
-
             var tagEntity = new Data.Models.Tag
             {
                 Name = tag.Name,
-                UserId = ownerId.Value,
                 Color = tag.Color
             };
 

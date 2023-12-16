@@ -21,16 +21,13 @@ namespace Syndicator.Backend.Controllers
     {
         private readonly SyncService _syncService;
         private readonly SyndicatorContext _context;
-        private readonly UserService _userService;
 
-        private IQueryable<Data.Models.Feed> Feeds => _userService
-                .Owned(_context.Feeds);
+        private IQueryable<Data.Models.Feed> Feeds => _context.Feeds;
 
-        public SyncController(SyncService syncService, SyndicatorContext context, UserService userService)
+        public SyncController(SyncService syncService, SyndicatorContext context)
         {
             _context = context;
             _syncService = syncService;
-            _userService = userService;
         }
 
         /// <summary>
@@ -47,7 +44,6 @@ namespace Syndicator.Backend.Controllers
         /// </summary>
         /// <param name="feedId"></param>
         /// <param name="syncOptions"></param>
-        /// <exception cref="NotImplementedException"></exception>
         [HttpPut("feed/{feedId}")]
         public async Task<ActionResult<SyncStatus>> SyncFeed(int feedId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SyncOptions? syncOptions = null)
         {

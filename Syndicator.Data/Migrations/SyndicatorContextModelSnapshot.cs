@@ -7,7 +7,7 @@ using Syndicator.Data;
 
 #nullable disable
 
-namespace syndicatorbackend.Migrations
+namespace Syndicator.Data.Migrations
 {
     [DbContext(typeof(SyndicatorContext))]
     partial class SyndicatorContextModelSnapshot : ModelSnapshot
@@ -32,7 +32,7 @@ namespace syndicatorbackend.Migrations
                     b.ToTable("FeedTag");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.Feed", b =>
+            modelBuilder.Entity("Syndicator.Data.Models.Feed", b =>
                 {
                     b.Property<int>("FeedId")
                         .ValueGeneratedOnAdd()
@@ -45,21 +45,21 @@ namespace syndicatorbackend.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("OwnedBy")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("URL")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("UserId")
-                        .HasColumnType("INTEGER");
-
                     b.HasKey("FeedId");
-
-                    b.HasIndex("UserId");
 
                     b.ToTable("Feeds");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.Item", b =>
+            modelBuilder.Entity("Syndicator.Data.Models.Item", b =>
                 {
                     b.Property<int>("ItemId")
                         .ValueGeneratedOnAdd()
@@ -80,6 +80,11 @@ namespace syndicatorbackend.Migrations
                     b.Property<string>("Link")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("OwnedBy")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("Starred")
                         .HasColumnType("INTEGER");
 
@@ -97,19 +102,14 @@ namespace syndicatorbackend.Migrations
                     b.Property<DateTime>("UpdateTime")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("UserId")
-                        .HasColumnType("INTEGER");
-
                     b.HasKey("ItemId");
 
                     b.HasIndex("FeedId");
 
-                    b.HasIndex("UserId");
-
                     b.ToTable("Items");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.SyncStatus", b =>
+            modelBuilder.Entity("Syndicator.Data.Models.SyncStatus", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -137,7 +137,7 @@ namespace syndicatorbackend.Migrations
                     b.ToTable("SyncStatuses");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.Tag", b =>
+            modelBuilder.Entity("Syndicator.Data.Models.Tag", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -151,83 +151,45 @@ namespace syndicatorbackend.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("UserId")
-                        .HasColumnType("INTEGER");
+                    b.Property<string>("OwnedBy")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("UserId");
 
                     b.ToTable("Tags");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.User", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Users");
-                });
-
             modelBuilder.Entity("FeedTag", b =>
                 {
-                    b.HasOne("Syndicator.Models.DB.Feed", null)
+                    b.HasOne("Syndicator.Data.Models.Feed", null)
                         .WithMany()
                         .HasForeignKey("FeedsFeedId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Syndicator.Models.DB.Tag", null)
+                    b.HasOne("Syndicator.Data.Models.Tag", null)
                         .WithMany()
                         .HasForeignKey("TagsId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.Feed", b =>
+            modelBuilder.Entity("Syndicator.Data.Models.Item", b =>
                 {
-                    b.HasOne("Syndicator.Models.DB.User", "User")
-                        .WithMany("Feeds")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("User");
-                });
-
-            modelBuilder.Entity("Syndicator.Models.DB.Item", b =>
-                {
-                    b.HasOne("Syndicator.Models.DB.Feed", "Feed")
+                    b.HasOne("Syndicator.Data.Models.Feed", "Feed")
                         .WithMany("Items")
                         .HasForeignKey("FeedId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Syndicator.Models.DB.User", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.Navigation("Feed");
-
-                    b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.SyncStatus", b =>
+            modelBuilder.Entity("Syndicator.Data.Models.SyncStatus", b =>
                 {
-                    b.HasOne("Syndicator.Models.DB.Feed", "Feed")
+                    b.HasOne("Syndicator.Data.Models.Feed", "Feed")
                         .WithMany("Status")
                         .HasForeignKey("FeedId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -236,29 +198,11 @@ namespace syndicatorbackend.Migrations
                     b.Navigation("Feed");
                 });
 
-            modelBuilder.Entity("Syndicator.Models.DB.Tag", b =>
-                {
-                    b.HasOne("Syndicator.Models.DB.User", "User")
-                        .WithMany("Tags")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("User");
-                });
-
-            modelBuilder.Entity("Syndicator.Models.DB.Feed", b =>
+            modelBuilder.Entity("Syndicator.Data.Models.Feed", b =>
                 {
                     b.Navigation("Items");
 
                     b.Navigation("Status");
-                });
-
-            modelBuilder.Entity("Syndicator.Models.DB.User", b =>
-                {
-                    b.Navigation("Feeds");
-
-                    b.Navigation("Tags");
                 });
 #pragma warning restore 612, 618
         }

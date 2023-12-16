@@ -1,16 +1,18 @@
-﻿namespace Syndicator.Data.Models
+﻿using Syndicator.Data.Auth;
+
+namespace Syndicator.Data.Models
 {
-    public class Item : IUserOwned
+    public class Item : UserOwnedBase
     {
         public int ItemId { get; set; }
 
-        public string UniqueId { get; set; }
+        public string UniqueId { get; set; } = string.Empty;
 
         public DateTime Datetime { get; set; }
 
         public DateTime UpdateTime { get; set; }
 
-        public string Title { get; set; }
+        public string Title { get; set; } = string.Empty;
 
         public string? Content { get; set; }
 
@@ -24,10 +26,6 @@
 
         public int FeedId { get; set; }
 
-        public Feed Feed { get; set; }
-
-        public int UserId { get; set; }
-
-        public User User { get; set; }
+        public Feed Feed { get; set; } = Feed.Empty;
     }
 }

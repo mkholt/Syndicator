@@ -13,15 +13,13 @@ namespace Syndicator.Services
 {
     public class SyncService
     {
-        private readonly UserService _userService;
         private readonly SyndicatorContext _context;
         private readonly HtmlSanitizer _sanitizer;
         private readonly ImageService _imageHandler;
         private readonly ILogger<SyncService> _log;
 
-        public SyncService(UserService userService, SyndicatorContext context, HtmlSanitizer sanitizer, ILogger<SyncService> log, ImageService imageHandler)
+        public SyncService(SyndicatorContext context, HtmlSanitizer sanitizer, ILogger<SyncService> log, ImageService imageHandler)
         {
-            _userService = userService;
             _context = context;
             _sanitizer = sanitizer;
             _log = log;
@@ -34,12 +32,9 @@ namespace Syndicator.Services
 
             if (feed.URL is null) return new SyncStatus(feed.FeedId, feed.Name, "Missing URL in feed");
 
-            var userId = await _userService.GetUserId();
-            if (userId is null) return new SyncStatus(feed.FeedId, feed.Name, "Could not identify user");
-
             try
             {
-                var items = await ReadFeed(feed.FeedId, feed.URL, userId.Value, feed.Icon, options);
+                var items = await ReadFeed(feed.FeedId, feed.URL, feed.Icon, options);
                 var count = await SaveItems(feed, items);
 
                 _log.LogInformation("Added {count} items for feed {id}", count, feed.FeedId);
@@ -59,7 +54,7 @@ namespace Syndicator.Services
 
         private async Task<int> SaveItems(Feed feed, IEnumerable<Item> items)
         {
-            var existing = _userService.Owned(_context.Items).Where(i => i.FeedId == feed.FeedId).Select(i => i.UniqueId).ToHashSet();
+            var existing = _context.Items.Where(i => i.FeedId == feed.FeedId).Select(i => i.UniqueId).ToHashSet();
             var newItems = items.ExceptBy(existing, i => i.UniqueId).ToArray();
 
             await _context.AddRangeAsync(newItems);
@@ -69,7 +64,7 @@ namespace Syndicator.Services
             return newItems.Length;
         }
 
-        private async Task<IEnumerable<Item>> ReadFeed(int feedId, string feedUrl, int userId, string? feedIcon, SyncOptions? options)
+        private async Task<IEnumerable<Item>> ReadFeed(int feedId, string feedUrl, string? feedIcon, SyncOptions? options)
         {
             using var reader = XmlReader.Create(feedUrl);
             var remoteFeed = SyndicationFeed.Load(reader);
@@ -79,15 +74,14 @@ namespace Syndicator.Services
                 await UpdateFeedIcon(feedId, remoteFeed);
             }
 
-            return remoteFeed.Items.Select(i => MapItem(feedId, i, userId));
+            return remoteFeed.Items.Select(i => MapItem(feedId, i));
         }
 
-        private Item MapItem(int feedId, SyndicationItem i, int userId)
+        private Item MapItem(int feedId, SyndicationItem i)
         {
             return new Item
             {
                 FeedId = feedId,
-                UserId = userId,
                 Unread = true,
                 Title = i.Title.Text,
                 Author = GetAuthor(i.Authors),

@@ -8,15 +8,13 @@ namespace Syndicator.Services
     public class TagService
     {
         private readonly SyndicatorContext _context;
-        private readonly UserService _userService;
 
-        public TagService(SyndicatorContext context, UserService userService)
+        public TagService(SyndicatorContext context)
         {
             _context = context;
-            _userService = userService;
         }
 
-        public async Task<List<Tag>> GetTagsByName(int userId, List<string> names, bool createMissing = false)
+        public async Task<List<Tag>> GetTagsByName(List<string> names, bool createMissing = false)
         {
             var trimmed = names.ConvertAll(n => n.Trim());
             if (trimmed.Count == 0)
@@ -24,7 +22,7 @@ namespace Syndicator.Services
                 return new();
             }
 
-            var existing = await _userService.Owned(_context.Tags).Where(t => trimmed.Contains(t.Name)).ToListAsync();
+            var existing = await _context.Tags.Where(t => trimmed.Contains(t.Name)).ToListAsync();
 
             if (!createMissing)
             {
@@ -35,8 +33,7 @@ namespace Syndicator.Services
 
             var missing = trimmed.Except(found).Select(t => new Tag
             {
-                Name = t,
-                UserId = userId
+                Name = t
             });
 
             return existing.Concat(missing).ToList();

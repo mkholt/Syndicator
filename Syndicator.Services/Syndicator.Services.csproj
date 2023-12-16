@@ -18,4 +18,8 @@
     <ProjectReference Include="..\Syndicator.Data\Syndicator.Data.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Extensions\" />
+  </ItemGroup>
+
 </Project>

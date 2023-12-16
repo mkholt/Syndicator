@@ -1,6 +1,6 @@
 ﻿using System.Security.Claims;
 
-namespace Syndicator.Services.Extensions
+namespace Syndicator.Data.Auth
 {
     public static class IdentityExtensions
     {

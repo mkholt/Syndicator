@@ -1,8 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Identity.Web.Resource;
+using Syndicator.Data.Auth;
 using Syndicator.Models.DTO;
-using Syndicator.Services.Extensions;
 
 namespace Syndicator.Backend.Controllers
 {
@@ -16,6 +16,13 @@ namespace Syndicator.Backend.Controllers
     [Produces("application/json")]
     public class UserController : ControllerBase
     {
+        private readonly IGetClaimsProvider userData;
+
+        public UserController(IGetClaimsProvider userData)
+        {
+            this.userData = userData;
+        }
+
         /// <summary>
         /// Get information about the currently logged on user
         /// </summary>
@@ -25,8 +32,9 @@ namespace Syndicator.Backend.Controllers
         {
             return new User
             {
-                Name = HttpContext?.User?.Name() ?? string.Empty,
-                Username = HttpContext?.User.Username() ?? string.Empty
+                UserId = userData.UserId ?? string.Empty,
+                Name = userData.Name ?? string.Empty,
+                Username = userData.Username ?? string.Empty,
             };
         }
     }
