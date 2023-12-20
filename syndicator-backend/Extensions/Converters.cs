@@ -31,7 +31,7 @@ namespace Syndicator.Backend.Extensions
                 ItemCount = f.Items.Count,
                 UnreadCount = f.Items.Count(i => i.Unread),
                 StarredCount = f.Items.Count(i => i.Starred),
-                Items = f.Items.Where(pred.Compile()).Select(i => ItemToDto().Invoke(i)).ToList(),
+                Items = f.Items.Where(pred.Compile()).OrderBy(i => i.Datetime).Select(i => ItemToDto().Invoke(i)).ToList(),
                 Tags = f.Tags.Select(t => t.Name).ToList()
             };
         }
@@ -91,7 +91,7 @@ namespace Syndicator.Backend.Extensions
                     {
                         Id = f.FeedId,
                         Name = f.Name,
-                        Items = f.Items.Where(pred.Compile()).Select(i => ItemToDto().Invoke(i)).ToList()
+                        Items = f.Items.Where(pred.Compile()).OrderBy(i => i.Datetime).Select(i => ItemToDto().Invoke(i)).ToList()
                     }).ToList()
                 };
         }
