@@ -1,9 +1,7 @@
 import React from "react"
-import { Space, Typography } from "antd"
-import { FeedIcon, FeedSyncButton } from "./feedEditor"
+import { Typography } from "antd"
 import { useFeeds, useToken } from "hooks"
-import { SyncStatus } from "./SyncStatus"
-import { PageHeader } from "./PageHeader"
+import { SyncStatus, PageHeader, UnreadToggle, FeedIcon, FeedSyncButton } from "components"
 import MarkAsReadButton from "./MarkAsReadButton"
 import { useQueryClient } from "@tanstack/react-query"
 
@@ -20,12 +18,11 @@ export const FeedPageHeader = ({ feedId }: FeedPageHeaderProps) => {
 
 	const feed = React.useMemo(() => feeds?.find(f => f.id === feedId), [feeds, feedId])
 	
-	const extras = feed ? (
-		<Space>
-			<MarkAsReadButton itemIds={feed.items.map(i => i.itemId)} onMarked={() => queryClient.invalidateQueries({ queryKey: ["feeds"] })} />
-			<FeedSyncButton feed={feed} />
-		</Space>
-	) : (<></>)
+	const extras = feed ? [
+		<UnreadToggle key="unread-only" />,
+		<MarkAsReadButton key="mark-read" itemIds={feed.items.map(i => i.itemId)} onMarked={() => queryClient.invalidateQueries({ queryKey: ["feeds"] })} />,
+		<FeedSyncButton key="sync-feed" feed={feed} />
+	] : undefined
 
 	return (
 		<PageHeader extras={extras}>

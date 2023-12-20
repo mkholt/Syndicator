@@ -16,6 +16,6 @@ export const PageHeader = ({ icon, children, extras }: PageHeaderProps) => (
 				{(children && typeof children !== "string") ? (<Space>{icon}{children}</Space>) : (<Title style={{ margin: 0 }}><Space>{icon}{children ?? "Syndicator"}</Space></Title>)}
 			</Flex>
 		</Typography>
-		{extras}
+		{Array.isArray(extras) ? <Space>{[...extras]}</Space> : extras}
 	</Flex>
 )
