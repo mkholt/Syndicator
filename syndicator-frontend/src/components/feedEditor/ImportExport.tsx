@@ -28,7 +28,9 @@ export const ImportExport = () => {
 	}, [])
 
 	const onExportClick = React.useCallback(() => {
-		alert("Export clicked")
+		notification.loading("Generating file...")
+
+		notification.destroy()
 	}, [])
 
 	return (

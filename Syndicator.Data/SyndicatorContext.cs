@@ -14,9 +14,6 @@ namespace Syndicator.Data
 
         public DbSet<SyncStatus> SyncStatuses { get; set; }
 
-        private static string? _dbPath;
-        public static string DbPath => _dbPath ??= Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "syndicator.db");
-
         private readonly string? _userId;
 
         public SyndicatorContext(DbContextOptions<SyndicatorContext> options, IGetClaimsProvider userData) : base(options)
@@ -46,7 +43,7 @@ namespace Syndicator.Data
             modelBuilder.Entity<Feed>().HasQueryFilter(x => x.OwnedBy == _userId);
             modelBuilder.Entity<Item>().HasQueryFilter(x => x.OwnedBy == _userId);
             modelBuilder.Entity<Tag>().HasQueryFilter(x => x.OwnedBy == _userId);
-            modelBuilder.Entity<SyncStatus>().HasQueryFilter(x => x.Feed.OwnedBy == _userId);
+            modelBuilder.Entity<SyncStatus>().HasQueryFilter(x => x.Feed != null && x.Feed.OwnedBy == _userId);
         }
     }
 }

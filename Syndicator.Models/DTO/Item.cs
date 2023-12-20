@@ -4,6 +4,8 @@
     {
         public int ItemId { get; set; }
 
+        public int FeedId { get; set; }
+
         public DateTime Datetime { get; set; }
 
         public DateTime UpdateTime { get; set; }
@@ -19,8 +21,6 @@
         public bool Unread { get; set; }
 
         public bool Starred { get; set; }
-
-        public ItemFeed Feed { get; set; }
     }
 
     public enum ItemFilter
@@ -46,10 +46,5 @@
     {
         public ItemOperation Operation { get; set; }
         public List<int> ItemIds { get; set; } = new();
-    }
-
-    public class ItemFeed : BaseFeed
-    {
-        public List<BaseTag> Tags { get; set; } = new();
     }
 }

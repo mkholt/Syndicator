@@ -1,10 +1,10 @@
 ﻿namespace Syndicator.Models.DTO
 {
-    public class SyncStatus
+    public class SyncStatus(int feedId, string? feedName)
     {
-        public int FeedId { get; set; }
+        public int FeedId { get; set; } = feedId;
 
-        public string Feed { get; set; }
+        public string Feed { get; set; } = feedName ?? string.Empty;
 
         public bool Status { get; set; }
 
@@ -14,22 +14,16 @@
 
         public DateTimeOffset SyncTime { get; set; } = DateTimeOffset.Now;
 
-        public SyncStatus(int feedId, string? feed)
+        public static SyncStatus Success(int feedId, string? feedName, int itemCount) => new(feedId, feedName)
         {
-            FeedId = feedId;
-            Feed = feed ?? string.Empty;
-        }
+            Status = true,
+            ItemCount = itemCount
+        };
 
-        public SyncStatus(int feedId, string? feed, int itemCount) : this(feedId, feed)
+        public static SyncStatus Failure(int feedId, string? feedName, string? error) => new(feedId, feedName)
         {
-            Status = true;
-            ItemCount = itemCount;
-        }
-
-        public SyncStatus(int feedId, string? feed, string? error) : this(feedId, feed)
-        {
-            Status = false;
-            Error = error;
-        }
+            Status = false,
+            Error = error
+        };
     }
 }

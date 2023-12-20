@@ -4,7 +4,7 @@ import { Space, Typography } from "antd"
 import { Success, Error, Warning } from "components"
 
 export type SyncStatusProps = {
-	status?: SyncStatusType
+	status: SyncStatusType|null
 	compact?: boolean
 }
 

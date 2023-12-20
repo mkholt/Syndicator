@@ -36,11 +36,14 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/<FeedController>
         [HttpGet]
-        public async Task<List<Feed>> GetFeeds() => await Feeds
+        public async Task<List<Feed>> GetFeeds()
+        {
+            return await Feeds
                 .OrderBy(f => f.Name)
                 .AsExpandable()
                 .Select(f => Converters.FeedToDto().Invoke(f))
                 .ToListAsync();
+        }
 
         // POST api/<FeedController>
         [HttpPost]

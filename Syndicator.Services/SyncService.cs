@@ -30,7 +30,7 @@ namespace Syndicator.Services
         {
             _log.LogInformation("Syncing feed ({id}) \"{name}\": {url}", feed.FeedId, feed.Name, feed.URL);
 
-            if (feed.URL is null) return new SyncStatus(feed.FeedId, feed.Name, "Missing URL in feed");
+            if (feed.URL is null) return SyncStatus.Failure(feed.FeedId, feed.Name, "Missing URL in feed");
 
             try
             {
@@ -39,7 +39,7 @@ namespace Syndicator.Services
 
                 _log.LogInformation("Added {count} items for feed {id}", count, feed.FeedId);
 
-                return new SyncStatus(feed.FeedId, feed.Name, count);
+                return SyncStatus.Success(feed.FeedId, feed.Name, count);
             }
             catch (Exception e)
             {
@@ -48,7 +48,7 @@ namespace Syndicator.Services
                 await _context.AddAsync(new DBSyncStatus(feed.FeedId, e.Message));
                 await _context.SaveChangesAsync();
 
-                return new SyncStatus(feed.FeedId, feed.Name, e.Message);
+                return SyncStatus.Failure(feed.FeedId, feed.Name, e.Message);
             }
         }
 

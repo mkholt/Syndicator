@@ -26,7 +26,7 @@ export const FeedForm = (props: FeedFormProps) => {
 	const values = React.useMemo(() => feed ? ({
 		"name": feed.name,
 		"url": feed.url,
-		"tags": feed.tags.map(t => t.name)
+		"tags": feed.tags
 	}) : ({}), [feed])
 
 	const tagOptions = React.useMemo(() => tags?.map(t => ({

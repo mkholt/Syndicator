@@ -4,15 +4,14 @@
  */
 
 import { TagFeed } from "./tag-feed"
-import { BaseTag } from "./base-tag"
 import { SyncStatus } from "./sync-status"
 
 export interface Feed extends TagFeed {
-	url: string;
+	url: string | null;
 	hasIcon: boolean;
 	itemCount: number;
 	unreadCount: number;
 	starredCount: number;
-	tags: BaseTag[];
-	status: SyncStatus;
+	tags: string[];
+	status: SyncStatus | null;
 }

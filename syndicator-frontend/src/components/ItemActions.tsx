@@ -1,6 +1,6 @@
 import React from "react"
 import { Space, Spin, Tag, Tooltip } from "antd"
-import { Item } from "models"
+import type { Feed, Item, Tag as TTag } from "models"
 import { ItemOperation } from "models/enums"
 import { LinkOutlined, StarOutlined, CheckCircleOutlined, StarFilled, CheckCircleFilled } from "@ant-design/icons"
 import { ItemAction } from "components"
@@ -9,11 +9,13 @@ import { useItemAction } from "hooks"
 
 export interface ItemActionProps {
 	item: Item
+	feed?: Feed
+	tags?: TTag[]
 	onThrow: (moveBack?: boolean) => void
 	selected?: boolean
 }
 
-export const ItemActions: React.FC<ItemActionProps> = ({ item, selected, onThrow }) => {
+export const ItemActions: React.FC<ItemActionProps> = ({ item, feed, tags, selected, onThrow }) => {
 	const [ starred, setStarred ] = React.useState(item.starred)
 	const [ unread, setUnread ] = React.useState(item.unread)
 	const [ isActive, setIsActive ] = React.useState(false)
@@ -52,8 +54,10 @@ export const ItemActions: React.FC<ItemActionProps> = ({ item, selected, onThrow
 			{contextHolder}
 			<Space>
 				{isActive ? <Spin size="small" /> : <></>}
-				{item.feed.name}
-				{item.feed.tags.map(t => <Tag key={`itm-${item.itemId}-tag-${t.id}`} color={t.color}>{t.name}</Tag>)}
+				{feed?.name ?? <Spin size="small" />}
+				{tags?.map(tag => tag
+					? <Tag key={`itm-${item.itemId}-tag-${tag.id}`} color={tag.color}>{tag.name}</Tag>
+					: <></>)}
 				{starred
 					? <ItemAction tooltip="Unstar" onRenderIcon={a => <StarFilled onClick={a} />} onSuccess={toggleStarred} itemId={item.itemId} operation={ItemOperation.Unstar} />
 					: <ItemAction tooltip="Star" onRenderIcon={a => <StarOutlined onClick={a} />} onSuccess={toggleStarred} itemId={item.itemId} operation={ItemOperation.Star} />

@@ -4,7 +4,7 @@ import { BaseIcon } from "./BaseIcon"
 import { GlobalToken } from "antd"
 
 export type ErrorProps = {
-	message?: string
+	message: string|null
 	tooltip?: boolean
 }
 

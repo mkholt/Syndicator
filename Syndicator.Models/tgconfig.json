@@ -2,6 +2,7 @@
   "useTabCharacter": true,
   "outputPath": "../syndicator-frontend/src/models",
   "enumStringInitializers": true,
+  "csNullableTranslation": "null",
   "generationSpecs": [
     "GeneratorSpec"
   ]

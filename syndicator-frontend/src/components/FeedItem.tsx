@@ -16,9 +16,11 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 		) : (
 			<Space direction="vertical" align="center">
 				<Empty description="This post was empty..." />
-				<Typography>
-					<Link href={item.link} target="_blank" rel="noreferer"><LinkOutlined /> Visit page</Link>
-				</Typography>
+				{item.link ? (
+					<Typography>
+						<Link href={item.link} target="_blank" rel="noreferer"><LinkOutlined /> Visit page</Link>
+					</Typography>
+				) : (<></>)}
 			</Space>
 		)
 	)

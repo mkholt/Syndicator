@@ -7,6 +7,4 @@ export interface BaseTag {
 	id: number;
 	name: string;
 	color: string;
-	itemCount: number;
-	unreadCount: number;
 }

@@ -7,7 +7,7 @@ export interface SyncStatus {
 	feedId: number;
 	feed: string;
 	status: boolean;
-	itemCount: number;
-	error: string;
+	itemCount: number | null;
+	error: string | null;
 	syncTime: Date;
 }

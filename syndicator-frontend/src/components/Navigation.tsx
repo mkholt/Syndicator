@@ -1,5 +1,5 @@
 import React from "react"
-import { StarFilled, NotificationFilled, LoadingOutlined, WifiOutlined, TagsOutlined, EditOutlined } from "@ant-design/icons"
+import { StarFilled, NotificationFilled, LoadingOutlined, WifiOutlined, TagsOutlined, EditOutlined, TagTwoTone } from "@ant-design/icons"
 import { Link } from "react-router-dom"
 import { QueryStatus, useFeeds, useTags, useToken } from "hooks"
 import { Badge, Menu, MenuProps, Space } from "antd"
@@ -60,8 +60,8 @@ function tagItems(status: QueryStatus, tags: Tag[]|undefined) {
 
 	return (tags ?? []).map(t => ({
 		key: `tag-${t.id}`,
-		icon: <Badge size="small" color={t.color} count={t.unreadCount} showZero />,
-		label: <Link to={`/tag/${t.id}`}>{t.name} ({t.itemCount})</Link>
+		icon: <TagTwoTone color={t.color} />,
+		label: <Link to={`/tag/${t.id}`}>{t.name}</Link>
 	}))
 }
 

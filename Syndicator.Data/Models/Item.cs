@@ -6,6 +6,8 @@ namespace Syndicator.Data.Models
     {
         public int ItemId { get; set; }
 
+        public int FeedId { get; set; }
+
         public string UniqueId { get; set; } = string.Empty;
 
         public DateTime Datetime { get; set; }
@@ -23,9 +25,5 @@ namespace Syndicator.Data.Models
         public bool Unread { get; set; }
 
         public bool Starred { get; set; }
-
-        public int FeedId { get; set; }
-
-        public Feed Feed { get; set; } = Feed.Empty;
     }
 }

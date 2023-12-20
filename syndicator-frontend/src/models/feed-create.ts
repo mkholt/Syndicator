@@ -4,7 +4,7 @@
  */
 
 export interface FeedCreate {
-	name: string;
-	url: string;
+	name: string | null;
+	url: string | null;
 	tags: string[];
 }

@@ -25,7 +25,7 @@
 
         public int FeedId { get; set; }
 
-        public Feed Feed { get; set; } = Feed.Empty;
+        public Feed? Feed { get; set; }
 
         public DateTimeOffset SyncTime { get; set; } = DateTimeOffset.Now;
 

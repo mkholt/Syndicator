@@ -75,8 +75,17 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-builder.Services.AddScoped<IGetClaimsProvider, GetClaimsFromUser>();
-builder.Services.AddDbContext<SyndicatorContext>(options => options.UseSqlite($"Data Source={SyndicatorContext.DbPath}"));
+var connection = string.Empty;
+if (builder.Environment.IsDevelopment())
+{
+    //builder.Configuration.AddEnvironmentVariables().AddJsonFile("appsettings.Development.json");
+    connection = builder.Configuration.GetConnectionString("AZURE_SQL_CONNECTIONSTRING");
+} else
+{
+    connection = Environment.GetEnvironmentVariable("AZURE_SQL_CONNECTIONSTRING");
+}
+
+builder.Services.AddDbContext<SyndicatorContext>(options => options.UseSqlServer(connection));
 builder.Services.AddHttpContextAccessor();
 
 // Register all service types
@@ -84,6 +93,7 @@ typeof(SyncService).Assembly.GetTypes()
     .Where(s => s.Name.EndsWith("Service") && !s.IsInterface)
     .ForEach(s => builder.Services.Add(new ServiceDescriptor(s, s, ServiceLifetime.Scoped)));
 
+builder.Services.AddScoped<IGetClaimsProvider, GetClaimsFromUser>();
 builder.Services.AddSingleton<HtmlSanitizer, HtmlSanitizer>();
 
 builder.Services.AddHttpClient();

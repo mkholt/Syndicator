@@ -12,12 +12,10 @@ namespace Syndicator.Data.Models
 
         public string? Icon { get; set; }
 
-        public List<SyncStatus> Status { get; set; } = new();
+        public List<SyncStatus> Status { get; set; } = [];
 
-        public List<Item> Items { get; } = new();
+        public List<Item> Items { get; } = [];
 
-        public List<Tag> Tags { get; } = new();
-
-        public static Feed Empty => new ();
+        public List<Tag> Tags { get; } = [];
     }
 }

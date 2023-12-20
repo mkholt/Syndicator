@@ -3,17 +3,15 @@
  * Any changes made to this file can be lost when this file is regenerated.
  */
 
-import { ItemFeed } from "./item-feed"
-
 export interface Item {
 	itemId: number;
+	feedId: number;
 	datetime: Date;
 	updateTime: Date;
 	title: string;
-	content: string;
-	link: string;
-	author: string;
+	content: string | null;
+	link: string | null;
+	author: string | null;
 	unread: boolean;
 	starred: boolean;
-	feed: ItemFeed;
 }

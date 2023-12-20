@@ -4,7 +4,7 @@
     {
         public int Id { get; set; }
 
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
     }
 
     public class FeedCreate
@@ -13,7 +13,7 @@
 
         public string? Url { get; set; }
 
-        public List<string> Tags { get; set; } = new();
+        public List<string> Tags { get; set; } = [];
     }
 
     public class Feed : TagFeed
@@ -28,7 +28,7 @@
 
         public int StarredCount { get; set; }
 
-        public List<BaseTag> Tags { get; set; } = new();
+        public List<string> Tags { get; set; } = [];
 
         public SyncStatus? Status { get; set; }
     }
