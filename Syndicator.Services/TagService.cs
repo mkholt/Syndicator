@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Syndicator.Services
 {
-    public class TagService
+    public partial class TagService
     {
         private readonly SyndicatorContext _context;
 
@@ -41,14 +41,17 @@ namespace Syndicator.Services
 
         public static bool IsValidColor(string? inputColor)
         {
-            if (inputColor is null) return false;
+            if (string.IsNullOrWhiteSpace(inputColor)) return false;
 
             //regex from http://stackoverflow.com/a/1636354/2343
-            if (Regex.Match(inputColor, "^#(?:[0-9a-fA-F]{3}){1,2}$").Success)
+            if (ColorMatcher().Match(inputColor).Success)
                 return true;
 
             var result = System.Drawing.Color.FromName(inputColor);
             return result.IsKnownColor;
         }
+
+        [GeneratedRegex("^#(?:[0-9a-fA-F]{3}){1,2}$")]
+        private static partial Regex ColorMatcher();
     }
 }

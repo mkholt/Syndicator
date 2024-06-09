@@ -4,7 +4,7 @@ import { Link } from "react-router-dom"
 import { QueryStatus, useFeeds, useTags, useToken } from "hooks"
 import { Badge, Menu, MenuProps, Space } from "antd"
 import { FeedIcon } from "components"
-import { Feed, Tag } from "models"
+import type { BaseTag, Feed } from "models"
 
 export const Navigation: React.FC = () => {
 	const [token] = useToken()
@@ -55,20 +55,31 @@ export const Navigation: React.FC = () => {
 	)
 }
 
-function tagItems(status: QueryStatus, tags: Tag[]|undefined) {
+type MenuItem = NonNullable<MenuProps["items"]>[number]
+
+function tagItems(status: QueryStatus, tags: BaseTag[]|undefined) {
 	if (status == "pending") return [{ key: "tag-spin", label: <LoadingOutlined /> }]
 
-	return (tags ?? []).map(t => ({
+	return (tags ?? []).map<MenuItem>(t => ({
 		key: `tag-${t.id}`,
 		icon: <TagTwoTone color={t.color} />,
 		label: <Link to={`/tag/${t.id}`}>{t.name}</Link>
-	}))
+	})).concat([
+		{
+			type: "divider"
+		},
+		{
+			key: "tag-edit",
+			icon: <EditOutlined />,
+			label: <Link to="/tag/edit">Edit tags</Link>
+		}
+	])
 }
 
 function feedItems(status: QueryStatus, feeds: Feed[]|undefined) {
 	if (status == "pending") return [{ key: "feed-spin", label: <LoadingOutlined /> }]
 
-	return (feeds ?? []).map<NonNullable<MenuProps["items"]>[number]>(f => ({
+	return (feeds ?? []).map<MenuItem>(f => ({
 		key: `feed-${f.id}`,
 		icon: <FeedIcon feed={f} />,
 		label: (

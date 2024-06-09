@@ -18,6 +18,11 @@ export default defineConfig(({ mode }) => {
 				"last 1 safari version"
 			])
 		},
+		css: {
+			modules: {
+				localsConvention: "camelCaseOnly"
+			}
+		},
 		server: {
 			// this ensures that the browser opens upon server start
 			open: true,

@@ -108,33 +108,30 @@ namespace Syndicator.Backend.Controllers
         // POST: api/Tags
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPost]
-        public async Task<ActionResult<Tag>> PostTag(Tag tag, int? userId)
+        public async Task<ActionResult<Tag>> PostTag(TagCreate tag)
         {
-            if (!TagService.IsValidColor(tag.Color))
-            {
-                return BadRequest($"Invalid tag color: {tag.Color}");
-            }
+            var tagColor = tag.Color ?? Data.Models.Tag.DefaultColor;
 
             if (string.IsNullOrWhiteSpace(tag.Name))
             {
                 return BadRequest("Missing required parameter Name");
             }
 
-            if (string.IsNullOrWhiteSpace(tag.Color))
+            if (!TagService.IsValidColor(tagColor))
             {
-                return BadRequest("Missing required parameter Color");
+                return BadRequest($"Invalid tag color: {tag.Color}");
             }
 
             var tagEntity = new Data.Models.Tag
             {
                 Name = tag.Name,
-                Color = tag.Color
+                Color = tagColor
             };
 
             _context.Tags.Add(tagEntity);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetTag), new { id = tag.Id }, tag);
+            return CreatedAtAction(nameof(GetTag), new { id = tagEntity.Id }, Converters.TagToDto().Invoke(tagEntity));
         }
 
         // DELETE: api/Tags/5

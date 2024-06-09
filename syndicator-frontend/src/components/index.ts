@@ -1,5 +1,7 @@
+export * from "./editableTable"
 export * from "./feedEditor"
 export * from "./icons"
+export * from "./tagEditor"
 export * from "./FeedItem"
 export * from "./FeedPageHeader"
 export * from "./ItemAction"

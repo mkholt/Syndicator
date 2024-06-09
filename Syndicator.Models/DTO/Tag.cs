@@ -9,6 +9,13 @@
         public string Color { get; set; } = string.Empty;
     }
 
+    public class TagCreate
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public string? Color { get; set; }
+    }
+
     public class Tag : BaseTag
     {
         public List<TagFeed> Feeds { get; set; } = [];

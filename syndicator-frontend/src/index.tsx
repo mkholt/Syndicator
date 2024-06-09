@@ -1,6 +1,6 @@
 import React from "react"
 import ReactDOM from "react-dom/client"
-import "./index.css"
+// import "./index.css"
 import reportWebVitals from "./reportWebVitals"
 import { PublicClientApplication } from "@azure/msal-browser"
 import { MsalProvider } from "@azure/msal-react"
@@ -8,7 +8,7 @@ import { msalConfig } from "lib/auth"
 import { createBrowserRouter, redirect, RouterProvider } from "react-router-dom"
 import { Layout } from "components"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { Feed, FeedEditor, StarredItems, Tag, UnreadItems } from "routes"
+import { Feed, FeedEditor, StarredItems, Tag, TagEditor, UnreadItems } from "routes"
 
 const rootElm = document.getElementById("root")
 if (!rootElm) throw Error("Could not find root element")
@@ -31,6 +31,10 @@ const router = createBrowserRouter([
 			{
 				path: "starred",
 				element: <StarredItems />
+			},
+			{
+				path: "tag/edit",
+				element: <TagEditor />
 			},
 			{
 				path: "tag/:id",
