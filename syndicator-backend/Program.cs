@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 using Microsoft.OpenApi.Models;
+using Syndicator.Backend;
 using Syndicator.Data;
 using Syndicator.Data.Auth;
 using Syndicator.Services;
@@ -75,17 +76,9 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-var connection = string.Empty;
-if (builder.Environment.IsDevelopment())
-{
-    //builder.Configuration.AddEnvironmentVariables().AddJsonFile("appsettings.Development.json");
-    connection = builder.Configuration.GetConnectionString("AZURE_SQL_CONNECTIONSTRING");
-} else
-{
-    connection = Environment.GetEnvironmentVariable("AZURE_SQL_CONNECTIONSTRING");
-}
+builder.Services.AddSingleton<QueryLogger>();
 
-builder.Services.AddDbContext<SyndicatorContext>(options => options.UseSqlServer(connection));
+builder.Services.AddDbContext<SyndicatorContext>();
 builder.Services.AddHttpContextAccessor();
 
 // Register all service types

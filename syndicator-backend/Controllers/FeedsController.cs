@@ -26,6 +26,7 @@ namespace Syndicator.Backend.Controllers
         private readonly ImageService _imageService;
 
         private IQueryable<Data.Models.Feed> Feeds => _context.Feeds;
+        private IQueryable<Data.Models.FeedStatus> FeedStatuses => _context.FeedStatuses;
 
         public FeedsController(SyndicatorContext context, TagService tagService, ImageService imageService)
         {
@@ -35,14 +36,31 @@ namespace Syndicator.Backend.Controllers
         }
 
         // GET: api/<FeedController>
+        /// <summary>
+        /// Get a list of all feeds for the current user
+        /// </summary>
         [HttpGet]
         public async Task<List<Feed>> GetFeeds()
         {
-            return await Feeds
+            var feeds = await FeedStatuses
                 .OrderBy(f => f.Name)
-                .AsExpandable()
-                .Select(f => Converters.FeedToDto().Invoke(f))
                 .ToListAsync();
+
+            return feeds.ConvertAll(f => f.ToDto());
+        }
+
+        // GET api/<FeedController>/5
+        /// <summary>
+        /// Get a specific feed by ID
+        /// </summary>
+        [HttpGet("{id}")]
+        public async Task<ActionResult<Feed>> GetFeed(int id)
+        {
+            var feed = await FeedStatuses
+                .FirstOrDefaultAsync(f => f.FeedId == id);
+
+            if (feed is null) return NotFound();
+            return feed.ToDto();
         }
 
         // POST api/<FeedController>
@@ -62,21 +80,7 @@ namespace Syndicator.Backend.Controllers
             _context.Feeds.Add(feedEntity);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetFeed),
-                new { id = feedEntity.FeedId },
-                Converters.FeedToDto().Invoke(feedEntity));
-        }
-
-        // GET api/<FeedController>/5
-        [HttpGet("{id}")]
-        public async Task<ActionResult<Feed>> GetFeed(int id)
-        {
-            var feed = await Feeds
-                .AsExpandable()
-                .Select(f => Converters.FeedToDto().Invoke(f))
-                .FirstOrDefaultAsync(f => f.Id == id);
-
-            return feed ?? (ActionResult<Feed>)NotFound();
+            return CreatedAtAction(nameof(GetFeed), new { id = feedEntity.FeedId });
         }
 
         [HttpGet("{id}/icon")]

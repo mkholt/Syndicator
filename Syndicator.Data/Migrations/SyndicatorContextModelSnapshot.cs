@@ -192,13 +192,11 @@ namespace Syndicator.Data.Migrations
 
             modelBuilder.Entity("Syndicator.Data.Models.Item", b =>
                 {
-                    b.HasOne("Syndicator.Data.Models.Feed", "Feed")
+                    b.HasOne("Syndicator.Data.Models.Feed", null)
                         .WithMany("Items")
                         .HasForeignKey("FeedId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Feed");
                 });
 
             modelBuilder.Entity("Syndicator.Data.Models.SyncStatus", b =>

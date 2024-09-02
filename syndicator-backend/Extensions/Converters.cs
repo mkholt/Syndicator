@@ -6,17 +6,23 @@ namespace Syndicator.Backend.Extensions
 {
     internal static class Converters
     {
-        public static Expression<Func<Feed, Models.DTO.Feed>> FeedToDto() => (f) => new()
+        public static Models.DTO.Feed ToDto(this FeedStatus f) => new()
         {
             Id = f.FeedId,
             Name = f.Name,
             Url = f.URL,
-            HasIcon = f.Icon != null,
-            ItemCount = f.Items.Count,
-            UnreadCount = f.Items.Count(i => i.Unread),
-            StarredCount = f.Items.Count(i => i.Starred),
-            Tags = f.Tags.Select(t => t.Name).ToList(),
-            Status = f.Status.OrderByDescending(s => s.Id).Select(s => StatusToDto().Invoke(s)).FirstOrDefault()
+            HasIcon = f.HasIcon,
+            ItemCount = f.ItemCount,
+            StarredCount = f.Starred,
+            UnreadCount = f.Unread,
+            Tags = f.Tags?.Split(",").ToList() ?? [],
+            Status = f.SyncStatus != null ? new Models.DTO.SyncStatus(f.FeedId, f.Name)
+            {
+                Error = f.SyncError,
+                ItemCount = f.SyncItemCount,
+                Status = f.SyncStatus.Value,
+                SyncTime = f.SyncTime ?? DateTime.MinValue
+            } : null
         };
 
         public static Expression<Func<Feed, Models.DTO.Feed>> FeedToDtoWithItems(ExpressionStarter<Item> itemSelector)

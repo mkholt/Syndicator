@@ -1,4 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Syndicator.Data.Auth;
 using Syndicator.Data.Models;
 
@@ -8,6 +11,8 @@ namespace Syndicator.Data
     {
         public DbSet<Feed> Feeds { get; set; }
 
+        public DbSet<FeedStatus> FeedStatuses { get; set; }
+
         public DbSet<Item> Items { get; set; }
 
         public DbSet<Tag> Tags { get; set; }
@@ -15,10 +20,32 @@ namespace Syndicator.Data
         public DbSet<SyncStatus> SyncStatuses { get; set; }
 
         private readonly string? _userId;
+        private readonly string? _connectionString;
+        private readonly QueryLogger _queryLogger;
 
-        public SyndicatorContext(DbContextOptions<SyndicatorContext> options, IGetClaimsProvider userData) : base(options)
+        public SyndicatorContext(DbContextOptions<SyndicatorContext> options,
+            IGetClaimsProvider userData,
+            IWebHostEnvironment environment,
+            IConfiguration configuration,
+            QueryLogger queryLogger
+        ) : base(options)
         {
             _userId = userData.UserId;
+
+            _connectionString = environment.IsDevelopment()
+                ? configuration.GetConnectionString("AZURE_SQL_CONNECTIONSTRING")
+                : Environment.GetEnvironmentVariable("AZURE_SQL_CONNECTIONSTRING");
+
+            _queryLogger = queryLogger;
+        }
+
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            optionsBuilder.UseSqlServer(_connectionString);
+            optionsBuilder.LogTo(_queryLogger.LogQuery, new[]
+            {
+                DbLoggerCategory.Database.Command.Name
+            }, Microsoft.Extensions.Logging.LogLevel.Information);
         }
 
         //I only have to override these two version of SaveChanges, as the other two versions call these
@@ -41,6 +68,7 @@ namespace Syndicator.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<Feed>().HasQueryFilter(x => x.OwnedBy == _userId);
+            modelBuilder.Entity<FeedStatus>().ToView(nameof(FeedStatuses)).HasQueryFilter(x => x.OwnedBy == _userId).HasKey(x => x.FeedId);
             modelBuilder.Entity<Item>().HasQueryFilter(x => x.OwnedBy == _userId);
             modelBuilder.Entity<Tag>().HasQueryFilter(x => x.OwnedBy == _userId);
             modelBuilder.Entity<SyncStatus>().HasQueryFilter(x => x.Feed != null && x.Feed.OwnedBy == _userId);
