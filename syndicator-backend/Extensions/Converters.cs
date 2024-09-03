@@ -6,7 +6,7 @@ namespace Syndicator.Backend.Extensions
 {
     internal static class Converters
     {
-        public static Models.DTO.Feed ToDto(this FeedStatus f) => new()
+        public static Models.DTO.Feed ToDto(this FeedStatus f, IEnumerable<Item>? items = null) => new()
         {
             Id = f.FeedId,
             Name = f.Name,
@@ -22,7 +22,8 @@ namespace Syndicator.Backend.Extensions
                 ItemCount = f.SyncItemCount,
                 Status = f.SyncStatus.Value,
                 SyncTime = f.SyncTime ?? DateTime.MinValue
-            } : null
+            } : null,
+            Items = items?.Select(i => i.ToDto()).ToList() ?? []
         };
 
         public static Expression<Func<Feed, Models.DTO.Feed>> FeedToDtoWithItems(ExpressionStarter<Item> itemSelector)
@@ -63,6 +64,20 @@ namespace Syndicator.Backend.Extensions
             Title = i.Title,
             Unread = i.Unread,
             UpdateTime = i.UpdateTime
+        };
+
+        public static Models.DTO.Item ToDto(this Item item) => new()
+        {
+            ItemId = item.ItemId,
+            FeedId = item.FeedId,
+            Author = item.Author,
+            Content = item.Content,
+            Datetime = item.Datetime,
+            Link = item.Link,
+            Starred = item.Starred,
+            Title = item.Title,
+            Unread = item.Unread,
+            UpdateTime = item.UpdateTime
         };
 
         public static Expression<Func<Tag, Models.DTO.BaseTag>> SimpleTagToDto() => (t) => new()

@@ -143,16 +143,26 @@ namespace Syndicator.Backend.Controllers
             return NoContent();
         }
 
+        /// <summary>
+        /// Get information about a feed by it's ID, and include the items in the response
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="filter"></param>
+        /// <returns></returns>
         [HttpGet("{id}/items")]
         public async Task<ActionResult<Feed>> GetItems(int id, ItemFilter? filter) {
-            var pred = filter.ToPredicate();
+            var feedInfo = (await GetFeed(id)).Value;
+            if (feedInfo is null) return NotFound();
 
-            var feed = await Feeds
+            feedInfo.Items = await _context.Items
+                .Where(i => i.FeedId == id)
                 .AsExpandable()
-                .Select(f => Converters.FeedToDtoWithItems(pred).Invoke(f))
-                .FirstOrDefaultAsync(f => f.Id == id);
+                .Where(filter.ToPredicate())
+                .OrderBy(i => i.Datetime)
+                .Select(i => i.ToDto())
+                .ToListAsync();
 
-            return feed ?? (ActionResult<Feed>)NotFound();
+            return feedInfo;
         }
 
         [HttpPut("{id}/tag")]

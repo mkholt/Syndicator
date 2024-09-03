@@ -19,7 +19,8 @@ namespace Syndicator.Data
 
         public DbSet<SyncStatus> SyncStatuses { get; set; }
 
-        private readonly string? _userId;
+        public string? UserId { get; }
+
         private readonly string? _connectionString;
         private readonly QueryLogger _queryLogger;
 
@@ -30,7 +31,7 @@ namespace Syndicator.Data
             QueryLogger queryLogger
         ) : base(options)
         {
-            _userId = userData.UserId;
+            UserId = userData.UserId;
 
             _connectionString = environment.IsDevelopment()
                 ? configuration.GetConnectionString("AZURE_SQL_CONNECTIONSTRING")
@@ -51,27 +52,27 @@ namespace Syndicator.Data
         //I only have to override these two version of SaveChanges, as the other two versions call these
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
-            if (_userId is null) throw new NullReferenceException("UserID not set when trying to update database");
+            if (UserId is null) throw new NullReferenceException("UserID not set when trying to update database");
 
-            this.MarkCreatedItemAsOwnedBy(_userId);
+            this.MarkCreatedItemAsOwnedBy(UserId);
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
         public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = new CancellationToken())
         {
-            if (_userId is null) throw new NullReferenceException("UserID not set when trying to update database");
+            if (UserId is null) throw new NullReferenceException("UserID not set when trying to update database");
 
-            this.MarkCreatedItemAsOwnedBy(_userId);
+            this.MarkCreatedItemAsOwnedBy(UserId);
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.Entity<Feed>().HasQueryFilter(x => x.OwnedBy == _userId);
-            modelBuilder.Entity<FeedStatus>().ToView(nameof(FeedStatuses)).HasQueryFilter(x => x.OwnedBy == _userId).HasKey(x => x.FeedId);
-            modelBuilder.Entity<Item>().HasQueryFilter(x => x.OwnedBy == _userId);
-            modelBuilder.Entity<Tag>().HasQueryFilter(x => x.OwnedBy == _userId);
-            modelBuilder.Entity<SyncStatus>().HasQueryFilter(x => x.Feed != null && x.Feed.OwnedBy == _userId);
+            modelBuilder.Entity<Feed>().HasQueryFilter(x => x.OwnedBy == UserId);
+            modelBuilder.Entity<FeedStatus>().ToView(nameof(FeedStatuses)).HasQueryFilter(x => x.OwnedBy == UserId).HasKey(x => x.FeedId);
+            modelBuilder.Entity<Item>().HasQueryFilter(x => x.OwnedBy == UserId);
+            modelBuilder.Entity<Tag>().HasQueryFilter(x => x.OwnedBy == UserId);
+            modelBuilder.Entity<SyncStatus>().HasQueryFilter(x => x.Feed != null && x.Feed.OwnedBy == UserId);
         }
     }
 }
