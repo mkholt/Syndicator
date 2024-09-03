@@ -83,7 +83,7 @@ namespace Syndicator.Backend.Controllers
 
             if (!string.IsNullOrWhiteSpace(tagDiff.Color) && tag.Color != tagDiff.Color)
             {
-                if (TagService.IsValidColor(tagDiff.Color))
+                if (_tagService.IsValidColor(tagDiff.Color))
                 {
                     tag.Color = tagDiff.Color;
                 }
@@ -117,7 +117,7 @@ namespace Syndicator.Backend.Controllers
                 return BadRequest("Missing required parameter Name");
             }
 
-            if (!TagService.IsValidColor(tagColor))
+            if (!_tagService.IsValidColor(tagColor))
             {
                 return BadRequest($"Invalid tag color: {tag.Color}");
             }
