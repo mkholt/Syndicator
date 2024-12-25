@@ -12,7 +12,6 @@ export type ItemListProps = {
 
 export const ItemList: React.FC<ItemListProps> = ({items}) => {
 	const [keyIndex, setKeyIndex] = React.useState(0)
-	const domRefs = React.useRef<Record<string, HTMLElement|null>>({})
 
 	const [ token ] = useToken()
 	const { data: feeds } = useFeeds(token)
@@ -31,25 +30,15 @@ export const ItemList: React.FC<ItemListProps> = ({items}) => {
 			return (
 				{
 					key: `itm-${i.itemId}`,
-					label: (<ItemHeader item={i} ref={r => domRefs.current[`itm-${i.itemId}`] = r} />),
+					label: (<ItemHeader item={i} />),
 					extra: (<ItemActions item={i} feed={feed} tags={feedTags} selected={keyIndex === idx} onThrow={(mb) => mb ? movePrev() : moveNext()} />),
 					children: (<FeedItem item={i} />)
-				}
+				} 
 			)
-		}), [items, feeds, tags, domRefs, keyIndex, movePrev, moveNext])
+		}), [items, feeds, tags, keyIndex, movePrev, moveNext])
 
 	const keys = React.useMemo(() => panelItems.map(i => i.key), [panelItems])
 	const activeKey = React.useMemo(() => keys && keyIndex > -1 ? keys[keyIndex] : undefined, [keys, keyIndex])
-
-	React.useEffect(() => {
-		if (!activeKey) return
-
-		const ref = domRefs.current[activeKey]
-		if (!ref) return
-		if (!elementIsVisibleInViewport(ref))
-			ref.scrollIntoView({ behavior: "smooth" })
-	}, [activeKey])
-	
 
 	useHotkeys(["j", "right"], moveNext, [moveNext])
 	useHotkeys(["k", "left",], movePrev, [movePrev])
@@ -70,21 +59,4 @@ export const ItemList: React.FC<ItemListProps> = ({items}) => {
 			<Collapse accordion items={panelItems} activeKey={activeKey} onChange={callback} />
 		</>
 	)
-}
-
-/**
- * Check if the element is visible in the viewport,
- * adapter from https://www.30secondsofcode.org/js/s/element-is-visible-in-viewport/
- * @param el The element to check visiblity of
- * @param partiallyVisible If true, allow the element to be only partially visible in the viewport
- * @returns true if the element is visible, false if nto
- */
-const elementIsVisibleInViewport = (el: HTMLElement, partiallyVisible = false) => {
-	const { top, left, bottom, right } = el.getBoundingClientRect()
-	const { innerHeight, innerWidth } = window
-	return partiallyVisible
-		? ((top > 0 && top < innerHeight) ||
-			(bottom > 0 && bottom < innerHeight)) &&
-		((left > 0 && left < innerWidth) || (right > 0 && right < innerWidth))
-		: top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth
 }

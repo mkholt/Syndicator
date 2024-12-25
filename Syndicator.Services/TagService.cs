@@ -5,24 +5,17 @@ using System.Text.RegularExpressions;
 
 namespace Syndicator.Services
 {
-    public partial class TagService
+    public partial class TagService(SyndicatorContext context)
     {
-        private readonly SyndicatorContext _context;
-
-        public TagService(SyndicatorContext context)
-        {
-            _context = context;
-        }
-
         public async Task<List<Tag>> GetTagsByName(List<string> names, bool createMissing = false)
         {
-            var trimmed = names.ConvertAll(n => n.Trim());
-            if (trimmed.Count == 0)
+            var normalized = names.ConvertAll(NormalizeTagName);
+            if (normalized.Count == 0)
             {
-                return new();
+                return [];
             }
 
-            var existing = await _context.Tags.Where(t => trimmed.Contains(t.Name)).ToListAsync();
+            var existing = await context.Tags.Where(t => normalized.Contains(t.Name)).ToListAsync();
 
             if (!createMissing)
             {
@@ -31,15 +24,20 @@ namespace Syndicator.Services
 
             var found = existing.Select(e => e.Name);
 
-            var missing = trimmed.Except(found).Select(t => new Tag
+            var missing = normalized.Except(found).Select(t => new Tag
             {
                 Name = t
             });
 
-            return existing.Concat(missing).ToList();
+            return [.. existing, .. missing];
         }
 
-        public static bool IsValidColor(string? inputColor)
+        public string NormalizeTagName(string tagName)
+        {
+            return MultiSpace().Replace(tagName.Trim(), " ");
+        }
+
+        public bool IsValidColor(string? inputColor)
         {
             if (string.IsNullOrWhiteSpace(inputColor)) return false;
 
@@ -53,5 +51,8 @@ namespace Syndicator.Services
 
         [GeneratedRegex("^#(?:[0-9a-fA-F]{3}){1,2}$")]
         private static partial Regex ColorMatcher();
+
+        [GeneratedRegex("\\s+")]
+        private static partial Regex MultiSpace();
     }
 }

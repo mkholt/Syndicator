@@ -1,6 +1,6 @@
 import React from "react"
 import { Space, Spin, Tag, Tooltip } from "antd"
-import type { Feed, Item, Tag as TTag } from "models"
+import type { Feed, Item, BaseTag } from "models"
 import { ItemOperation } from "models/enums"
 import { LinkOutlined, StarOutlined, CheckCircleOutlined, StarFilled, CheckCircleFilled } from "@ant-design/icons"
 import { ItemAction } from "components"
@@ -10,7 +10,7 @@ import { useItemAction } from "hooks"
 export interface ItemActionProps {
 	item: Item
 	feed?: Feed
-	tags?: TTag[]
+	tags?: BaseTag[]
 	onThrow: (moveBack?: boolean) => void
 	selected?: boolean
 }

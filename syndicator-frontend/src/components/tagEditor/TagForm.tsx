@@ -1,9 +1,7 @@
 import React from "react"
 import type { BaseTag, TagCreate } from "models"
-import { Button, ColorPicker, Form, FormProps, Input, Space, Typography } from "antd"
+import { Button, ColorPicker, Form, FormProps, Input, Space } from "antd"
 import { DeleteOutlined, SaveOutlined, UndoOutlined } from "@ant-design/icons"
-
-const EditableContext = React.createContext<FormInstance<TagCreate> | null>(null)
 
 export type TagFormProps = {
 	tag: BaseTag
