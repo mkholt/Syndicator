@@ -42,7 +42,7 @@ namespace Syndicator.Data
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            optionsBuilder.UseSqlServer(_connectionString);
+            optionsBuilder.UseSqlServer(_connectionString, opt => opt.EnableRetryOnFailure());
             optionsBuilder.LogTo(_queryLogger.LogQuery, new[]
             {
                 DbLoggerCategory.Database.Command.Name

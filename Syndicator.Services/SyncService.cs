@@ -134,18 +134,14 @@ namespace Syndicator.Services
 
         private string? ReadContent(SyndicationContent? content)
         {
-            if (content is null) return null;
-
-            if (content is TextSyndicationContent textContent)
-                return _sanitizer.Sanitize(textContent.Text);
-
-            if (content is UrlSyndicationContent urlContent)
-                return urlContent.Url.ToString();
-
-            if (content is XmlSyndicationContent)
-                return "Unhandled XmlContent";
-
-            return null;
+            return content switch
+            {
+                null => null,
+                TextSyndicationContent textContent => _sanitizer.Sanitize(textContent.Text),
+                UrlSyndicationContent urlContent => urlContent.Url.ToString(),
+                XmlSyndicationContent => "Unhandled XmlContent",
+                _ => null
+            };
         }
 
         private async Task UpdateFeedIcon(int feedId, SyndicationFeed feed)
