@@ -1,0 +1,40 @@
+import React from "react"
+import { redirect, type RouteObject } from "react-router-dom"
+import { Layout } from "components"
+import { Feed, FeedEditor, StarredItems, Tag, TagEditor, UnreadItems } from "routes"
+
+export const routes: RouteObject[] = [
+	{
+		element: <Layout />,
+		children: [
+			{
+				path: "/",
+				loader: () => redirect("/unread")
+			},
+			{
+				path: "unread",
+				element: <UnreadItems />
+			},
+			{
+				path: "starred",
+				element: <StarredItems />
+			},
+			{
+				path: "tag/edit",
+				element: <TagEditor />
+			},
+			{
+				path: "tag/:id",
+				element: <Tag />
+			},
+			{
+				path: "feed/edit",
+				element: <FeedEditor />
+			},
+			{
+				path: "feed/:id",
+				element: <Feed />
+			}
+		]
+	}
+]

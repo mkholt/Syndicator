@@ -1,4 +1,4 @@
-﻿using LinqKit;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -34,10 +34,13 @@ namespace Syndicator.Backend.Controllers
         /// Updates all known feeds
         /// </summary>
         [HttpPut]
-        public async Task<IEnumerable<SyncStatus>> SyncAll([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SyncOptions? syncOptions = null) =>
-            await Task.WhenAll(
-                Feeds
-                .Select(f => _syncService.SyncFeed(f, syncOptions)));
+        public async Task<IEnumerable<SyncStatus>> SyncAll([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SyncOptions? syncOptions = null)
+        {
+            var results = new List<SyncStatus>();
+            foreach (var feed in await Feeds.ToListAsync(HttpContext.RequestAborted))
+                results.Add(await _syncService.SyncFeed(feed, syncOptions, HttpContext.RequestAborted));
+            return results;
+        }
 
         /// <summary>
         /// Update the feed by ID

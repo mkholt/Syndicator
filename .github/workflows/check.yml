@@ -1,0 +1,38 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Disposable-Check-123!
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd="/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Disposable-Check-123!' -C -Q 'SELECT 1'"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: syndicator-frontend/.nvmrc
+      - run: npm install --global yarn@1.22.22
+      - run: ./scripts/check.sh
+        env:
+          TEST_SQL_SERVER: Server=localhost,1433;User ID=sa;Password=Disposable-Check-123!;TrustServerCertificate=True
+      - name: Verify clean checkout
+        run: |
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Audit frontend packages
+        working-directory: syndicator-frontend
+        run: yarn audit

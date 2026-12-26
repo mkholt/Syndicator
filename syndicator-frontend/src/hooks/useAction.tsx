@@ -40,42 +40,26 @@ export const useAction = (): [(props: ActionProps) => Promise<boolean>, ContextH
 			})
 		}
 
-		if (!onResult) {
-			const [ok, statusCode, statusText] = await api({
-				path,
-				token,
-				method,
-				body
-			}, true)
-
-			if (messages.loading) {
-				notification.destroy(loadingKey)
-			}
-
-			if (ok) {
-				notification.success(messages.success)
-	
-				return true
+		try {
+			const request = { path, token, method, body }
+			if (onResult) {
+				const error = onResult(await api(request))
+				if (error !== undefined) {
+					notification.error(`${messages.error}: ${error}`)
+					return false
+				}
 			} else {
-				notification.error(messages.error)
-				console.error("Status:", statusCode, statusText)
-				return false
+				const [ok, statusCode, statusText] = await api(request, true)
+				if (!ok) throw new Error(`${statusCode} ${statusText}`)
 			}
-		}
-		else {
-			const res = onResult(await api({ path, token, method, body }))
-
-			if (messages.loading) {
-				notification.destroy(loadingKey)
-			}
-
-			if (!res) {
-				notification.success(messages.success)
-				return true
-			} else {
-				notification.error(messages.error + ": " + res)
-				return false
-			}
+			notification.success(messages.success)
+			return true
+		} catch (error) {
+			console.error(error)
+			notification.error(messages.error)
+			return false
+		} finally {
+			if (messages.loading) notification.destroy(loadingKey)
 		}
 	}, [notification, token])
 

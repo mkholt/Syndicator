@@ -12,7 +12,7 @@ export const EditableRow = ({ index, ...props }: EditableRowProps) => {
 	return (
 		<Form form={form} component={false}>
 			<EditableContext.Provider value={form}>
-				<tr {...props} />
+				<tr data-index={index} {...props} />
 			</EditableContext.Provider>
 		</Form>
 	)

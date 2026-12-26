@@ -1,5 +1,6 @@
 ﻿using System.ServiceModel.Syndication;
 using System.Xml;
+using Microsoft.EntityFrameworkCore;
 using System.Text;
 using System.Security.Cryptography;
 using Ganss.Xss;
@@ -13,20 +14,37 @@ namespace Syndicator.Services
 {
     public class SyncService
     {
+        private readonly HttpClient _client;
+        private static readonly SemaphoreSlim SyncLock = new(1);
         private readonly SyndicatorContext _context;
         private readonly HtmlSanitizer _sanitizer;
         private readonly ImageService _imageHandler;
         private readonly ILogger<SyncService> _log;
 
-        public SyncService(SyndicatorContext context, HtmlSanitizer sanitizer, ILogger<SyncService> log, ImageService imageHandler)
+        public SyncService(IHttpClientFactory clients, SyndicatorContext context, HtmlSanitizer sanitizer, ILogger<SyncService> log, ImageService imageHandler)
         {
+            _client = clients.CreateClient("feeds");
             _context = context;
             _sanitizer = sanitizer;
             _log = log;
             _imageHandler = imageHandler;
         }
 
-        public async Task<SyncStatus> SyncFeed(Feed feed, SyncOptions? options = null)
+        public async Task<SyncStatus> SyncFeed(Feed feed, SyncOptions? options = null, CancellationToken token = default)
+        {
+            // Single-instance deployment: serialize timer and manual sync through persistence.
+            await SyncLock.WaitAsync(token);
+            try
+            {
+                return await SyncCore(feed, options, token);
+            }
+            finally
+            {
+                SyncLock.Release();
+            }
+        }
+
+        private async Task<SyncStatus> SyncCore(Feed feed, SyncOptions? options, CancellationToken token)
         {
             _log.LogInformation("Syncing feed ({id}) \"{name}\": {url}", feed.FeedId, feed.Name, feed.URL);
 
@@ -34,39 +52,43 @@ namespace Syndicator.Services
 
             try
             {
-                var items = await ReadFeed(feed.FeedId, feed.URL, feed.Icon, options);
-                var count = await SaveItems(feed, items);
+                var items = await ReadFeed(feed.FeedId, feed.URL, feed.Icon, options, token);
+                var count = await SaveItems(feed, items, token);
 
                 _log.LogInformation("Added {count} items for feed {id}", count, feed.FeedId);
 
                 return SyncStatus.Success(feed.FeedId, feed.Name, count);
             }
-            catch (Exception e)
+            catch (Exception e) when (!token.IsCancellationRequested)
             {
                 _log.LogError(e, "An error occurred adding the items");
 
-                await _context.AddAsync(new DBSyncStatus(feed.FeedId, e.Message));
-                await _context.SaveChangesAsync();
+                _context.ChangeTracker.Clear();
+                await _context.AddAsync(new DBSyncStatus(feed.FeedId, e.Message), token);
+                await _context.SaveChangesAsync(token);
 
                 return SyncStatus.Failure(feed.FeedId, feed.Name, e.Message);
             }
         }
 
-        private async Task<int> SaveItems(Feed feed, IEnumerable<Item> items)
+        private async Task<int> SaveItems(Feed feed, IEnumerable<Item> items, CancellationToken token)
         {
-            var existing = _context.Items.Where(i => i.FeedId == feed.FeedId).Select(i => i.UniqueId).ToHashSet();
+            var existing = await _context.Items.Where(i => i.FeedId == feed.FeedId).Select(i => i.UniqueId).ToHashSetAsync(token);
             var newItems = items.ExceptBy(existing, i => i.UniqueId).ToArray();
 
             await _context.AddRangeAsync(newItems);
             await _context.AddAsync(new DBSyncStatus(feed.FeedId, newItems.Length));
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(token);
 
             return newItems.Length;
         }
 
-        private async Task<IEnumerable<Item>> ReadFeed(int feedId, string feedUrl, string? feedIcon, SyncOptions? options)
+        private async Task<IEnumerable<Item>> ReadFeed(int feedId, string feedUrl, string? feedIcon, SyncOptions? options, CancellationToken token)
         {
-            using var reader = XmlReader.Create(feedUrl);
+            using var response = await _client.GetAsync(feedUrl, token);
+            response.EnsureSuccessStatusCode();
+            using var stream = await response.Content.ReadAsStreamAsync(token);
+            using var reader = XmlReader.Create(stream);
             var remoteFeed = SyndicationFeed.Load(reader);
 
             if (feedIcon is null || options?.RefreshImage == true)

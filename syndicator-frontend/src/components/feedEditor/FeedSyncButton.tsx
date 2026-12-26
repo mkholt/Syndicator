@@ -51,17 +51,22 @@ export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }
 	)
 }
 
-export const isSyncStatus = (r: unknown): r is SyncStatus => !!(r as SyncStatus)?.syncTime && !!(r as SyncStatus)?.feedId
+type SyncResult = Pick<SyncStatus, "feedId" | "status"> & { error?: string | null }
 
-const onSyncResult = (result: unknown) => {
-	console.dir(result)
+export const isSyncStatus = (r: unknown): r is SyncResult =>
+	typeof r === "object" && r !== null &&
+	"feedId" in r && typeof r.feedId === "number" &&
+	"status" in r && typeof r.status === "boolean" &&
+	(!("error" in r) || r.error == null || typeof r.error === "string")
+
+export const onSyncResult = (result: unknown): string | undefined => {
 	if (!isSyncStatus(result)) {
 		console.error("Unexpected value from server")
 		return "Unexpected value"
 	}
 
 	if (!result.status) {
-		return result.error
+		return result.error?.trim() || "Feed synchronization failed"
 	}
 
 	return undefined

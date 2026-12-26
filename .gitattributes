@@ -1,0 +1,2 @@
+*.sh text eol=lf
+syndicator-frontend/src/models/**/*.ts text eol=lf

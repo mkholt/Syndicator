@@ -2,7 +2,6 @@ import React from "react"
 import { ImportOutlined, ExportOutlined } from "@ant-design/icons"
 import { Button, message, Space, Upload } from "antd"
 import { RcFile } from "antd/es/upload"
-import { opmlToJSON } from "opml-to-json"
 
 export const ImportExport = () => {
 	const [ notification, contextHolder ] = message.useMessage()
@@ -18,10 +17,9 @@ export const ImportExport = () => {
 		const reader = new FileReader()
 		reader.readAsText(file)
 		reader.onload = () => {
-			opmlToJSON(reader.result as string).then(data => {
-				console.dir(data)
-				notification.destroy()
-			})
+			const doc = new DOMParser().parseFromString(String(reader.result), "application/xml")
+			notification.destroy()
+			notification.info(`Found ${doc.querySelectorAll("outline[xmlUrl]").length} feeds`)
 		}
 
 		return false

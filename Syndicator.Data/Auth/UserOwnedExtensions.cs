@@ -7,14 +7,17 @@ namespace Syndicator.Data.Auth
     /// </summary>
     public static class UserOwnedExtensions
     {
-        public static void MarkCreatedItemAsOwnedBy(this DbContext context, string userId)
+        public static void EnforceOwnership(this DbContext context, string userId)
         {
             foreach (var entityEntry in context.ChangeTracker.Entries()
-                .Where(e => e.State == EntityState.Added))
+                .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
             {
                 if (entityEntry.Entity is IUserOwned entityToMark)
                 {
-                    entityToMark.SetOwnedBy(userId);
+                    if (entityEntry.State == EntityState.Added)
+                        entityToMark.SetOwnedBy(userId);
+                    else if (entityToMark.OwnedBy != userId || entityEntry.Property(nameof(IUserOwned.OwnedBy)).OriginalValue as string != userId)
+                        throw new InvalidOperationException("Cannot change another owner's record.");
                 }
             }
         }

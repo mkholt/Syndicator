@@ -32,7 +32,7 @@ const MarkAsReadButton = ({ itemIds, onMarked }: MarkAsReadButtonProps) => {
 		}
 
 		if (await action(props)) {
-			onMarked && onMarked()
+			onMarked?.()
 		}
 
 		setWorking(false)

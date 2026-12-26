@@ -38,7 +38,7 @@ export const ItemList: React.FC<ItemListProps> = ({items}) => {
 		}), [items, feeds, tags, keyIndex, movePrev, moveNext])
 
 	const keys = React.useMemo(() => panelItems.map(i => i.key), [panelItems])
-	const activeKey = React.useMemo(() => keys && keyIndex > -1 ? keys[keyIndex] : undefined, [keys, keyIndex])
+	const activeKey = React.useMemo(() => keys && keyIndex > -1 ? keys[keyIndex]?.toString() : undefined, [keys, keyIndex])
 
 	useHotkeys(["j", "right"], moveNext, [moveNext])
 	useHotkeys(["k", "left",], movePrev, [movePrev])

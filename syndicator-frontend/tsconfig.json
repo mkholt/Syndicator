@@ -3,7 +3,7 @@
     "target": "ESNext", /* Set the JavaScript language version for emitted JavaScript and include compatible library declarations. */
     "jsx": "react", /* Specify what JSX code is generated. */
     "module": "ESNext", /* Specify what module code is generated. */
-    "moduleResolution": "Node",
+    "moduleResolution": "Bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
@@ -15,7 +15,7 @@
     "noImplicitAny": true,
     "allowJs": false,
     "skipLibCheck": true, /* Skip type checking all .d.ts files. */
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"]
   },
-  "include": ["src"]
+  "include": ["src", "tests", "vite.config.ts"]
 }

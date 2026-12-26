@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+import React from "react"
+import { expect, test, vi } from "vitest"
+import { renderToStaticMarkup } from "react-dom/server"
+import { matchRoutes } from "react-router-dom"
+import { Form } from "antd"
+import { routes } from "../src/router"
+import { FeedItem, FeedForm, SignInPage, onSyncResult } from "../src/components"
+import styles from "../src/components/editableTable/index.module.css"
+import type { FeedCreate } from "../src/models"
+
+vi.mock("hooks", () => ({
+	useToken: () => [undefined],
+	useTags: () => ({ data: [{ id: 1, name: "News", color: "#fff" }] })
+}))
+vi.mock("@azure/msal-react", () => ({ useMsal: () => ({ instance: {} }) }))
+
+const result = { feedId: 1, syncTime: "2026-01-01", status: false }
+test("successful sync has no error", () => {
+	expect(onSyncResult({ ...result, status: true })).toBeUndefined()
+})
+test("failed sync explains the failure", () => {
+	expect(onSyncResult({ ...result, error: "Timeout" })).toBe("Timeout")
+})
+test.each([null, undefined, "", "  "])("failed sync still reports an error for %s", error => {
+	expect(onSyncResult({ ...result, error })).toBe("Feed synchronization failed")
+})
+
+test("article keeps formatting without active markup", () => {
+	const content = '<p>Hello <strong>reader</strong></p><script>alert(1)</script><img onerror="alert(2)">'
+	const html = renderToStaticMarkup(<FeedItem item={{
+		content, title: "Sample", author: null, link: null, itemId: 1, feedId: 1,
+		datetime: new Date(), updateTime: new Date(), unread: true, starred: false
+	}} />)
+	expect(html).toContain("<p>Hello <strong>reader</strong></p>")
+	expect(html).not.toMatch(/script|onerror|alert/)
+})
+
+test("sign-in and editor routes render with CSS modules", () => {
+	expect(renderToStaticMarkup(<SignInPage />)).toContain("Sign in")
+	expect(matchRoutes(routes, "/feed/edit")?.at(-1)?.route.path).toBe("feed/edit")
+	expect(matchRoutes(routes, "/feed/42")?.at(-1)?.params.id).toBe("42")
+	expect(styles.editableCellValueWrap).toBeTruthy()
+	function Editor() {
+		const [form] = Form.useForm<FeedCreate>()
+		return <FeedForm mode="compact" form={form} />
+	}
+	expect(renderToStaticMarkup(<Editor />)).toContain("Tags")
+})

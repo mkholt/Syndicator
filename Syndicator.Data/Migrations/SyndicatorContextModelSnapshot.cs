@@ -17,7 +17,7 @@ namespace Syndicator.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.0")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -53,6 +53,7 @@ namespace Syndicator.Data.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("OwnedBy")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
@@ -64,6 +65,61 @@ namespace Syndicator.Data.Migrations
                     b.HasKey("FeedId");
 
                     b.ToTable("Feeds");
+                });
+
+            modelBuilder.Entity("Syndicator.Data.Models.FeedStatus", b =>
+                {
+                    b.Property<int>("FeedId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("HasIcon")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Icon")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ItemCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OwnedBy")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("Starred")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SyncError")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("SyncItemCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("SyncStatus")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("SyncTime")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Tags")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("URL")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Unread")
+                        .HasColumnType("int");
+
+                    b.HasKey("FeedId");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("FeedStatuses", (string)null);
                 });
 
             modelBuilder.Entity("Syndicator.Data.Models.Item", b =>
@@ -90,6 +146,7 @@ namespace Syndicator.Data.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("OwnedBy")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
@@ -166,6 +223,7 @@ namespace Syndicator.Data.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("OwnedBy")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");

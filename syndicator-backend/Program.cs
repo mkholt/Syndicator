@@ -1,14 +1,9 @@
-using Ganss.Xss;
-using LinqKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 using Microsoft.OpenApi.Models;
 using Syndicator.Backend;
 using Syndicator.Data;
-using Syndicator.Data.Auth;
-using Syndicator.Services;
 using Syndicator.Services.Security;
 using System.Reflection;
 using System.Text.Json.Serialization;
@@ -17,18 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"))
-        .EnableTokenAcquisitionToCallDownstreamApi()
-            //.AddMicrosoftGraph(builder.Configuration.GetSection("MicrosoftGraph"))
-            .AddInMemoryTokenCaches();
-
-// The following lines code instruct the asp.net core middleware to use the data in the "roles" claim in the Authorize attribute and User.IsInrole()
-// See https://docs.microsoft.com/aspnet/core/security/authorization/roles?view=aspnetcore-2.2 for more info.
-builder.Services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
-{
-    // The claim in the Jwt token where App roles are available.
-    options.TokenValidationParameters.RoleClaimType = "roles";
-});
+    .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
 
 // Adding authorization policies that enforce authorization using Azure AD roles.
 builder.Services.AddAuthorization(options =>
@@ -76,20 +60,19 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-builder.Services.AddSingleton<QueryLogger>();
-
-builder.Services.AddDbContext<SyndicatorContext>();
-builder.Services.AddHttpContextAccessor();
-
-// Register all service types
-typeof(SyncService).Assembly.GetTypes()
-    .Where(s => s.Name.EndsWith("Service") && !s.IsInterface)
-    .ForEach(s => builder.Services.Add(new ServiceDescriptor(s, s, ServiceLifetime.Scoped)));
-
-builder.Services.AddScoped<IGetClaimsProvider, GetClaimsFromUser>();
-builder.Services.AddSingleton<HtmlSanitizer, HtmlSanitizer>();
-
-builder.Services.AddHttpClient();
+var sqlServer = builder.Configuration.GetConnectionString("AZURE_SQL_CONNECTIONSTRING")
+    ?? builder.Configuration["AZURE_SQL_CONNECTIONSTRING"];
+builder.Services.AddDbContext<SyndicatorContext>(options =>
+{
+    if (!string.IsNullOrWhiteSpace(sqlServer))
+        options.UseSqlServer(sqlServer, sql => sql.EnableRetryOnFailure());
+    else
+        options.UseSqlite(builder.Configuration.GetConnectionString("Sqlite") ?? "Data Source=syndicator.db",
+            sqlite => sqlite.MigrationsAssembly(typeof(Program).Assembly));
+});
+builder.Services.AddSyndicatorServices();
+if (builder.Configuration.GetValue("FeedSync:Enabled", true))
+    builder.Services.AddHostedService<FeedSyncWorker>();
 
 var app = builder.Build();
 

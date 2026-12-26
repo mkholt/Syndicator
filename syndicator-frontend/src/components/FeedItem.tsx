@@ -1,3 +1,4 @@
+import DOMPurify from "dompurify"
 import { LinkOutlined } from "@ant-design/icons"
 import { Empty, Space, Typography } from "antd"
 import { Item } from "models"
@@ -12,7 +13,7 @@ const { Link } = Typography
 export const FeedItem = ({ item }: FeedItemProps) => {
 	return (
 		item.content ? (
-			<div dangerouslySetInnerHTML={{ __html: item.content }} />
+			<div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(item.content, { USE_PROFILES: { html: true } }) }} />
 		) : (
 			<Space direction="vertical" align="center">
 				<Empty description="This post was empty..." />
