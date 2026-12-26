@@ -6,8 +6,19 @@ namespace Syndicator.Backend;
 
 public static class ServiceRegistration
 {
-    public static void AddSyndicatorServices(this IServiceCollection services)
+    public static void AddSyndicatorServices(this IServiceCollection services, IConfiguration? config = null)
     {
+        var schedule = config?.GetSection("FeedSync").Get<FeedSchedule>() ?? new();
+        if (schedule.Concurrency is < 1 or > 64 || schedule.Active <= TimeSpan.Zero || schedule.Maximum < schedule.Active
+            || schedule.Poll <= TimeSpan.Zero || schedule.Lease <= TimeSpan.Zero)
+            throw new InvalidOperationException("Invalid FeedSync intervals or concurrency");
+        if (config?.GetValue("FeedSync:Enabled", true) ?? true)
+            services.AddHostedService<FeedSyncWorker>();
+        services.AddSingleton(schedule);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<RefreshCoordinator>();
+        services.AddScoped<FeedHttp>();
+        services.AddScoped<FeedParser>();
         services.AddHttpContextAccessor();
         services.AddScoped<WorkerOwner>();
         services.AddScoped<IGetClaimsProvider>(provider =>
@@ -18,11 +29,11 @@ public static class ServiceRegistration
         services.AddScoped<SyncService>();
         services.AddScoped<ImageService>();
         services.AddScoped<TagService>();
-        services.AddSingleton<HtmlSanitizer>();
+        services.AddScoped<HtmlSanitizer>();
         services.AddHttpClient("feeds", client =>
         {
             client.Timeout = TimeSpan.FromSeconds(30);
             client.MaxResponseContentBufferSize = 10 * 1024 * 1024;
-        });
+        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(FeedHttp.Handler);
     }
 }

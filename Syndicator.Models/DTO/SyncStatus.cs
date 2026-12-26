@@ -8,11 +8,13 @@
 
         public bool Status { get; set; }
 
+        public bool AlreadyRunning { get; set; }
+
         public int? ItemCount { get; set; }
 
         public string? Error { get; set; }
 
-        public DateTimeOffset SyncTime { get; set; } = DateTimeOffset.Now;
+        public DateTimeOffset SyncTime { get; set; } = DateTimeOffset.UtcNow;
 
         public static SyncStatus Success(int feedId, string? feedName, int itemCount) => new(feedId, feedName)
         {

@@ -15,9 +15,9 @@ public class DatabaseTests
     [Fact]
     public async Task WorkerSyncsSanitizedArticlesAndIsolatesOwners()
     {
-        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await using var connection = new SqliteConnection("Data Source=owners;Mode=Memory;Cache=Shared;Pooling=false");
         await connection.OpenAsync();
-        var options = new DbContextOptionsBuilder<SyndicatorContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<SyndicatorContext>().UseSqlite(connection.ConnectionString).Options;
         await using var alice = new SyndicatorContext(options, new Owner("alice"));
         await using var bob = new SyndicatorContext(options, new Owner("bob"));
         Assert.False(alice.Database.HasPendingModelChanges());
@@ -80,7 +80,7 @@ public class DatabaseTests
         Assert.Equal(1, status.Unread);
         Assert.Equal(0, status.Starred);
         Assert.True(status.SyncStatus);
-        Assert.Equal(0, status.SyncItemCount);
+        Assert.Equal(1, status.SyncItemCount);
         Assert.Equal(1, (await bob.FeedStatuses.SingleAsync()).Starred);
     }
 

@@ -43,6 +43,8 @@ namespace Syndicator.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<Item>().HasIndex(x => new { x.FeedId, x.UniqueId }).IsUnique();
+            modelBuilder.Entity<Feed>().HasIndex(x => new { x.Disabled, x.NextCheckUtc });
             // Include the owner in UPDATE/DELETE predicates, even for detached rows.
             modelBuilder.Entity<Feed>().Property(x => x.OwnedBy).IsConcurrencyToken();
             modelBuilder.Entity<Item>().Property(x => x.OwnedBy).IsConcurrencyToken();

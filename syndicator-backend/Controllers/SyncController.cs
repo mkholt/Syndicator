@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Syndicator.Backend.Extensions;
 using Syndicator.Data;
 using Syndicator.Models.DTO;
 using Syndicator.Services;
@@ -19,15 +18,15 @@ namespace Syndicator.Backend.Controllers
     [Produces("application/json")]
     public class SyncController : ControllerBase
     {
-        private readonly SyncService _syncService;
+        private readonly RefreshCoordinator _refresh;
         private readonly SyndicatorContext _context;
 
         private IQueryable<Data.Models.Feed> Feeds => _context.Feeds;
 
-        public SyncController(SyncService syncService, SyndicatorContext context)
+        public SyncController(RefreshCoordinator refresh, SyndicatorContext context)
         {
             _context = context;
-            _syncService = syncService;
+            _refresh = refresh;
         }
 
         /// <summary>
@@ -36,10 +35,9 @@ namespace Syndicator.Backend.Controllers
         [HttpPut]
         public async Task<IEnumerable<SyncStatus>> SyncAll([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SyncOptions? syncOptions = null)
         {
-            var results = new List<SyncStatus>();
-            foreach (var feed in await Feeds.ToListAsync(HttpContext.RequestAborted))
-                results.Add(await _syncService.SyncFeed(feed, syncOptions, HttpContext.RequestAborted));
-            return results;
+            var token = HttpContext.RequestAborted;
+            var ids = await Feeds.Select(f => f.FeedId).ToListAsync(token);
+            return await _refresh.Batch(ids.Select(id => (_context.UserId!, id)), false, syncOptions, token);
         }
 
         /// <summary>
@@ -50,10 +48,9 @@ namespace Syndicator.Backend.Controllers
         [HttpPut("feed/{feedId}")]
         public async Task<ActionResult<SyncStatus>> SyncFeed(int feedId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SyncOptions? syncOptions = null)
         {
-            var feed = Feeds.Where(f => f.FeedId == feedId).FirstOrDefault();
-            if (feed is null) return NotFound();
-
-            return await _syncService.SyncFeed(feed, syncOptions);
+            var token = HttpContext.RequestAborted;
+            if (!await Feeds.AnyAsync(f => f.FeedId == feedId, token)) return NotFound();
+            return await _refresh.Run(_context.UserId!, feedId, false, syncOptions, token);
         }
     }
 }

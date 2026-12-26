@@ -27,7 +27,7 @@
 
         public Feed? Feed { get; set; }
 
-        public DateTimeOffset SyncTime { get; set; } = DateTimeOffset.Now;
+        public DateTimeOffset SyncTime { get; set; } = DateTimeOffset.UtcNow;
 
         public bool Status { get; set; }
 
