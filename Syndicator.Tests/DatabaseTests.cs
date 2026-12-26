@@ -48,13 +48,6 @@ public class DatabaseTests
         await using var bob = new SyndicatorContext(options, new Owner("bob"));
         Assert.False(alice.Database.HasPendingModelChanges());
         await alice.Database.MigrateAsync();
-        foreach (var db in new[] { alice, bob })
-        {
-            db.Feeds.Add(new Feed { Name = db.UserId!, URL = "https://example.org/feed", Tags = { new Tag { Name = "news" } } });
-            await db.SaveChangesAsync();
-            db.ChangeTracker.Clear();
-        }
-
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(options);
@@ -63,6 +56,20 @@ public class DatabaseTests
         services.AddHttpClient("feeds").ConfigurePrimaryHttpMessageHandler(() => new FixtureHandler());
         services.AddSingleton<FeedSyncWorker>();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
+        await using var scope = provider.CreateAsyncScope();
+        foreach (var db in new[] { alice, bob })
+        {
+            var feeds = new FeedsController(db, new Services.TagService(db),
+                scope.ServiceProvider.GetRequiredService<Services.ImageService>());
+            var response = await feeds.CreateFeed(new Models.DTO.FeedCreate
+            {
+                Name = db.UserId, Url = "https://example.org/feed", Tags = ["news"]
+            });
+            var created = Assert.IsType<CreatedAtActionResult>(response.Result);
+            Assert.Equal(Assert.Single(await feeds.GetFeeds()).Id, created.RouteValues!["id"]);
+            db.ChangeTracker.Clear();
+        }
+
         var worker = provider.GetRequiredService<FeedSyncWorker>();
         await worker.RunOnce(default);
         await worker.RunOnce(default);

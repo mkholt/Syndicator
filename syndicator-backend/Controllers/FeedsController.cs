@@ -70,7 +70,8 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
         context.Feeds.Add(feedEntity);
         await context.SaveChangesAsync();
 
-        return CreatedAtAction(nameof(GetFeed), new { id = feedEntity.FeedId });
+        var created = await FeedStatuses.SingleAsync(f => f.FeedId == feedEntity.FeedId);
+        return CreatedAtAction(nameof(GetFeed), new { id = feedEntity.FeedId }, created.ToDto());
     }
 
     /// <summary>

@@ -25,7 +25,8 @@ export const FeedEditorButtons: React.FC = () => {
 		}
 
 		await action(actionProps)
-	}, [action, contextHolder, queryClient])
+		await queryClient.invalidateQueries()
+	}, [action, queryClient])
 
 	return (
 		<>

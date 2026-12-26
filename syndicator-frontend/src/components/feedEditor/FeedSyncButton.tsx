@@ -30,7 +30,7 @@ export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }
 			onResult: onSyncResult
 		})
 
-		queryClient.invalidateQueries({ queryKey: ["feeds"] })
+		queryClient.invalidateQueries()
 
 		setSyncing(false)
 	}, [feed, action, queryClient])
