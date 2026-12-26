@@ -65,6 +65,6 @@
 
 .loaded {
 	@media (prefers-reduced-motion: no-preference) {
-		animation: fadeImage var(--motion-duration) linear;
+		animation: fadeImage var(--ant-motion-duration-mid) linear;
 	}
 }

@@ -1,3 +1,4 @@
+import { feedActions } from "./FeedEditor.module.css"
 import React from "react"
 import { Space } from "antd"
 import { Feed } from "models"
@@ -10,11 +11,9 @@ export type FeedActionProps = {
 
 export const FeedActions: React.FC<FeedActionProps> = ({ feed }) => {
 	return (
-		<>
-			<Space>
-				<FeedSyncButton iconOnly feed={feed} />
-				<FeedDeleteButton iconOnly feed={feed} />
-			</Space>
-		</>
+		<Space className={feedActions}>
+			<FeedSyncButton iconOnly feed={feed} />
+			<FeedDeleteButton iconOnly feed={feed} />
+		</Space>
 	)
 }

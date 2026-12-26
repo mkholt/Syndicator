@@ -11,7 +11,7 @@ button.hidden {
 	}
 
 	& > ul {
-		--preview-divider: var(--border-width) solid var(--ant-color-border-secondary);
+		--preview-divider: var(--ant-line-width) solid var(--ant-color-border-secondary);
 
 		list-style: none;
 		margin: 0;
@@ -41,7 +41,7 @@ button.hidden {
 					& .tags {
 						gap: var(--space-4);
 
-						& :global(.ant-tag) {
+						& .tagLabel {
 							white-space: normal;
 						}
 					}
