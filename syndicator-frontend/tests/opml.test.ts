@@ -22,3 +22,16 @@ test('malformed, unsafe and oversized documents are not previews', () => {
 	for (const xml of ['<rss/>','<opml><body>', '<!DOCTYPE opml><opml/>', `<opml><body>${'<outline/>'.repeat(5001)}</body></opml>`])
 		expect(() => parseOpml(xml)).toThrow()
 })
+
+test('skipped outlines explain what needs fixing', () => {
+	const {skipped} = parseOpml(`<opml><body>
+		<outline text="Empty"/>
+		<outline text="Local" xmlUrl="file:///feed.xml"/>
+		<outline><outline xmlUrl="https://example.org/feed"/></outline>
+	</body></opml>`)
+	expect(skipped).toEqual([
+		'Empty: missing feed URL',
+		'Local: expected a valid HTTP or HTTPS feed URL',
+		'Unnamed: missing folder name'
+	])
+})
