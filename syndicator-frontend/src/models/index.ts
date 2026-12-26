@@ -8,6 +8,7 @@ export * from './base-tag';
 export * from './bulk-item-marker';
 export * from './feed';
 export * from './feed-create';
+export * from './feed-update';
 export * from './item';
 export * from './item-marker';
 export * from './sync-status';

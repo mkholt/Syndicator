@@ -13,7 +13,7 @@ export const useFeeds = () => {
 		select: feeds => projectCounts(feeds, marks, client),
 		queryKey: keys.feeds,
 		queryFn: async () => {
-			const feeds = await api<Feed[]>({ path: "feeds" })
+			const feeds = await api<Feed[]>({ path: "feeds?includeDisabled=true" })
 
 			return feeds.map<Feed>(feed => ({
 				...feed,

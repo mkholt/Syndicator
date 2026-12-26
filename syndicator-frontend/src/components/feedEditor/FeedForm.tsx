@@ -2,32 +2,35 @@ import React from "react"
 import { Feed, FeedCreate, type BaseTag } from "models"
 import { FeedDeleteButton } from "./FeedDeleteButton"
 import { FeedIcon, FeedSyncButton, SyncStatus } from "components"
-import { Button, Form, type FormInstance, FormProps, Input, Select, type SelectProps, Space, Tag } from "antd"
+import { Button, Checkbox, Form, type FormInstance, FormProps, Input, Select, type SelectProps, Space, Tag } from "antd"
 import { useTags } from "hooks"
 import { SaveOutlined, UndoOutlined } from "@ant-design/icons"
+
+export type FeedFormValues = FeedCreate & Partial<Pick<Feed, "disabled">>
 
 type CustomTagProps = Parameters<NonNullable<SelectProps["tagRender"]>>[0]
 
 type FullProps = {
 	feed: Feed
-	onFinish: (feedId: number, values: FeedCreate) => void
+	onFinish: (feedId: number, values: FeedFormValues) => void
 }
 
 export type FeedFormProps = 
-	| { mode: "compact", form: FormInstance<FeedCreate> }
+	| { mode: "compact", form: FormInstance<FeedFormValues> }
 	| { mode: "full" } & FullProps
 
 export const FeedForm = (props: FeedFormProps) => {
 	const { data: tags } = useTags()
 
-	const [ form ] = Form.useForm<FeedCreate>()
+	const [ form ] = Form.useForm<FeedFormValues>()
 
 	const feed = props.mode == "full" ? props.feed : undefined
 
 	const values = React.useMemo(() => feed ? ({
 		"name": feed.name,
 		"url": feed.url,
-		"tags": feed.tags
+		"tags": feed.tags,
+		"disabled": feed.disabled
 	}) : ({}), [feed])
 
 	const tagOptions = React.useMemo(() => tags?.map(t => ({
@@ -35,7 +38,7 @@ export const FeedForm = (props: FeedFormProps) => {
 		label: t.name
 	})), [tags])
 
-	const formProps: FormProps<FeedCreate> = props.mode == "full" ? {
+	const formProps: FormProps<FeedFormValues> = props.mode == "full" ? {
 		labelCol: { span: 3 },
 		wrapperCol: { span: 16 },
 		onFinish: v => props.onFinish(props.feed.id, v)
@@ -55,6 +58,13 @@ export const FeedForm = (props: FeedFormProps) => {
 				<Form.Item name="tags" label="Tags">
 					<Select mode="tags" options={tagOptions} tagRender={onRenderTag(tags ?? [])} />
 				</Form.Item>
+
+				{props.mode === "full" && (
+					<Form.Item name="disabled" valuePropName="checked" wrapperCol={{ offset: 3, span: 16 }}
+						extra="Hide this feed and stop automatic updates. Saved articles and tags are kept.">
+						<Checkbox>Disable feed</Checkbox>
+					</Form.Item>
+				)}
 
 				{props.mode === "full" ? (
 					<Form.Item label="Icon">

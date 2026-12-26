@@ -22,7 +22,7 @@ export const FeedPageHeader = ({ feedId }: FeedPageHeaderProps) => {
 	return (
 		<PageHeader extras={extras}>
 			<Title style={{ margin: 0 }}>
-				{!feed ? "Loading..." : <><FeedIcon feed={feed} iconSize={32} /> {feed.name}</>}
+				{!feed ? "Loading..." : <><FeedIcon feed={feed} iconSize={32} /> {feed.name}{feed.disabled && " (disabled)"}</>}
 			</Title>
 			{feed?.status ? <SyncStatus status={feed.status} compact /> : <></>}
 		</PageHeader>

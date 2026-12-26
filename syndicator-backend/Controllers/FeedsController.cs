@@ -21,40 +21,27 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
     private IQueryable<Data.Models.Feed> Feeds => context.Feeds;
     private IQueryable<Data.Models.FeedStatus> FeedStatuses => context.FeedStatuses;
 
-    // GET: api/<FeedController>
-    /// <summary>
-    /// Get a list of all feeds for the current user
-    /// </summary>
-    [HttpGet]
-    public async Task<List<Feed>> GetFeeds()
+    // The status view lacks Disabled and flattens tags containing commas.
+    private async Task<List<Feed>> ReadFeeds(IQueryable<Data.Models.Feed> subscriptions)
     {
-        var feeds = await FeedStatuses
-            .OrderBy(f => f.Name)
+        var rows = await (from feed in subscriptions
+                          join status in FeedStatuses.AsNoTracking() on feed.FeedId equals status.FeedId
+                          orderby feed.Name
+                          select new { Status = status, feed.Disabled, Tags = feed.Tags.Select(t => t.Name).ToList() })
             .ToListAsync();
-
-        // The legacy status view joins labels with commas, which are legal in OPML labels.
-        var labels = await Feeds.Select(f => new { f.FeedId, Names = f.Tags.Select(t => t.Name).ToList() })
-            .ToDictionaryAsync(f => f.FeedId, f => f.Names);
-        return feeds.ConvertAll(f =>
-        {
-            var dto = f.ToDto();
-            dto.Tags = labels.GetValueOrDefault(f.FeedId) ?? [];
-            return dto;
-        });
+        return rows.ConvertAll(row => row.Status.ToDto(row.Disabled, row.Tags));
     }
 
-    // GET api/<FeedController>/5
-    /// <summary>
-    /// Get a specific feed by ID
-    /// </summary>
+    [HttpGet]
+    public Task<List<Feed>> GetFeeds(bool includeDisabled = false) =>
+        ReadFeeds(includeDisabled ? Feeds : Feeds.Where(f => !f.Disabled));
+
     [HttpGet("{id}")]
     public async Task<ActionResult<Feed>> GetFeed(int id)
     {
-        var feed = await FeedStatuses
-            .FirstOrDefaultAsync(f => f.FeedId == id);
-
+        var feed = (await ReadFeeds(Feeds.Where(f => f.FeedId == id))).SingleOrDefault();
         if (feed is null) return NotFound();
-        return feed.ToDto();
+        return feed;
     }
 
     [HttpPost("import")]
@@ -100,8 +87,8 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
         context.Feeds.Add(feedEntity);
         await context.SaveChangesAsync();
 
-        var created = await FeedStatuses.SingleAsync(f => f.FeedId == feedEntity.FeedId);
-        return CreatedAtAction(nameof(GetFeed), new { id = feedEntity.FeedId }, created.ToDto());
+        var created = (await ReadFeeds(Feeds.Where(f => f.FeedId == feedEntity.FeedId))).Single();
+        return CreatedAtAction(nameof(GetFeed), new { id = feedEntity.FeedId }, created);
     }
 
     /// <summary>
@@ -129,7 +116,7 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
     /// Only changes provided data.
     /// </summary>
     [HttpPatch("{id}")]
-    public async Task<ActionResult> UpdateFeed(int id, [FromBody] FeedCreate feedDiff)
+    public async Task<ActionResult> UpdateFeed(int id, [FromBody] FeedUpdate feedDiff)
     {
         var feed = await Feeds
             .Include(f => f.Tags)
@@ -141,6 +128,8 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
 
         if (!string.IsNullOrWhiteSpace(feedDiff.Url) && feed.URL != feedDiff.Url)
             feed.URL = feedDiff.Url;
+
+        if (feedDiff.Disabled is bool disabled) feed.Disabled = disabled;
 
         if (feedDiff.Tags is not null)
         {
