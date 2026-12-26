@@ -13,7 +13,9 @@ export type PageLayoutProps = {
 export const PageLayout = ({ header, children }: PageLayoutProps) => {
 	return (
 		<Layout>
-			<Header className={headerClass}>{header ?? <PageHeader />}</Header>
+			<Header data-reader-chrome className={headerClass}>
+				{header ?? <PageHeader />}
+			</Header>
 			<Content className={content}>
 				<div className={body}>{children}</div>
 			</Content>

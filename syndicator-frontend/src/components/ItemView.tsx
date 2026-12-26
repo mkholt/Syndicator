@@ -71,7 +71,7 @@ export function ItemView({ filters, header }: { filters: ItemFilters; header: Re
 	return (
 		<PageLayout header={header}>
 			{!filters.startAt && (
-				<Space wrap className={tools} data-testid="tools">
+				<Space wrap className={tools} data-reader-chrome data-testid="tools">
 					<Input.Search
 						aria-label="Search title or author"
 						placeholder="Title or author"
@@ -87,7 +87,7 @@ export function ItemView({ filters, header }: { filters: ItemFilters; header: Re
 				</Space>
 			)}
 			{feed?.status?.status === false && (
-				<div role="alert" className={syncError}>
+				<div role="alert" className={syncError} data-reader-chrome>
 					Sync failed: {feed.status.error || "Could not refresh this feed."}
 				</div>
 			)}

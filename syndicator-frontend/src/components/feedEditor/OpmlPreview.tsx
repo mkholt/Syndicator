@@ -1,4 +1,4 @@
-import { preview, hidden, filters, empty, row as rowClass, details, tags } from "./OpmlPreview.module.css"
+import { preview, hidden, filters, empty, row as rowClass, details, tags, tagLabel } from "./OpmlPreview.module.css"
 import React from "react"
 import { FileTextOutlined, SearchOutlined } from "@ant-design/icons"
 import { Button, Flex, Input, Modal, Pagination, Progress, Tag, Typography } from "antd"
@@ -153,7 +153,9 @@ function PreviewRow({ row }: { row: Row }) {
 					{!!row.tags.length && (
 						<Flex wrap className={tags}>
 							{row.tags.map((tag) => (
-								<Tag key={tag}>{tag}</Tag>
+								<Tag className={tagLabel} key={tag}>
+									{tag}
+								</Tag>
 							))}
 						</Flex>
 					)}

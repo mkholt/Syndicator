@@ -54,7 +54,9 @@ dotnet test Syndicator.Tests --no-build
 
 ### Frontend styling
 
-In `syndicator-frontend`, use named imports from `*.module.css`. Nest child selectors and states under their parent and put shared colors, dimensions and typography in `src/base.module.css`. Use classes or data attributes for state, including Ant Design’s `classNames` slots, instead of inline styles.
+In `syndicator-frontend`, use named imports from `*.module.css`. Nest child selectors and states under their parent and put shared colors, dimensions and typography in `src/base.module.css`. For shared UI colors, sizes and motion, consume Ant Design’s `--ant-*` variables where the component renders, not on `:root` outside the theme. Keep article typography, media and reading density in Syndicator. Use the shell’s `data-wide` (Ant’s `lg`) for responsive CSS.
+
+Prefer component props and theme tokens, then named CSS module classes via `className` or semantic `classNames` slots. Use data attributes for state. Don’t target library classes, use `!important`, or write inline styles. Reserve a JSX `styles` callback for semantic slots that genuinely require runtime values. Use roles, labels or app-owned test IDs in browser tests. The mobile subscriptions drawer uses Ant’s focus and dismissal behavior; its local gesture styles must follow the finger before release.
 
 `yarn start`, `yarn build` and `yarn lint` regenerate CSS Modules Kit declarations in the ignored `.css-types/` directory. For editor navigation, use the workspace TypeScript version and the recommended CSS Modules Kit extension. Run `yarn css:types` after changing selectors, or `yarn cmk --watch` in a second terminal for continuous generation.
 
