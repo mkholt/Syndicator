@@ -3,9 +3,11 @@ import React from "react"
 import { SessionContext } from "../src/lib/auth"
 import { expect, test, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
-import { matchRoutes } from "react-router-dom"
+import { matchRoutes, MemoryRouter } from "react-router-dom"
 import { Form } from "antd"
 import { routes } from "../src/router"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { ArticleNotice } from "../src/hooks/useReaderEvents"
 import { FeedForm } from "../src/components/feedEditor/FeedForm"
 import { FeedItem, SignInPage, onSyncResult } from "../src/components"
 import styles from "../src/components/editableTable/index.module.css"
@@ -58,6 +60,25 @@ test('configured providers prepare sign-in without exposing the csrf token in ma
 	expect(html).not.toContain('fixture-token')
 	expect(html).toContain('Preparing Google')
 	expect(html).toContain('Preparing Microsoft')
+})
+
+test('article notifications link to the exact article and grouped arrivals also offer unread', () => {
+	function render(count: number, title = '') {
+		const client = new QueryClient()
+		client.setQueryData(['article-notice', 172], {title, feedName: 'Engineering'})
+		return renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter>
+			<ArticleNotice itemId={172} count={count} dismiss={() => {}} />
+		</MemoryRouter></QueryClientProvider>)
+	}
+	const single = render(1, 'Build <complete>')
+	expect(single).toContain('href="/articles/172"')
+	expect(single).toContain('Build &lt;complete&gt;')
+	expect(single).toContain('Engineering')
+	expect(render(1, '  ')).toContain('Open new article')
+	expect(render(20)).not.toContain('Engineering')
+	expect(matchRoutes(routes, '/articles/172')?.at(-1)?.params.itemId).toBe('172')
+	expect(render(20)).toContain('href="/articles/172"')
+	expect(render(20)).toContain('href="/unread"')
 })
 
 test("publisher categories and safe enclosures render without exposing non-web links", () => {

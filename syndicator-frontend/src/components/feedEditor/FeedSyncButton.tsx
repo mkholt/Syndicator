@@ -36,6 +36,7 @@ export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }
 		setSyncing(false)
 	}, [feed, action, queryClient])
 
+	if (feed.url === null) return null
 	return (
 		<>
 			{contextHolder}

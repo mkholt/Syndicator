@@ -75,6 +75,9 @@ code {
 .shortcut-group dl > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .35rem 0; }
 .shortcut-group dd { margin: 0; display: flex; align-items: center; gap: .25rem; white-space: nowrap; }
 .shortcut-group kbd { display: inline-block; min-width: 2em; text-align: center; font-weight: 600; }
+.article-notice { display: inline-block; max-width: min(26rem, 70vw); text-align: start; vertical-align: middle; }
+.article-notice strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.article-notice small { display: block; margin-top: .15rem; color: var(--ant-color-text-secondary, GrayText); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .story-media { margin-inline-end: .4em; vertical-align: middle; }
 .article-media:not(:empty) { margin-block: 1rem; }
 .article-media > img { display: block; margin-inline: auto; max-height: 55vh; object-fit: contain; border-radius: .5rem; }

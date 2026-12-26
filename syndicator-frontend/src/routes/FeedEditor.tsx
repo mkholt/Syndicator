@@ -1,3 +1,4 @@
+import { WebhookButton } from "components/feedEditor/WebhookButton"
 import React from "react"
 import { Collapse, CollapseProps, Empty, Button, Checkbox, Flex } from "antd"
 import { useFeeds } from "hooks"
@@ -27,7 +28,7 @@ export const FeedEditor: React.FC = () => {
 	}))
 	
 	return (
-		<PageLayout header={<PageHeader icon={<EditOutlined />} extras={<ImportExport />}>Edit feeds</PageHeader>}>
+		<PageLayout header={<PageHeader icon={<EditOutlined />} extras={[<WebhookButton key="webhook" />, <ImportExport key="opml" />]}>Edit feeds</PageHeader>}>
 			<FeedEditorButtons />
 			<Flex role="group" aria-label="Latest sync result" gap="small" wrap style={{ marginBottom: 12 }}>
 				{filters.map(option => (

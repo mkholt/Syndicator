@@ -50,6 +50,14 @@ async function journey(browser, mobile) {
 			signedIn = true
 			return route.fulfill({json:{error:null}})
 		}
+		if (path === 'events') {
+			// EventSource carries the reader guard in the URL instead of custom headers.
+			assert.equal(signedIn, true)
+			assert.equal(request.method(), 'GET')
+			assert.equal(request.headers().accept, 'text/event-stream')
+			assert.equal(url.searchParams.get('reader'), 'fixture')
+			return route.fulfill({contentType:'text/event-stream', body:': connected\n\n'})
+		}
 		assert.equal(request.headers()['x-reader'], 'fixture')
 		assert.equal(request.headers()['x-csrf'], 'test')
 		const body = request.postDataJSON(), params = url.searchParams

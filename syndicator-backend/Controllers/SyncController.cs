@@ -21,7 +21,7 @@ namespace Syndicator.Backend.Controllers
         private readonly RefreshCoordinator _refresh;
         private readonly SyndicatorContext _context;
 
-        private IQueryable<Data.Models.Feed> Feeds => _context.Feeds;
+        private IQueryable<Data.Models.Feed> Feeds => _context.Feeds.Where(f => f.WebhookKeyHash == null);
 
         public SyncController(RefreshCoordinator refresh, SyndicatorContext context)
         {

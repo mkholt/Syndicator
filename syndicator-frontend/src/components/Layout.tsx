@@ -1,3 +1,4 @@
+import { useReaderEvents } from 'hooks/useReaderEvents'
 import logo from "assets/logo.svg"
 import React from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
@@ -11,6 +12,7 @@ import { MenuFoldOutlined, MenuUnfoldOutlined, QuestionCircleOutlined, SettingOu
 import useLocalStorageState from 'use-local-storage-state'
 
 export const Layout = () => {
+	const notifications = useReaderEvents()
 	const [mode, setMode] = useLocalStorageState('theme', {defaultValue: 'system'})
 	const [size, setSize] = useLocalStorageState('textSize', {defaultValue: 18})
 	const [density, setDensity] = useLocalStorageState('listDensity', {defaultValue: 'comfortable'})
@@ -60,6 +62,7 @@ export const Layout = () => {
 		</div>
 	</div>
 	return <ConfigProvider theme={{algorithm: night ? theme.darkAlgorithm : theme.defaultAlgorithm, token: {controlHeight: wide ? 34 : 44}}}>
+		{notifications}
 		<AntLayout className="app-shell" hasSider={!!wide} style={{height:'100dvh', colorScheme: night ? 'dark' : 'light', '--text-size': `${size}px`} as React.CSSProperties}>
 			{wide ? <AntLayout.Sider theme="light" width={230} collapsible trigger={null} collapsed={collapsed} collapsedWidth={64}>{nav}</AntLayout.Sider> : <>
 				<Button className="subscriptions" onClick={() => setOpen(true)}>Subscriptions</Button>

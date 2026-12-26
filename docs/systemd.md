@@ -54,9 +54,14 @@ Both channels verify the download against GitHub's SHA-256 digest before stoppin
 
    ```caddyfile
    reader.example.org {
+       log_skip /api/webhooks/*
        reverse_proxy 127.0.0.1:5080
    }
    ```
+
+   Secret webhook URLs contain write credentials. Exclude `/api/webhooks/*` from access logs on **every** proxy, CDN and monitoring service. Check error logs and tracing too. The application strips the secret before routing, but cannot redact upstream logs. Use header authentication if you cannot prevent URL logging. Never log authorization headers or key issuance responses.
+
+   Allow long-lived streaming responses on `/api/events`. Disable proxy buffering and caching for this path and set the idle timeout above the 20-second heartbeat (for example, 60 seconds). Keep the reader and the feed worker in one API process: event subscriptions are in memory. A reconnect refreshes current data from SQLite.
 
 7. Sign in with the setup code, confirm **Settings → Manage access** is available, then remove `Authentication__SetupCode` and restart.
 

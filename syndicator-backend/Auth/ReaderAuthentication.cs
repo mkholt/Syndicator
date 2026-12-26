@@ -68,12 +68,16 @@ public static class ReaderAuthentication
         // Don't resolve the request's owner-filtered context until authentication finishes.
         await using var scope = context.HttpContext.RequestServices.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<SyndicatorContext>();
-        var principal = context.Principal!;
-        var id = principal.FindFirstValue(ClaimTypes.NameIdentifier);
-        var account = await db.Accounts.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id);
-        if (account?.Status != AccountStatus.Active || account.SessionVersion.ToString() != principal.FindFirstValue(Version)
-            || account.Administrator != principal.IsInRole(AppRole.Administrators))
+        if (!await IsCurrentAsync(db, context.Principal!, context.HttpContext.RequestAborted))
             context.RejectPrincipal();
+    }
+
+    internal static async Task<bool> IsCurrentAsync(SyndicatorContext db, ClaimsPrincipal principal, CancellationToken token)
+    {
+        var id = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        var account = await db.Accounts.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, token);
+        return account?.Status == AccountStatus.Active && account.SessionVersion.ToString() == principal.FindFirstValue(Version)
+            && account.Administrator == principal.IsInRole(AppRole.Administrators);
     }
 
     internal static Task IssueSessionAsync(HttpContext http, Account account)

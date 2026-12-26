@@ -35,3 +35,8 @@ test('skipped outlines explain what needs fixing', () => {
 		'Unnamed: missing folder name'
 	])
 })
+
+test('push-only feeds are not portable subscriptions', () => {
+	const xml = exportOpml([{name: 'Builds', url: null, tags: ['CI']}])
+	expect(xml).not.toContain('<outline')
+})

@@ -146,6 +146,39 @@ To install Syndicator, open the deployed HTTPS site and use your browser’s ins
 
 **Settings** saves theme, article text size and list density on this device. Comfortable rows include a short text preview; Compact hides it. Hover over a relative date for the exact publication time. If a feed fails to refresh, open that feed and use **Retry sync**. Saved articles remain available.
 
+### Live updates
+
+With the reader open, new webhook, RSS and Atom articles trigger an in-app notification. For a single arrival, the notification shows the article title and feed name. Click either to open the saved article (`/articles/{id}`), even beyond the first page. The list starts at that article; choose **All articles** to return to the full list. Opening an article does not mark it read.
+
+Each scheduled or manual refresh batch produces at most one summary per reader. Multiple arrivals offer **Open latest** and **View unread**. Each tab groups bursts for 750 ms and shows at most one notification every 15 seconds. Read, star and deletion changes update the list and counters silently, as do reconnects. Refreshes that add no articles do not trigger an arrival notification. Press **R** to refresh manually.
+
+Each signed-in tab uses a cookie-authenticated Server-Sent Events stream (`GET /api/events?reader={userId}`). The reader ID must match the session. Arrival events carry only an article ID and count; no article content or webhook credentials are streamed. On connection or reconnection the client refetches current data instead of replaying missed notifications. This runs in one API process and does not require a separate broker. See [proxy setup](docs/systemd.md).
+
+### Incoming webhooks
+
+In **Feeds → Edit feeds → Add webhook**, name the feed and choose an authentication method:
+
+- **Secret URL** (default): copy the full HTTPS URL ending in `/api/webhooks/{id}/{key}` into the sender. No authorization header is needed. Treat the entire URL as a password and [exclude webhook paths from logging](docs/systemd.md).
+- **Authorization header**: copy the endpoint and send the separate `Authorization: Bearer …` header. Prefer this if the sender supports it, especially if URLs may be logged. Credentials work only with the selected method; do not send both.
+
+Anyone with the credential can publish to this feed, but cannot read it. The key is shown once and only a hash is stored. **Rotate webhook key** on the expanded feed immediately replaces a lost or exposed credential and lets you change methods without losing articles. Deleting the feed revokes access and removes its articles.
+
+Set `WEBHOOK_URL` to the displayed secret URL and try either payload below. For header authentication instead, use the shorter endpoint and add `-H "Authorization: Bearer $WEBHOOK_KEY"` to each command.
+
+```bash
+curl --fail "$WEBHOOK_URL" \
+  -H 'Content-Type: application/json' -d '{"title":"Build complete","text":"All tests passed."}'
+
+curl --fail "$WEBHOOK_URL" \
+  -H 'Content-Type: application/json' -d '{"type":"AdaptiveCard","version":"1.2","body":[
+    {"type":"TextBlock","weight":"Bolder","text":"Deployment complete"},
+    {"type":"FactSet","facts":[{"title":"Environment","value":"Staging"}]}]}'
+```
+
+Each successful POST (204) creates one unread article, including retries. Open reader tabs show an in-app notification and refresh automatically. Webhook feeds are not polled or exported to OPML. Requests are limited to 64 KiB. For internet-facing installations, limit request rates at the proxy and avoid logging webhook URLs and authorization headers.
+
+Send a nonempty `title` or `text`, a direct Adaptive Card, or cards in `attachments[].content`. Text blocks and facts render in reading order, including inside containers and columns. The first readable text or fact supplies the title when omitted. HTML and Markdown are literal text. Images, inputs, actions and other unsupported elements are ignored; messages with no readable content return 400.
+
 ### Reader API and rollback
 
 Deploy the frontend and API together. `GET /api/items?filter=Unread&limit=50&search=example` now returns `{items, nextCursor}`. Optional `feedId`, `tagId`, `filter` (`Unread` or `Starred`) and `search` are combined before paging. Search is a trimmed, literal substring of title or author (SQLite LIKE, ASCII case-insensitive; `%` and `_` are literal). Feed and tag `/api/feeds/{id}/items` and `/api/tags/{id}/items` return the same page shape for their respective scopes. This replaces both arrays and nested item responses.

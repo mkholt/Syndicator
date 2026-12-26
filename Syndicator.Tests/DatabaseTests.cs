@@ -53,14 +53,16 @@ public class DatabaseTests
         Assert.Contains("https://example.org/", item.Content);
         Assert.DoesNotContain("<script", item.Content);
         Assert.DoesNotContain("onerror", item.Content);
-        var unread = await new ItemsController(alice).GetItems(Models.DTO.ItemFilter.Unread);
+        var unread = await new ItemsController(alice, new ReaderEvents()).GetItems(Models.DTO.ItemFilter.Unread);
         Assert.Equal(item.Content, Assert.Single(unread.Value!.Items).Content);
         var tags = new TagsController(alice, new Services.TagService(alice));
         var tag = Assert.Single((await tags.GetTags()).Value!);
         var tagged = (await tags.GetItems(tag.Id, null)).Value!;
         Assert.Equal(item.ItemId, Assert.Single(tagged.Items).ItemId);
         Assert.Null(await bob.Items.SingleOrDefaultAsync(i => i.ItemId == item.ItemId));
-        Assert.IsType<NotFoundResult>(await new ItemsController(bob).DeleteItem(item.ItemId));
+        var otherReader = new ItemsController(bob, new ReaderEvents());
+        Assert.IsType<NotFoundResult>(await otherReader.GetNotice(item.ItemId, default));
+        Assert.IsType<NotFoundResult>(await otherReader.DeleteItem(item.ItemId));
         // Attaching a forged row by ID must not bypass the query filter.
         var forged = new Item { ItemId = item.ItemId };
         forged.SetOwnedBy("bob");
@@ -111,11 +113,18 @@ public class DatabaseTests
             Unread = i % 4 != 0, Title = i % 3 == 0 ? "Test%" : "Other", Author = i % 3 == 1 ? "TEST%" : null
         }));
         await db.SaveChangesAsync();
-        var controller = new ItemsController(db);
+        var controller = new ItemsController(db, new ReaderEvents());
         Assert.Equal(50, (await controller.GetItems()).Value!.Items.Count);
+        var ordered = db.Items.Local.OrderBy(i => i.Datetime).ThenBy(i => i.ItemId).Select(i => i.ItemId).ToArray();
+        var anchor = ordered[150];
+        var focused = (await controller.GetItems(limit: 1, startAt: anchor)).Value!;
+        Assert.Equal(anchor, Assert.Single(focused.Items).ItemId);
+        var next = (await controller.GetItems(limit: 1, cursor: focused.NextCursor, startAt: anchor)).Value!;
+        Assert.Equal(ordered[151], Assert.Single(next.Items).ItemId);
+        Assert.Empty((await new ItemsController(other, new ReaderEvents()).GetItems(startAt: anchor)).Value!.Items);
         Assert.Equal(100, (await feeds.GetItems(feed.Id, limit: 200)).Value!.Items.Count);
         Assert.IsType<BadRequestObjectResult>((await controller.GetItems(cursor: "bad")).Result);
-        Assert.Empty((await new ItemsController(other).GetItems()).Value!.Items);
+        Assert.Empty((await new ItemsController(other, new ReaderEvents()).GetItems()).Value!.Items);
         Assert.Empty((await controller.GetItems(search: "absent")).Value!.Items);
         var ids = new List<int>();
         string? cursor = null;
@@ -170,7 +179,7 @@ public class DatabaseTests
         public string? Username => null;
     }
 
-    private sealed class FixtureHandler : HttpMessageHandler
+    internal sealed class FixtureHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
             Task.FromResult(new HttpResponseMessage { Content = new StringContent(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "article.xml"))) });

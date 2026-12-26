@@ -52,10 +52,6 @@ const onSyncResult = (results: unknown) => {
 		return "Unexpected value: Result was not an array"
 	}
 
-	if (results.length === 0) {
-		return "No results returned"
-	}
-
 	const failed = results.reduce<number>((p, r) => !isSyncStatus(r) || !r.status ? p+1 : p, 0)
 	if (failed) {
 		return `${failed} of ${results.length} feeds failed`

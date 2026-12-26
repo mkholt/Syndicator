@@ -12,11 +12,12 @@ import { FeedItem, ItemActions } from 'components'
 import { Story } from './Story'
 
 type Props = {
+	openArticle?: boolean
 	unreadOnly: boolean, items: Item[], marks: Mark[], feeds?: Feed[], empty: React.ReactNode, footer: React.ReactNode,
 	nextPage?: () => Promise<number | undefined>
 }
 
-export function ItemList({items: results, unreadOnly, marks, feeds, empty, footer, nextPage}: Props) {
+export function ItemList({openArticle, items: results, unreadOnly, marks, feeds, empty, footer, nextPage}: Props) {
 	// A manual read toggle must not eject the open article from the mobile unread view.
 	const [held, hold] = React.useState<{item: Item, index: number}>()
 	const wide = Grid.useBreakpoint().lg
@@ -27,7 +28,7 @@ export function ItemList({items: results, unreadOnly, marks, feeds, empty, foote
 		return list
 	}, [results, held, marks, wide])
 	const [chosen, choose] = React.useState(items[0]?.itemId)
-	const [reading, setReading] = React.useState(false)
+	const [reading, setReading] = React.useState(!!openArticle)
 	const {shortcutsEnabled: enabled} = useOutletContext<{shortcutsEnabled: boolean}>()
 	const [density] = useLocalStorageState('listDensity', {defaultValue: 'comfortable'})
 	const byId = React.useMemo(() => new Map(feeds?.map(f => [f.id, f])), [feeds])

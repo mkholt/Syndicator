@@ -126,7 +126,7 @@ public sealed class RefreshTests : IAsyncLifetime
         };
         Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
         Assert.Equal("/feed", Assert.Single(requests));
-        var item = Assert.Single((await new ItemsController(db).GetItems()).Value!.Items);
+        var item = Assert.Single((await new ItemsController(db, provider.GetRequiredService<ReaderEvents>()).GetItems()).Value!.Items);
         Assert.Equal("Host", item.Author);
         Assert.Equal(1, item.Metadata!.Season);
         Assert.Equal(2, item.Metadata.Episode);
@@ -185,7 +185,7 @@ public sealed class RefreshTests : IAsyncLifetime
         Assert.Equal("Revision 2", updated.Title);
         Assert.Equal("Body 2", updated.Content);
         Assert.Equal("Tag 2", Assert.Single(updated.Metadata!.Categories));
-        var page = (await new ItemsController(db).GetItems()).Value!;
+        var page = (await new ItemsController(db, provider.GetRequiredService<ReaderEvents>()).GetItems()).Value!;
         Assert.Equal("Tag 2", Assert.Single(Assert.Single(page.Items).Metadata!.Categories));
         Assert.Equal("https://example.org/episode2.mp3", Assert.Single(updated.Metadata.Attachments).Url);
         Assert.False(updated.Unread);
@@ -293,7 +293,7 @@ public sealed class RefreshTests : IAsyncLifetime
         Assert.Empty(await feeds.GetFeeds());
         Assert.True(Assert.Single(await feeds.GetFeeds(includeDisabled: true)).Disabled);
         Assert.True((await feeds.GetFeed(1)).Value!.Disabled);
-        var items = new ItemsController(db);
+        var items = new ItemsController(db, provider.GetRequiredService<ReaderEvents>());
         Assert.Empty((await items.GetItems()).Value!.Items);
         Assert.Empty((await items.GetItems(tagId: tagId)).Value!.Items);
         var saved = Assert.Single((await feeds.GetItems(1)).Value!.Items);
