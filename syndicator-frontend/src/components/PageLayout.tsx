@@ -14,11 +14,11 @@ export const PageLayout = ({ header, children }: PageLayoutProps) => {
 
 	return (
 		<Layout>
-			<Header style={{ padding: 0, background: colorBgContainer }}>
+			<Header style={{ height: "auto", lineHeight: "normal", padding: 0, background: colorBgContainer }}>
 				{header ?? <PageHeader />}
 			</Header>
-			<Content>
-				<div style={{ padding: "1em", minHeight: 360, background: colorBgContainer, height: "100vh" }}>
+			<Content style={{overflow: "auto"}}>
+				<div style={{ padding: "1em", background: colorBgContainer, height: "100%", display:"flex", flexDirection:"column" }}>
 					{children}
 				</div>
 			</Content>

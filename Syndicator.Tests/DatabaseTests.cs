@@ -54,11 +54,11 @@ public class DatabaseTests
         Assert.DoesNotContain("<script", item.Content);
         Assert.DoesNotContain("onerror", item.Content);
         var unread = await new ItemsController(alice).GetItems(Models.DTO.ItemFilter.Unread);
-        Assert.Equal(item.Content, Assert.Single(unread.Value!).Content);
+        Assert.Equal(item.Content, Assert.Single(unread.Value!.Items).Content);
         var tags = new TagsController(alice, new Services.TagService(alice));
         var tag = Assert.Single((await tags.GetTags()).Value!);
         var tagged = (await tags.GetItems(tag.Id, null)).Value!;
-        Assert.Equal(item.ItemId, Assert.Single(Assert.Single(tagged.Feeds).Items).ItemId);
+        Assert.Equal(item.ItemId, Assert.Single(tagged.Items).ItemId);
         Assert.Null(await bob.Items.SingleOrDefaultAsync(i => i.ItemId == item.ItemId));
         Assert.IsType<NotFoundResult>(await new ItemsController(bob).DeleteItem(item.ItemId));
         // Attaching a forged row by ID must not bypass the query filter.
@@ -82,6 +82,86 @@ public class DatabaseTests
         Assert.True(status.SyncStatus);
         Assert.Equal(1, status.SyncItemCount);
         Assert.Equal(1, (await bob.FeedStatuses.SingleAsync()).Starred);
+    }
+
+    [Fact]
+    public async Task ImportMergesTagsAndPagesAreStableWithinOwner()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SyndicatorContext>().UseSqlite(connection).Options;
+        await using var db = new SyndicatorContext(options, new Owner("alice"));
+        await using var other = new SyndicatorContext(options, new Owner("bob"));
+        await db.Database.MigrateAsync();
+        var feeds = new FeedsController(db, new Services.TagService(db), null!);
+        var entry = new Models.DTO.FeedCreate { Name = "Custom", Url = "https://example.org/?a=1&b=2", Tags = ["A, B"] };
+        await feeds.Import(entry);
+        entry.Name = "Imported";
+        entry.Tags = ["News"];
+        await feeds.Import(entry);
+        await feeds.Import(entry);
+        await new FeedsController(other, new Services.TagService(other), null!).Import(entry);
+        var feed = Assert.Single(await feeds.GetFeeds());
+        Assert.Equal("Custom", feed.Name);
+        Assert.Equal(["A, B", "News"], feed.Tags.Order());
+        var tag = (await db.Tags.SingleAsync(t => t.Name == "News")).Id;
+        var date = new DateTime(2026, 1, 1).AddTicks(42);
+        db.Items.AddRange(Enumerable.Range(1, 240).Select(i => new Item {
+            FeedId = feed.Id, UniqueId = i.ToString(), Datetime = date.AddDays(i % 2),
+            Unread = i % 4 != 0, Title = i % 3 == 0 ? "Test%" : "Other", Author = i % 3 == 1 ? "TEST%" : null
+        }));
+        await db.SaveChangesAsync();
+        var controller = new ItemsController(db);
+        Assert.Equal(50, (await controller.GetItems()).Value!.Items.Count);
+        Assert.Equal(100, (await feeds.GetItems(feed.Id, limit: 200)).Value!.Items.Count);
+        Assert.IsType<BadRequestObjectResult>((await controller.GetItems(cursor: "bad")).Result);
+        Assert.Empty((await new ItemsController(other).GetItems()).Value!.Items);
+        Assert.Empty((await controller.GetItems(search: "absent")).Value!.Items);
+        var ids = new List<int>();
+        string? cursor = null;
+        do
+        {
+            var page = (await controller.GetItems(Models.DTO.ItemFilter.Unread, 13, cursor, "test%", feed.Id, tag)).Value!;
+            ids.AddRange(page.Items.Select(i => i.ItemId));
+            cursor = page.NextCursor;
+            Assert.True(ids.Count <= 240);
+        } while (cursor != null);
+        Assert.Equal(db.Items.Local.Where(i => i.Unread && (i.Title == "Test%" || i.Author != null))
+            .OrderBy(i => i.Datetime).ThenBy(i => i.ItemId).Select(i => i.ItemId), ids);
+    }
+
+    [Fact]
+    public async Task EditingAndDeletingTagsPreservesOtherMembershipsAndReadState()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SyndicatorContext>().UseSqlite(connection).Options;
+        await using var db = new SyndicatorContext(options, new Owner("alice"));
+        await db.Database.MigrateAsync();
+        var service = new Services.TagService(db);
+        var tags = new TagsController(db, service);
+        var feeds = new FeedsController(db, service, null!);
+        foreach (var name in new[] { "Books", "News" })
+        {
+            var created = await tags.PostTag(new Models.DTO.TagCreate { Name = name });
+            Assert.IsType<CreatedAtActionResult>(created.Result);
+        }
+        var id = (await db.Tags.SingleAsync(t => t.Name == "Books")).Id;
+        await feeds.CreateFeed(new Models.DTO.FeedCreate { Name = "My feed", Url = "https://example.org/", Tags = ["News", "Books"] });
+        var feedId = (await db.Feeds.SingleAsync()).FeedId;
+        db.Items.Add(new Item { FeedId = feedId, UniqueId = "one", Starred = true, Unread = false });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        await tags.PutTag(id, new Models.DTO.TagCreate { Name = "Reading", Color = "#112233" });
+        db.ChangeTracker.Clear();
+        Assert.Equal("#112233", (await tags.GetTag(id)).Value!.Color);
+        Assert.Equal(["News", "Reading"], Assert.Single(await feeds.GetFeeds()).Tags.Order());
+        await tags.DeleteTag(id);
+        db.ChangeTracker.Clear();
+        var feed = Assert.Single(await feeds.GetFeeds());
+        Assert.Equal(["News"], feed.Tags);
+        Assert.Equal(1, feed.StarredCount);
+        Assert.Equal(0, feed.UnreadCount);
     }
 
     private sealed record Owner(string UserId) : IGetClaimsProvider

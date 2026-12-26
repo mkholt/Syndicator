@@ -1,18 +1,27 @@
-import React from "react"
-import type { QueryStatus } from "hooks"
-import type { Item } from "models"
-import { Empty, Spin } from "antd"
-import { ItemList } from "./ItemList"
+import React from 'react'
+import { Button, Input, Space, Spin } from 'antd'
+import { useQueryClient } from '@tanstack/react-query'
+import useLocalStorageState from 'use-local-storage-state'
+import { useItems } from 'hooks'
+import { ItemFilters } from 'hooks/keys'
+import { PageLayout, ItemList } from 'components'
+import MarkAsReadButton from './MarkAsReadButton'
 
-export type ItemViewProps = {
-	items?: Item[]
-	status: QueryStatus
-	error?: unknown
-}
-
-export const ItemView: React.FC<ItemViewProps> = ({items, status, error}) => {
-	if (status == "pending" || !items) return (<Empty description="Loading..."><Spin /></Empty>)
-	if (status == "error") return (<>Error: {JSON.stringify(error)}</>)
-
-	return <ItemList items={items} />
+export function ItemView({filters, header}: {filters: ItemFilters, header: React.ReactNode}) {
+	const [search, setSearch] = React.useState('')
+	const [unread] = useLocalStorageState('unreadonly', {defaultValue: false})
+	const filter = (filters.feedId || filters.tagId) && unread ? 'unread' : filters.filter
+	const query = useItems({...filters, filter, search})
+	const client = useQueryClient()
+	const more = query.isFetchNextPageError ? 'Retry next page' : 'Load more'
+	return <PageLayout header={header}>
+		<Space wrap className="tools">
+			<Input.Search aria-label="Search title or author" placeholder="Title or author" allowClear onSearch={q => setSearch(q.trim())} />
+			<MarkAsReadButton itemIds={query.items.filter(i => i.unread).map(i => i.itemId)} onMarked={() => client.invalidateQueries()} />
+		</Space>
+		{query.isPending && <div role="status"><Spin /> Loading articles…</div>}
+		{query.isError && !query.isFetchNextPageError && <div role="alert">Could not load articles. <Button onClick={() => query.refetch()}>Retry</Button></div>}
+		{query.data && <ItemList key={JSON.stringify([filter, search])} items={query.items} marks={query.marks} footer={query.hasNextPage &&
+			<Button block loading={query.isFetchingNextPage} disabled={query.isFetching} onClick={() => query.fetchNextPage()}>{more}</Button>} />}
+	</PageLayout>
 }

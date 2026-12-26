@@ -19,7 +19,6 @@ export const NewFeedForm: React.FC<NewFeedFormProps> = ({ open, onClose }) => {
 	const onOk = React.useCallback(async () => {
 		try {
 			const values = await form.validateFields()
-			console.log("Received values from form:", values)
 
 			const actionProps: ActionProps = {
 				path: "feeds",
@@ -33,7 +32,7 @@ export const NewFeedForm: React.FC<NewFeedFormProps> = ({ open, onClose }) => {
 			}
 
 			if (await action(actionProps)) {
-				queryClient.invalidateQueries({ queryKey: ["feeds"] })
+				queryClient.invalidateQueries()
 				form.resetFields()
 				onClose()
 			}

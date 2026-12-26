@@ -11,3 +11,36 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+.tools { margin-bottom: 1rem; }
+.reader { display: flex; min-height: 0; flex: 1; gap: 1.5rem; }
+.stories, .reader article { overflow: auto; overflow-wrap: anywhere; }
+.stories { width: 32%; }
+.stories > button:not(.ant-btn) {
+  display: block; width: 100%; text-align: left; font: inherit; color: inherit;
+  background: transparent; border: none; border-bottom: 1px solid #8885;
+  cursor: pointer; padding: 1rem; min-height: 48px;
+}
+.stories small { display: block; margin-top: .5em; opacity: .8; }
+.stories > button:is([aria-current=true], :hover) { background: #438aff30; box-shadow: inset 4px 0 #438aff; }
+.reader article { flex: 1; max-width: 70ch; font-size: var(--text-size); line-height: 1.65; padding: 0 1rem 3rem; }
+.reader img { max-width: 100%; height: auto; }
+.reader a:not(.ant-btn) { color: LinkText; text-decoration: underline; }
+:focus-visible { outline: 3px solid #438aff !important; outline-offset: -3px; }
+@media (max-width: 991px) {
+  .stories { width: 100%; }
+  .reader article { padding: 0 .25rem; }
+  header.ant-layout-header h1 { font-size: 18px; }
+  .ant-layout-header > div { padding-block: .25rem !important; }
+}
+.sidebar { height: 100%; display: flex; flex-direction: column; border-inline-end: 1px solid #8883; }
+.sidebar-heading, .sidebar-footer { display: flex; align-items: center; justify-content: center; padding: 12px; }
+.sidebar-heading { min-height: 64px; }
+.sidebar-heading h4 { flex: 1; padding-inline-start: 8px; }
+.sidebar nav { flex: 1; overflow: auto; }
+.sidebar nav .ant-menu-root { border-inline-end: 0; }
+.sidebar nav .ant-menu-inline-collapsed { width: 100%; }
+.sidebar-footer { border-top: 1px solid #8883; }
+.sidebar-footer .ant-btn { min-height: 40px; }
+.sidebar-footer .ant-btn:not(.ant-btn-icon-only) { justify-content: start; }
+.sidebar-logo { border-radius: 50%; background: white; padding: 3px; flex-shrink: 0; }
+.ant-layout-sider-collapsed .sidebar-heading { flex-direction: column; gap: 8px; }

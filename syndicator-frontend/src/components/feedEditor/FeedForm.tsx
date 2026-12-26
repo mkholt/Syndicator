@@ -2,7 +2,7 @@ import React from "react"
 import { Feed, FeedCreate, type BaseTag } from "models"
 import { FeedDeleteButton, FeedIcon, FeedSyncButton, SyncStatus } from "components"
 import { Button, Form, type FormInstance, FormProps, Input, Select, type SelectProps, Space, Tag } from "antd"
-import { useTags, useToken } from "hooks"
+import { useTags } from "hooks"
 import { SaveOutlined, UndoOutlined } from "@ant-design/icons"
 
 type CustomTagProps = Parameters<NonNullable<SelectProps["tagRender"]>>[0]
@@ -17,8 +17,7 @@ export type FeedFormProps =
 	| { mode: "full" } & FullProps
 
 export const FeedForm = (props: FeedFormProps) => {
-	const [ token ] = useToken()
-	const { data: tags } = useTags(token)
+	const { data: tags } = useTags()
 
 	const [ form ] = Form.useForm<FeedCreate>()
 

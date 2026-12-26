@@ -1,0 +1,154 @@
+// With Vite running, execute yarn test:browser. No live account or feed downloads.
+const {chromium} = require('playwright')
+const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+
+async function journey(browser, mobile) {
+	const page = await browser.newPage(mobile ? {viewport: {width:390,height:844}, hasTouch:true} : {})
+	page.setDefaultTimeout(6000)
+	const pageErrors = []
+	page.on('pageerror', e => pageErrors.push(e.message))
+	const feeds = [], tags = []
+	const item = {itemId:1, title:'Winter dispatch', content:'<p>Snow in Oslo</p>' + '<p>Weather report</p>'.repeat(100), feedId:1, datetime:'2026-01-01', unread:true, starred:false}
+	let fail = true, offline = false, writes = 0, tagFailure = true
+	let releaseItems
+	const loading = new Promise(resolve => {releaseItems = resolve})
+	const imports = []
+	await page.route('**/@azure_msal-react.js*', route => route.fulfill({contentType:'text/javascript',body:`
+		const session = {accounts:[{homeAccountId:'fixture'}],instance:{getActiveAccount:()=>null,acquireTokenSilent:async()=>({accessToken:'fixture'})}}
+		export const useMsal=()=>session, useIsAuthenticated=()=>true, MsalProvider=({children})=>children`}))
+	await page.route('**/api/**', async route => {
+		const request = route.request(), url = new URL(request.url()), path = url.pathname.slice(5)
+		const body = request.postDataJSON(), params = url.searchParams
+		if (request.method() !== 'GET') writes++
+		if (path === 'feeds/import') {
+			imports.push(body.name)
+			if (body.name === 'Bergen' && imports.filter(name => name === 'Bergen').length === 1) return route.fulfill({status:503})
+			feeds.push({...body, id:feeds.length+1, status:null, hasIcon:false})
+			return route.fulfill({json:{created:true}})
+		}
+		if (path === 'feeds/1') feeds[0].tags = body.tags
+		if (path === 'feeds') return route.fulfill({json:feeds.map(f=>({...f,unreadCount:+(f.id===item.feedId && item.unread),starredCount:+(f.id===item.feedId && item.starred)}))})
+		if (path === 'tags' && body) {
+			if (tagFailure) {tagFailure = false; return route.fulfill({status:503})}
+			assert.deepEqual(Object.keys(body).sort(),['color','name'])
+			const tag = {...body,id:tags.length+10}; tags.push(tag)
+			return route.fulfill({json:tag})
+		}
+		if (path === 'tags') return route.fulfill({json:tags})
+		if (path === 'tags/10') {
+			if (body) Object.assign(tags[0], body)
+			else tags.shift()
+		}
+		if (path === 'items') {
+			await loading
+			if (offline) return route.fulfill({status:503})
+			const matches = (!params.has('filter') || item[params.get('filter')]) && item.title.includes(params.get('search') || '')
+			return route.fulfill({json:{items: matches ? [item] : [], nextCursor:null}})
+		}
+		if (path === 'items/1/mark') {
+			if (fail) { fail = false; await new Promise(r=>setTimeout(r,350)); return route.fulfill({status:500}) }
+			if (body.operation === 'Read') item.unread = false
+			if (body.operation === 'Star') item.starred = true
+		}
+		return route.fulfill({status:204})
+	})
+	const go = path => page.goto('http://localhost:3000/'+path)
+	const button = name => page.getByRole('button',{name, exact:true})
+	const activate = async locator => {
+		if (mobile) return locator.tap()
+		await locator.waitFor(); await locator.focus(); await page.keyboard.press('Enter')
+	}
+	try {
+		await go('tag/edit')
+		for (let i=0; i<2; i++) await activate(button('Add tag'))
+		const names = page.getByLabel('Tag name')
+		await names.first().fill('News'); await names.last().fill('Books')
+		await activate(button('Save').first()); await page.getByText(/Change failed/).waitFor()
+		assert.equal(await names.first().inputValue(),'News')
+		await activate(page.locator('tr').filter({hasText:'Change failed'}).getByRole('button',{name:/Save/}))
+		await page.getByText('News',{exact:true}).waitFor()
+		await activate(button('Save')); await page.getByText('Books',{exact:true}).waitFor()
+		await activate(button('Edit').first()); await names.fill('Local')
+		await page.getByLabel('Tag color').fill('#334455'); await activate(button('Save'))
+		await page.getByText('Local',{exact:true}).waitFor(); await page.reload()
+		await activate(button('Edit').first()); await activate(button('Delete')); await activate(button('OK'))
+		await names.waitFor({state:'detached'}); assert.equal(tags.length,1)
+		await go('feed/edit')
+		const file = {name:'feeds.opml', mimeType:'', buffer:Buffer.from('<opml><body><outline text="Oslo" xmlUrl="https://example.org/rss"/><outline text="Bergen" xmlUrl="https://example.org/bergen"/></body></opml>')}
+		const before = writes
+		await page.locator('input[type=file]').setInputFiles(file); await activate(button('Cancel'))
+		assert.equal(writes,before)
+		await page.locator('input[type=file]').setInputFiles(file); await activate(button('Confirm import'))
+		await activate(button('Retry failures'))
+		await page.getByText(/created: 2/).waitFor()
+		assert.deepEqual(imports.sort(), ['Bergen','Bergen','Oslo'])
+		await activate(button('Close').last())
+		await activate(page.getByText('Oslo',{exact:true}).locator('xpath=ancestor::*[@role="button"][1]'))
+		const input = page.locator('.ant-select-input, .ant-select-selection-search-input').last()
+		await input.fill('Books'); await input.press('Enter'); await input.press('Escape')
+		await activate(page.locator('button[type=submit]')); await page.getByText('Feed updated').waitFor()
+		assert.deepEqual(feeds[0].tags,['Books'])
+		await go('unread')
+		await page.getByRole('status').filter({hasText:'Loading articles'}).waitFor()
+		releaseItems()
+		if (mobile) await page.locator('.stories button').tap()
+		await activate(button('Mark read (M)'))
+		await page.getByText('No articles').waitFor()
+		await page.getByText('Snow in Oslo').waitFor()
+		if (!mobile) await page.locator('.ant-menu-item').filter({hasText:'Unread'}).locator('[title="1"]').waitFor()
+		fail = true
+		await go('articles')
+		if (mobile) await page.locator('.stories button').tap()
+		await page.getByText('Snow in Oslo').waitFor()
+		const article = page.locator('.reader article')
+		await article.evaluate(el => {el.focus(); el.scrollTop = 180})
+		const refreshed = page.waitForResponse(r => r.url().includes('/api/items'))
+		await page.keyboard.press('r'); await refreshed
+		assert.equal(await article.evaluate(el => el.scrollTop),180)
+		assert.ok(await article.evaluate(el => el === document.activeElement))
+		await activate(button('Mark read (M)')); await button('Mark unread (M)').waitFor()
+		await activate(button('Star (S)')); await button('Mark read (M)').waitFor()
+		await button('Unstar (S)').waitFor()
+		await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/items/1/mark') && r.request().postDataJSON().operation === 'Read'), activate(button('Mark read (M)'))])
+		assert.equal(item.unread,false); assert.equal(item.starred,true)
+		if (mobile) await activate(button('Back to articles'))
+		await go('starred'); await page.reload()
+		const search = page.getByLabel('Search title or author')
+		await search.fill('missing'); await search.press('Enter'); await page.getByText('No articles').waitFor()
+		await search.fill('Winter'); await search.press('Enter'); await page.locator('.stories button').waitFor()
+		if(mobile) await page.locator('.stories button').tap()
+		await page.getByText('Snow in Oslo').waitFor()
+		offline = true; await page.reload(); await button('Retry').waitFor(); offline = false
+		await activate(button('Retry')); await page.locator('.stories button').waitFor()
+		await go('feed/edit'); const pending = page.waitForEvent('download')
+		await activate(button('Export feeds'))
+		const xml = await fs.readFile(await (await pending).path(),'utf8')
+		assert.match(xml,/Books/); assert.match(xml,/example.org\/rss/)
+		if (mobile) {
+			await activate(button('Subscriptions'))
+		} else {
+			await activate(button('Collapse sidebar'))
+			await page.reload()
+			await button('Expand sidebar').waitFor()
+			await page.locator('nav .ant-menu-item:has(.anticon-read)').click()
+			await page.waitForURL('**/articles')
+		}
+		await page.locator('.sidebar-logo').waitFor()
+		await activate(button('Settings'))
+		const dialog = page.getByRole('dialog', {name:'Settings'})
+		await dialog.getByText('Dark', {exact:true}).click()
+		await dialog.getByText('21 px').click()
+		await activate(button('Done'))
+		if (!mobile) await activate(button('Expand sidebar'))
+		await page.getByRole('heading',{name:'Syndicator'}).waitFor()
+		assert.equal(await page.locator('.ant-layout').first().evaluate(el => getComputedStyle(el).colorScheme), 'dark')
+		assert.deepEqual(pageErrors,[])
+		console.log(mobile ? 'Touch passed' : 'Keyboard passed')
+	} catch(e) { console.error((await page.locator('body').innerText()).slice(0,800)); throw e }
+	finally {await page.close()}
+}
+;(async()=>{
+	const browser = await chromium.launch({executablePath:process.env.CHROMIUM})
+	try {for(const mobile of [false,true]) await journey(browser,mobile)} finally {await browser.close()}
+})()

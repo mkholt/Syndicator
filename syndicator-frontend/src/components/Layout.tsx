@@ -1,41 +1,72 @@
-import React from "react"
-import { Outlet } from "react-router-dom"
-import { useIsAuthenticated } from "@azure/msal-react"
-import { Navigation, SignInPage } from "components"
-import { Layout as AntLayout, Space, Spin } from "antd"
-import { useIsFetching } from "@tanstack/react-query"
-import LogoUrl from "assets/logo.svg"
-
-const { Sider } = AntLayout
+import logo from "assets/logo.svg"
+import React from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
+import { useIsAuthenticated, useMsal } from '@azure/msal-react'
+import { Navigation, SignInPage } from 'components'
+import { Button, ConfigProvider, Divider, Drawer, Grid, Layout as AntLayout, Modal, Segmented, Tooltip, Typography, theme } from 'antd'
+import { LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons'
+import useLocalStorageState from 'use-local-storage-state'
 
 export const Layout = () => {
-	const isAuthenticated = useIsAuthenticated()
-	const isFetching = useIsFetching()
-
-	if (!isAuthenticated) {
-		return <SignInPage />
-	}
-
-	return (
-		<AntLayout>
-			<Sider
-				breakpoint="lg"
-				collapsible
-				collapsedWidth="30"
-				theme="light"
-				style={{ height: "100vh" }}>
-				<div style={{ padding: 8, textAlign: "center" }}>
-					<Space direction="vertical" align="center">
-						<img src={LogoUrl} alt="Syndicator" style={{ width: "80%" }} />
-						{isFetching
-							? <Spin size="small" />
-							: null
-						}
-					</Space>
-				</div>
-				<Navigation />
-			</Sider>
+	const signedIn = useIsAuthenticated()
+	const {instance} = useMsal()
+	const [mode, setMode] = useLocalStorageState('theme', {defaultValue: 'system'})
+	const [size, setSize] = useLocalStorageState('textSize', {defaultValue: 18})
+	const [open, setOpen] = React.useState(false)
+	const [settings, setSettings] = React.useState(false)
+	const [collapsed, setCollapsed] = useLocalStorageState('sidebarCollapsed', {defaultValue: false})
+	const location = useLocation()
+	const wide = Grid.useBreakpoint().lg
+	const media = React.useMemo(() => matchMedia('(prefers-color-scheme: dark)'), [])
+	const [dark, setDark] = React.useState(media.matches)
+	React.useEffect(() => {
+		const update = () => setDark(media.matches)
+		media.addEventListener('change', update)
+		return () => media.removeEventListener('change', update)
+	}, [media])
+	React.useEffect(() => setOpen(false), [location])
+	if (!signedIn) return <SignInPage />
+	const night = mode === 'dark' || (mode === 'system' && dark)
+	const compact = wide && collapsed
+	const toggleLabel = compact ? 'Expand sidebar' : 'Collapse sidebar'
+	const nav = <div className="sidebar">
+		<div className="sidebar-heading">
+			<img className="sidebar-logo" src={logo} alt={compact ? "Syndicator" : ""} width={34} height={34} />
+			{!compact && <Typography.Title level={4} style={{margin: 0}}>Syndicator</Typography.Title>}
+			{wide && <Tooltip title={toggleLabel} placement="right">
+				<Button type="text" aria-label={toggleLabel} aria-expanded={!collapsed}
+					icon={compact ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+					onClick={() => setCollapsed(!collapsed)} />
+			</Tooltip>}
+		</div>
+		<nav aria-label="Subscriptions"><Navigation /></nav>
+		<div className="sidebar-footer">
+			<Tooltip title={compact ? 'Settings' : null} placement="right">
+				<Button block type="text" icon={<SettingOutlined />} aria-label="Settings"
+					onClick={() => setSettings(true)}>{!compact && 'Settings'}</Button>
+			</Tooltip>
+		</div>
+	</div>
+	return <ConfigProvider theme={{algorithm: night ? theme.darkAlgorithm : theme.defaultAlgorithm, token: {controlHeight: wide ? 34 : 44}}}>
+		<AntLayout hasSider={!!wide} style={{height:'100dvh', colorScheme: night ? 'dark' : 'light', '--text-size': `${size}px`} as React.CSSProperties}>
+			{wide ? <AntLayout.Sider theme="light" width={230} collapsible trigger={null} collapsed={collapsed} collapsedWidth={64}>{nav}</AntLayout.Sider> : <>
+				<Button onClick={() => setOpen(true)}>Subscriptions</Button>
+				<Drawer styles={{body: {padding: 0}}} open={open} placement="left" onClose={() => setOpen(false)}>{nav}</Drawer>
+			</>}
 			<Outlet />
 		</AntLayout>
-	)
+		<Modal title="Settings" width={420} open={settings} onCancel={() => setSettings(false)}
+			footer={<Button type="primary" onClick={() => setSettings(false)}>Done</Button>}>
+			<Typography.Title level={5}>Theme</Typography.Title>
+			<Segmented block aria-label="Theme" value={mode} onChange={setMode} options={[
+				{label: 'Use device', value: 'system'}, {label: 'Light', value: 'light'}, {label: 'Dark', value: 'dark'}
+			]} />
+			<Typography.Title level={5}>Article text size</Typography.Title>
+			<Segmented block aria-label="Article text size" value={size} onChange={setSize}
+				options={[16,18,21,24].map(value => ({value, label: `${value} px`}))} />
+			<Divider />
+			<Typography.Title level={5}>Account</Typography.Title>
+			<Button icon={<LogoutOutlined />} onClick={() => instance.logoutRedirect()}>Sign out</Button>
+		</Modal>
+	</ConfigProvider>
 }

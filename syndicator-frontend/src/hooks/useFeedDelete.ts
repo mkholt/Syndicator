@@ -21,7 +21,7 @@ export const useFeedDelete = (feed: Feed): [(e?: React.MouseEvent) => Promise<vo
 		}
 
 		if (await action(actionProps)) {
-			queryClient.invalidateQueries({ queryKey: ["feeds"] })
+			queryClient.invalidateQueries()
 		}
 	}, [feed, action, queryClient])
 

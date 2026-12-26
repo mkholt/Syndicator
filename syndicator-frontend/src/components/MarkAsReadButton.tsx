@@ -25,9 +25,9 @@ const MarkAsReadButton = ({ itemIds, onMarked }: MarkAsReadButtonProps) => {
 				itemIds
 			},
 			messages: {
-				success: `All ${itemIds.length} item(s) where marked as read`,
+				success: `All ${itemIds.length} item(s) were marked as read`,
 				error: "An error occurred marking some of the items",
-				loading: "Marking all items as read"
+				loading: "Marking loaded items as read"
 			}
 		}
 
@@ -41,7 +41,7 @@ const MarkAsReadButton = ({ itemIds, onMarked }: MarkAsReadButtonProps) => {
 	return (
 		<>
 			{contextHolder}
-			<Button icon={<ReadOutlined />} disabled={!itemIds.length || working} onClick={startAction}>Mark as read</Button>
+			<Button icon={<ReadOutlined />} disabled={!itemIds.length || working} onClick={startAction}>Mark {itemIds.length} loaded as read</Button>
 		</>
 	)
 }

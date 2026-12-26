@@ -31,10 +31,10 @@ export const loginRequest = {
 	scopes: [config.scope]
 }
 
-export const getToken = async (instance: IPublicClientApplication, accounts: AccountInfo[]) => {
+export const getToken = async (instance: IPublicClientApplication, account: AccountInfo) => {
 	const request = {
 		...loginRequest,
-		account: accounts[0]
+		account
 	}
 
 	try {
