@@ -299,4 +299,165 @@ public class FeedParserTests
             Assert.Null(file.DurationSeconds);
         });
     }
+
+    [Theory]
+    [InlineData("0.91")]
+    [InlineData("0.92")]
+    [InlineData("0.93")]
+    [InlineData("0.94")]
+    public void LegacyRssReusesArticleMapping(string version)
+    {
+        var rss = $"""
+            <rss version="{version}"><channel><title>Archive</title><link>https://example.org/</link>
+              <description>News</description><item><title>From the archive</title><link>../story</link>
+              <description><![CDATA[<b onclick="bad()">News</b><script>bad()</script>]]></description>
+              <pubDate>Sun, 01 Jan 2006 01:30:00 GMT</pubDate></item></channel></rss>
+            """;
+        var item = Assert.Single(Parse(rss, FeedUri));
+        Assert.Equal("From the archive", item.Title);
+        Assert.Equal("https://example.org/story", item.Link);
+        Assert.Equal("<b>News</b>", item.Content);
+        Assert.Equal(new DateTime(2006, 1, 1, 1, 30, 0, DateTimeKind.Utc), item.Datetime);
+        Assert.Equal(item.UniqueId, Assert.Single(Parse(rss, FeedUri)).UniqueId);
+    }
+
+    [Fact]
+    public void RdfOrdersBySequenceAndPreservesIdentityExtensionsAndChannelData()
+    {
+        const string rdf = """
+            <r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"
+                xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:body="http://purl.org/rss/1.0/modules/content/"
+                xml:base="../archive/">
+              <channel r:about="news.rdf"><title>Archive</title><link>https://example.org/</link>
+                <dc:creator>Editor</dc:creator><image r:resource="logo.png"/>
+                <items><r:Seq><r:li r:resource="posts/b"/><r:li r:resource="missing"/>
+                  <r:li r:resource="urn:story:a"/><r:li r:resource="posts/b"/></r:Seq></items>
+              </channel>
+              <image r:about="logo.png"><url>https://example.org/logo.png</url><title>Logo</title></image>
+              <item r:about="urn:story:a"><title>A</title><link>a.html</link><description>Short</description></item>
+              <item xml:base="posts/" r:about="b"><title>B</title><link>story-b</link>
+                <dc:date>2004-05-01T11:00:00+01:00</dc:date><dc:creator>Writer</dc:creator>
+                <dc:subject>Travel</dc:subject><dc:rights>CC BY</dc:rights><description>Preview</description>
+                <body:encoded><![CDATA[<a href="more">Full</a><script>bad()</script>]]></body:encoded>
+              </item>
+              <item r:about="urn:story:a"><title>Duplicate</title></item>
+              <item><dc:identifier>third</dc:identifier><dc:title>C</dc:title><dc:description>Notes</dc:description></item>
+              <item r:about="last"><title>Last</title></item>
+            </r:RDF>
+            """;
+        var parser = new FeedParser(new HtmlSanitizer());
+        var (source, items) = parser.Parse(1, Encoding.UTF8.GetBytes(rdf), default, FeedUri);
+        Assert.Equal("Archive", source.Title.Text);
+        Assert.Equal("https://example.org/archive/news.rdf", source.Id);
+        Assert.Equal("https://example.org/logo.png", source.ImageUrl.AbsoluteUri);
+        Assert.Equal(["B", "A", "C", "Last"], items.Select(i => i.Title));
+        Assert.Equal("https://example.org/archive/posts/b", items[0].UniqueId);
+        Assert.Equal("https://example.org/archive/posts/story-b", items[0].Link);
+        Assert.Equal("Writer", items[0].Author);
+        Assert.Equal(new DateTime(2004, 5, 1, 10, 0, 0, DateTimeKind.Utc), items[0].Datetime);
+        Assert.Equal("Travel", Assert.Single(items[0].Metadata!.Categories));
+        Assert.Equal("CC BY", items[0].Metadata!.Rights);
+        Assert.Equal("<a href=\"https://example.org/archive/posts/more\">Full</a>", items[0].Content);
+        Assert.Equal("urn:story:a", items[1].UniqueId);
+        Assert.Equal("https://example.org/archive/a.html", items[1].Link);
+        Assert.Equal("Editor", items[1].Author);
+        Assert.Equal("third", items[2].UniqueId);
+        Assert.Equal("Notes", items[2].Content);
+        Assert.Equal("https://example.org/archive/last", items[3].Link);
+    }
+
+    [Fact]
+    public void PrefixedRdfResolvesFragmentIdsWithoutInheritingChannelBase()
+    {
+        const string rdf = """
+            <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:s="http://purl.org/rss/1.0/">
+              <s:channel xml:base="https://other.test/"/>
+              <s:item rdf:ID="article"><s:title>Story</s:title><s:link>read</s:link></s:item>
+            </rdf:RDF>
+            """;
+        var item = Assert.Single(Parse(rdf, FeedUri));
+        Assert.Equal("https://example.org/feeds/news.xml#article", item.UniqueId);
+        Assert.Equal("https://example.org/feeds/read", item.Link);
+    }
+
+    [Fact]
+    public void PodcastUsesEpisodeValuesAndFallsBackToShowMetadata()
+    {
+        const string rss = """
+            <rss version="2.0" xmlns:p="http://www.itunes.com/dtds/podcast-1.0.dtd">
+              <channel><p:author>Show host</p:author><p:explicit>yes</p:explicit>
+                <p:image href="/show.jpg"/><p:category text="Arts"><p:category text="Books"/></p:category>
+                <item xml:base="../episodes/"><guid isPermaLink="false">one</guid>
+                  <p:author>Guest</p:author><p:author>Host</p:author><p:duration>01:02:03</p:duration>
+                  <p:episode>12</p:episode><p:season>2</p:season><p:episodeType>Bonus</p:episodeType>
+                  <p:image xml:base="covers/" href="one.jpg"/><p:explicit>clean</p:explicit>
+                  <p:summary><![CDATA[<a href="notes">Details</a><script>bad()</script>]]></p:summary>
+                  <enclosure url="one.mp3" type="audio/mpeg" length="1024"/>
+                  <enclosure url="notes.pdf" type="application/pdf"/>
+                </item>
+                <item><guid isPermaLink="false">two</guid><p:image href="javascript:bad()"/>
+                  <description>Article</description><p:summary>Other</p:summary><p:category text="Music"/></item>
+              </channel>
+            </rss>
+            """;
+        var items = Parse(rss, FeedUri);
+        Assert.Equal("Guest, Host", items[0].Author);
+        Assert.Equal("<a href=\"https://example.org/episodes/notes\">Details</a>", items[0].Content);
+        var first = items[0].Metadata!;
+        Assert.Equal(["Arts", "Books"], first.Categories);
+        Assert.Equal("https://example.org/episodes/covers/one.jpg", first.Thumbnail);
+        Assert.Equal(12, first.Episode);
+        Assert.Equal(2, first.Season);
+        Assert.Equal("bonus", first.EpisodeType);
+        Assert.False(first.Explicit);
+        Assert.Equal(3723, first.Attachments[0].DurationSeconds);
+        Assert.Null(first.Attachments[1].DurationSeconds);
+        Assert.Equal("Show host", items[1].Author);
+        Assert.Equal("Article", items[1].Content);
+        var second = items[1].Metadata!;
+        Assert.Equal("Music", Assert.Single(second.Categories));
+        Assert.Equal("https://example.org/show.jpg", second.Thumbnail);
+        Assert.True(second.Explicit);
+        Assert.Null(second.Episode);
+    }
+
+    [Theory]
+    [InlineData("90", 90d)]
+    [InlineData("12:34", 754d)]
+    [InlineData("25:00:00", 90000d)]
+    [InlineData("3.5", 3.5)]
+    [InlineData("01:99", null)]
+    [InlineData("-1", null)]
+    [InlineData("NaN", null)]
+    [InlineData("bad", null)]
+    public void PodcastParsesDurationAndIgnoresInvalidFields(string duration, double? expected)
+    {
+        var rss = $"""
+            <rss version="2.0" xmlns:i="https://www.itunes.com/dtds/podcast-1.0.dtd"><channel><item>
+              <i:duration>{duration}</i:duration><i:season>-1</i:season><i:episode>bad</i:episode>
+              <i:episodeType>unknown</i:episodeType><i:explicit>maybe</i:explicit>
+              <enclosure url="file.mp3" type="audio/mpeg"/>
+            </item></channel></rss>
+            """;
+        var metadata = Assert.Single(Parse(rss, FeedUri)).Metadata!;
+        Assert.Equal(expected, Assert.Single(metadata.Attachments).DurationSeconds);
+        Assert.Null(metadata.Episode);
+        Assert.Null(metadata.Season);
+        Assert.Null(metadata.EpisodeType);
+        Assert.Null(metadata.Explicit);
+    }
+
+    [Fact]
+    public void LegacyFeedsStillRejectDtdAndExcessiveDepthOrEntryCounts()
+    {
+        Assert.Throws<System.Xml.XmlException>(() => Parse("<!DOCTYPE rss><rss version='0.91'><channel/></rss>"));
+        var deep = string.Concat(Enumerable.Repeat("<a>", 130)) + string.Concat(Enumerable.Repeat("</a>", 130));
+        Assert.Throws<System.Xml.XmlException>(() => Parse($"<rss version='0.92'><channel>{deep}</channel></rss>"));
+        var many = string.Concat(Enumerable.Repeat("<item/>", 10001));
+        Assert.Throws<System.Xml.XmlException>(() => Parse($"""
+            <r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/">
+              <channel/>{many}
+            </r:RDF>
+            """));
+    }
 }

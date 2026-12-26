@@ -12,4 +12,8 @@ export interface ArticleMetadata {
 	thumbnail: string | null;
 	rights: string | null;
 	comments: string | null;
+	episode: number | null;
+	season: number | null;
+	explicit: boolean | null;
+	episodeType: string | null;
 }

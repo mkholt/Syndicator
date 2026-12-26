@@ -66,11 +66,14 @@ test("publisher categories and safe enclosures render without exposing non-web l
 		content: null, title: "Sample", author: null, link: null, itemId: 1, feedId: 1,
 		datetime: new Date(), updateTime: new Date(), unread: true, starred: false,
 		metadata: {
+			episode: 3, season: 1, explicit: true, episodeType: "full",
 			authors: [], categories: ["Tech", "News"], thumbnail: null, rights: null, comments: "javascript:alert()",
 			attachments: [{ ...file, url: "https://example.org/show.mp3" }, { ...file, url: "javascript:alert()" }]
 		}
 	}} />)
 	expect(html).toContain("Tech · News")
+	expect(html).toContain("Season 1 · Episode 3 · Explicit")
+	expect(html).toContain("2:00")
 	expect(html).toContain('href="https://example.org/show.mp3"')
 	expect(html).not.toMatch(/javascript|alert|empty/)
 })

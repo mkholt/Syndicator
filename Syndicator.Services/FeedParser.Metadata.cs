@@ -14,12 +14,13 @@ public sealed partial class FeedParser
     private static string[] DistinctValues(IEnumerable<string?> values) => values.Select(Clean).OfType<string>()
         .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
+    private static bool IsDublinCore(string ns) => ns is "http://purl.org/dc/elements/1.1/" or "http://purl.org/dc/terms/";
+
     private static IEnumerable<string> DublinCore(SyndicationElementExtensionCollection extensions, string name)
     {
         foreach (var extension in extensions)
         {
-            if (extension.OuterName != name || extension.OuterNamespace is not
-                ("http://purl.org/dc/elements/1.1/" or "http://purl.org/dc/terms/")) continue;
+            if (extension.OuterName != name || !IsDublinCore(extension.OuterNamespace)) continue;
             using var reader = extension.GetReader();
             if (Clean(((XElement)XNode.ReadFrom(reader)).Value) is { } value) yield return value;
         }
@@ -38,14 +39,18 @@ public sealed partial class FeedParser
     private static bool InvalidLength(string? value) => value != null &&
         (!long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) || n < 0);
 
-    private static ArticleMetadata? ReadMetadata(SyndicationItem item, Uri? basis, string[] feedAuthors, string? feedRights)
+    private sealed record XmlDefaults(string[] Authors, string? Rights, Podcast Podcast);
+
+    private static ArticleMetadata? ReadMetadata(SyndicationItem item, Uri? basis, XmlDefaults defaults, Podcast podcast)
     {
         var authors = Authors(item.Authors, item.ElementExtensions);
+        if (authors.Length == 0) authors = podcast.Authors;
         if (authors.Length == 0 && item.SourceFeed is { } source)
             authors = Authors(source.Authors, source.ElementExtensions);
-        if (authors.Length == 0) authors = feedAuthors;
+        if (authors.Length == 0) authors = defaults.Authors.Length > 0 ? defaults.Authors : defaults.Podcast.Authors;
         var categories = item.Categories.Select(c => Clean(c.Label) ?? c.Name)
             .Concat(DublinCore(item.ElementExtensions, "subject")).ToList();
+        categories.AddRange(podcast.Categories.Length > 0 ? podcast.Categories : defaults.Podcast.Categories);
         var rights = Rights(item.Copyright, item.ElementExtensions);
         var files = new Dictionary<string, Attachment>(StringComparer.Ordinal);
         string? comments = null, thumbnail = null;
@@ -102,14 +107,26 @@ public sealed partial class FeedParser
             }
         }
 
-        rights ??= feedRights;
+        rights ??= defaults.Rights;
+        thumbnail ??= podcast.Image ?? defaults.Podcast.Image;
+        var explicitContent = podcast.Explicit ?? defaults.Podcast.Explicit;
+        if (podcast.Duration is { } duration)
+        {
+            foreach (var file in files.Values)
+                if (file.DurationSeconds == null && (file.MimeType == null ||
+                    file.MimeType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ||
+                    file.MimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase)))
+                    AddFile(files, file.Url, null, null, 0, duration);
+        }
         var tags = DistinctValues(categories);
-        if (authors.Length == 0 && tags.Length == 0 && files.Count == 0 && thumbnail == null && rights == null && comments == null)
+        if (authors.Length == 0 && tags.Length == 0 && files.Count == 0 && thumbnail == null && rights == null && comments == null
+            && podcast.Episode == null && podcast.Season == null && explicitContent == null && podcast.EpisodeType == null)
             return null;
         return new ArticleMetadata
         {
             Authors = authors, Categories = tags, Attachments = files.Values.ToArray(),
-            Thumbnail = thumbnail, Rights = rights, Comments = comments
+            Thumbnail = thumbnail, Rights = rights, Comments = comments,
+            Episode = podcast.Episode, Season = podcast.Season, Explicit = explicitContent, EpisodeType = podcast.EpisodeType
         };
     }
 

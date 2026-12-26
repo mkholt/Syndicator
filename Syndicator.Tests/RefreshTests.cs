@@ -107,6 +107,57 @@ public sealed class RefreshTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PodcastFieldsReachReaderWithoutFetchingMedia()
+    {
+        var requests = new List<string>();
+        handler.Reply = (request, _) =>
+        {
+            requests.Add(request.RequestUri!.AbsolutePath);
+            return Task.FromResult(Xml("""
+                <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+                  <channel><itunes:author>Host</itunes:author><item>
+                    <guid isPermaLink="false">ep2</guid><title>The second show</title>
+                    <itunes:season>1</itunes:season><itunes:episode>2</itunes:episode>
+                    <itunes:duration>01:25</itunes:duration><itunes:explicit>yes</itunes:explicit>
+                    <enclosure url="audio.mp3" type="audio/mpeg" length="2048"/>
+                  </item></channel>
+                </rss>
+                """));
+        };
+        Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        Assert.Equal("/feed", Assert.Single(requests));
+        var item = Assert.Single((await new ItemsController(db).GetItems()).Value!.Items);
+        Assert.Equal("Host", item.Author);
+        Assert.Equal(1, item.Metadata!.Season);
+        Assert.Equal(2, item.Metadata.Episode);
+        Assert.True(item.Metadata.Explicit);
+        var audio = Assert.Single(item.Metadata.Attachments);
+        Assert.Equal("https://example.org/audio.mp3", audio.Url);
+        Assert.Equal(85, audio.DurationSeconds);
+    }
+
+    [Fact]
+    public async Task JsonFeed10SyncsAndRejectsPartialInvalidUpdates()
+    {
+        const string json = """
+            {"version":"https://jsonfeed.org/version/1","title":"News","author":{"name":"Reporter"},
+             "items":[{"id":"story","content_text":"First","date_modified":"2026-02-04T03:00:00Z"}]}
+            """;
+        handler.Reply = (_, _) => Task.FromResult(new HttpResponseMessage
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/feed+json")
+        });
+        Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        handler.Reply = (_, _) => Task.FromResult(Xml(json.Replace("First", "Changed").Replace("]}", ",{ }] }")));
+        Assert.Equal("Malformed or unsupported feed", (await Manual.SyncFeed(1)).Value!.Error);
+        var item = await db.Items.SingleAsync();
+        Assert.Equal("First", item.Content);
+        Assert.Equal("Reporter", item.Author);
+        Assert.Equal(item.Datetime, item.UpdateTime);
+        Assert.Equal(2026, item.Datetime.Year);
+    }
+
+    [Fact]
     public async Task CorrectionsRefreshPublisherFieldsWithoutChangingReaderStateOrCounts()
     {
         var revision = 1;

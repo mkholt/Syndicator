@@ -14,6 +14,16 @@ namespace Syndicator.Services
     {
         public (SyndicationFeed Source, Item[] Items) Parse(int feedId, byte[] body, CancellationToken token, Uri? feedUri = null)
         {
+            token.ThrowIfCancellationRequested();
+            // Detect by content: some publishers serve JSON Feed as text/plain.
+            var start = body.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
+            while (start < body.Length && body[start] is 9 or 10 or 13 or 32) start++;
+            if (start < body.Length && body[start] == '{')
+            {
+                try { return ParseJson(feedId, body.AsMemory(start), token, feedUri); }
+                catch (System.Text.Json.JsonException ex) { throw new FormatException("Malformed JSON feed", ex); }
+            }
+
             var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
             using var stream = new MemoryStream(body);
             // Cap structural work before the synchronous library materializes its object graph.
@@ -24,7 +34,8 @@ namespace Syndicator.Services
                 {
                     token.ThrowIfCancellationRequested();
                     if (check.NodeType == XmlNodeType.Element)
-                        normalize |= check.GetAttribute("base", XNamespace.Xml.NamespaceName) != null
+                        normalize |= (check.Depth == 0 && IsLegacyFeed(check))
+                            || check.GetAttribute("base", XNamespace.Xml.NamespaceName) != null
                             || (check.LocalName is "link" or "enclosure" && InvalidLength(check.GetAttribute("length")));
                     if (check.Depth > 128) throw new XmlException();
                     if (check.NodeType == XmlNodeType.Element && check.LocalName is "item" or "entry" && ++entries > 10000)
@@ -37,14 +48,15 @@ namespace Syndicator.Services
             reader.MoveToContent();
             var atom = reader.LocalName == "feed";
             var source = normalize ? LoadNormalized(reader, feedUri) : SyndicationFeed.Load(reader);
-            var feedAuthors = Authors(source.Authors, source.ElementExtensions);
-            var feedRights = Rights(source.Copyright, source.ElementExtensions);
+            var defaults = new XmlDefaults(Authors(source.Authors, source.ElementExtensions),
+                Rights(source.Copyright, source.ElementExtensions),
+                ReadPodcast(source.ElementExtensions, source.BaseUri ?? feedUri));
             token.ThrowIfCancellationRequested();
             var items = new Dictionary<string, Item>(StringComparer.Ordinal);
             foreach (var entry in source.Items)
             {
                 token.ThrowIfCancellationRequested();
-                var item = MapItem(feedId, entry, feedAuthors, feedRights, feedUri, atom);
+                var item = MapItem(feedId, entry, defaults, feedUri, atom);
                 items.TryAdd(item.UniqueId, item);
             }
             token.ThrowIfCancellationRequested();
@@ -66,14 +78,17 @@ namespace Syndicator.Services
                 else
                     attribute.Remove();
             }
+            var channelId = NormalizeLegacyFeed(document, feedUri);
             // Invalid optional lengths otherwise cause the formatter to reject the whole feed.
             foreach (var element in document.Descendants().Where(e => e.Name.LocalName is "link" or "enclosure"))
                 if (InvalidLength((string?)element.Attribute("length"))) element.Attribute("length")!.Remove();
             using var normalized = document.CreateReader();
-            return SyndicationFeed.Load(normalized);
+            var source = SyndicationFeed.Load(normalized);
+            source.Id ??= channelId;
+            return source;
         }
 
-        private Item MapItem(int feedId, SyndicationItem i, string[] feedAuthors, string? feedRights, Uri? feedUri, bool atom)
+        private Item MapItem(int feedId, SyndicationItem i, XmlDefaults defaults, Uri? feedUri, bool atom)
         {
             // Invalid dates can surface lazily, including during fallback ID serialization.
             DateTimeOffset published, updated;
@@ -88,7 +103,8 @@ namespace Syndicator.Services
 
             var basis = i.BaseUri ?? feedUri;
             var link = GetLink(i.Links, basis);
-            var metadata = ReadMetadata(i, basis, feedAuthors, feedRights);
+            var podcast = ReadPodcast(i.ElementExtensions, basis);
+            var metadata = ReadMetadata(i, basis, defaults, podcast);
             return new Item
             {
                 FeedId = feedId,
@@ -96,7 +112,7 @@ namespace Syndicator.Services
                 Title = string.IsNullOrWhiteSpace(i.Title?.Text) ? "(untitled)" : i.Title.Text,
                 Author = metadata?.Authors.Length > 0 ? string.Join(", ", metadata.Authors) : null,
                 Metadata = metadata,
-                Content = ReadContent(i, basis ?? link, atom),
+                Content = ReadContent(i, basis ?? link, atom) ?? Sanitize(podcast.Summary, podcast.SummaryBase ?? basis ?? link),
                 Datetime = published.UtcDateTime,
                 UpdateTime = updated.UtcDateTime,
                 Link = link?.AbsoluteUri,

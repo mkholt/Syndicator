@@ -8,6 +8,10 @@ public sealed class ArticleMetadata
     public string? Thumbnail { get; init; }
     public string? Rights { get; init; }
     public string? Comments { get; init; }
+    public int? Episode { get; init; }
+    public int? Season { get; init; }
+    public bool? Explicit { get; init; }
+    public string? EpisodeType { get; init; }
 }
 
 public sealed class Attachment
