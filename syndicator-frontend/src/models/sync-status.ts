@@ -7,6 +7,7 @@ export interface SyncStatus {
 	feedId: number;
 	feed: string;
 	status: boolean;
+	alreadyRunning: boolean;
 	itemCount: number | null;
 	error: string | null;
 	syncTime: Date;

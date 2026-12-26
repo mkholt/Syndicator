@@ -86,13 +86,36 @@ VITE_CLIENT_ID=33333333-3333-3333-3333-333333333333
 VITE_API_SCOPE=api://22222222-2222-2222-2222-222222222222/access_as_user
 ```
 
-1. Serve the example from the repository root with `python3 -m http.server 8080 --bind 127.0.0.1 --directory fixtures` (optional Python 3).
-2. Sign in, verify `/` routes to `/unread`, and open `/feed/edit`. Add `http://127.0.0.1:8080/article.xml` as a feed and click Sync. The URL must be reachable **from the API**.
-3. Open the feed and check that “Sample article” has bold text and a link, without script or event attributes. Check tag editing at `/tag/edit`. Remove the fixture subscription before stopping the fixture server.
+Sign in, verify `/` routes to `/unread`, and open `/feed/edit`. Add a public HTTP(S) feed and click Sync. Check tag editing at `/tag/edit`. For offline verification run `dotnet test Syndicator.Tests`: the named client uses a test handler with `fixtures/article.xml` and `fixtures/atom.xml`, not a local web server. The production client blocks loopback and private network destinations, including redirects and icon requests. It does not use system proxies, cookies or URL credentials. Apply network-level egress controls as well.
 
 ### Scheduling
 
-`FeedSyncWorker` runs on API startup and waits ten minutes between completed passes. It discovers owner/feed IDs, then opens a fresh owner-filtered scope per feed. Manual and scheduled sync share an in-process lock. Run **one always-on API instance**; scale-to-zero pauses refresh and there is no distributed lease. `FeedSync__Enabled=false` disables the worker for maintenance.
+Run an always-on API with persistent SQLite storage. The worker checks for due subscriptions at startup and after each polling delay. Each refresh uses its own owner-filtered scope and an expiring database claim. Manual checks bypass the schedule and `Feeds.Disabled`, not an active claim (`alreadyRunning: true`) or publisher retry deadline. Cancellation leaves the lease to expire. Defaults (environment variables, durations as `hh:mm:ss`):
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `FeedSync__Enabled` | `true` | Set `false` to stop automatic checks only. |
+| `FeedSync__Poll` | `00:01:00` | Delay between completed passes. |
+| `FeedSync__Concurrency` | `4` | Shared per-process limit for automatic and manual refreshes (1–64). |
+| `FeedSync__Lease` | `00:03:00` | Allow time for download, parsing, icons and database work. Expired results are discarded. |
+| `FeedSync__Active` | `00:10:00` | Interval after new items. Unchanged checks double the interval. |
+| `FeedSync__Maximum` | `06:00:00` | Cap for idle intervals and exponential failure backoff. Failures use jitter; malformed feeds start at 8× active. Publisher `Retry-After` can extend the wait. |
+
+Downloads are limited to 30 seconds and 10 MiB per feed, 4 seconds and 512 KiB per icon or homepage, with at most four redirects. XML with DTDs, depth above 128 or more than 10,000 entry/item elements is rejected. The first item per identity wins. Existing articles are never updated by sync, even if publisher content changes. Identity is the exact publisher ID, otherwise SHA-256 of the lowercased title plus `-` and first link, otherwise SHA-256 of the complete RSS item serialization. Changes to identity inputs can create a new article. Missing publication dates use the updated date or Unix epoch.
+
+### Upgrading from Phase 1
+
+Stop the API and back up the SQLite database before migrating. `ReliableSync` checks existing IDs before creating a unique `(FeedId, UniqueId)` index using SQLite's binary text comparison. For otherwise identical copies it keeps the oldest row, preserving read and starred if any copy was read or starred. Downgrading cannot restore deleted copies. Conflicting content, an owner mismatch, a blank ID or the old unflushed empty-input hash stops migration for review. Inspect affected rows locally (do not post private IDs or article data):
+
+```sql
+SELECT i.FeedId, min(i.ItemId) AS FirstItem, count(*) AS Copies
+FROM Items i JOIN Feeds f USING (FeedId)
+GROUP BY i.FeedId, i.UniqueId
+HAVING count(*) > 1 OR trim(i.UniqueId) = '' OR max(i.OwnedBy <> f.OwnedBy)
+    OR i.UniqueId = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+```
+
+Resolve ambiguous identities against the original source and preserve reading flags before retrying. No live database is required to run the migration tests. Scheduling fields are internal; the `FeedStatuses` view continues to report the latest completed attempt. Editing the URL clears validators, icon, lease and schedule, not articles.
 
 ## Troubleshooting
 
@@ -101,4 +124,4 @@ VITE_API_SCOPE=api://22222222-2222-2222-2222-222222222222/access_as_user
 - **401/403 or popup failure:** check API audience, tenant, role assignment, scope consent and exact redirect URI including protocol, port and `/redirect.html`. The Vite proxy expects port 5001.
 - **Install/build drift:** check `node -v` and `yarn -v`, keep only `yarn.lock`, and reinstall with `yarn install --frozen-lockfile`. Yarn Classic may report Node deprecation and third-party pnpm/workspace metadata notices. Vite reports a large main chunk; these do not indicate failed builds. Do not replace the pinned local generator with a newer major.
 
-See the [roadmap](docs/roadmap/README.md) for outstanding synchronization and reader work.
+See the [roadmap](docs/roadmap/README.md) for verification records and reader work.

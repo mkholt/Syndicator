@@ -1,0 +1,7 @@
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Offline Atom</title><logo>https://example.org/missing.png</logo>
+  <entry><id>stable</id><title>First</title></entry>
+  <entry><id>stable</id><title>Second</title></entry>
+  <entry><summary>No metadata</summary></entry>
+  <entry><summary>Different metadata</summary></entry>
+</feed>

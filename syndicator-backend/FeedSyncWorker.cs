@@ -13,7 +13,8 @@ public sealed class WorkerOwner : IGetClaimsProvider
     public string? Username => null;
 }
 
-public sealed class FeedSyncWorker(IServiceScopeFactory scopes, ILogger<FeedSyncWorker> log) : BackgroundService
+public sealed class FeedSyncWorker(IServiceScopeFactory scopes, RefreshCoordinator refresh,
+    TimeProvider clock, FeedSchedule schedule, ILogger<FeedSyncWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -23,11 +24,11 @@ public sealed class FeedSyncWorker(IServiceScopeFactory scopes, ILogger<FeedSync
             {
                 await RunOnce(stoppingToken);
             }
-            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            catch (Exception) when (!stoppingToken.IsCancellationRequested)
             {
-                log.LogError(ex, "Feed discovery failed; retrying next cycle");
+                log.LogError("Feed discovery failed; retrying next cycle");
             }
-            await Task.Delay(TimeSpan.FromMinutes(10), stoppingToken);
+            await Task.Delay(schedule.Poll, clock, stoppingToken);
         }
     }
 
@@ -36,25 +37,9 @@ public sealed class FeedSyncWorker(IServiceScopeFactory scopes, ILogger<FeedSync
         await using var discovery = scopes.CreateAsyncScope();
         var context = discovery.ServiceProvider.GetRequiredService<SyndicatorContext>();
         // Only discover keys across owners. Re-read the feed with normal filters enabled.
-        var keys = await context.Feeds.IgnoreQueryFilters().Where(f => f.OwnedBy != "")
+        var keys = await SyncService.Available(context.Feeds.IgnoreQueryFilters(), clock.GetUtcNow().UtcDateTime, true)
+            .Where(f => f.OwnedBy != "")
             .Select(f => new { f.OwnedBy, f.FeedId }).ToListAsync(token);
-        foreach (var key in keys)
-        {
-            token.ThrowIfCancellationRequested();
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                var services = scope.ServiceProvider;
-                services.GetRequiredService<WorkerOwner>().UserId = key.OwnedBy;
-                var db = services.GetRequiredService<SyndicatorContext>();
-                var feed = await db.Feeds.SingleOrDefaultAsync(f => f.FeedId == key.FeedId, token);
-                if (feed != null)
-                    await services.GetRequiredService<SyncService>().SyncFeed(feed, token: token);
-            }
-            catch (Exception ex) when (!token.IsCancellationRequested)
-            {
-                log.LogError(ex, "Failed to synchronize feed {FeedId}", key.FeedId);
-            }
-        }
+        await refresh.Batch(keys.Select(k => (k.OwnedBy, k.FeedId)), true, null, token);
     }
 }

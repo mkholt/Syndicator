@@ -38,11 +38,38 @@ namespace Syndicator.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("ClaimId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Disabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ETag")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Icon")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastNewItemUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastSuccessUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LeaseUntilUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("NextCheckUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("OwnedBy")
@@ -51,11 +78,22 @@ namespace Syndicator.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("RetryAfterUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("URL")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Unchanged")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ValidatorTarget")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("FeedId");
+
+                    b.HasIndex("Disabled", "NextCheckUtc");
 
                     b.ToTable("Feeds");
                 });
@@ -161,7 +199,8 @@ namespace Syndicator.Data.Migrations
 
                     b.HasKey("ItemId");
 
-                    b.HasIndex("FeedId");
+                    b.HasIndex("FeedId", "UniqueId")
+                        .IsUnique();
 
                     b.ToTable("Items");
                 });

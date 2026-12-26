@@ -1,0 +1,373 @@
+using System.Net;
+using Microsoft.Extensions.Logging;
+using System.Net.Http.Headers;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
+using Syndicator.Backend;
+using Syndicator.Backend.Controllers;
+using Syndicator.Data;
+using Syndicator.Data.Auth;
+using Syndicator.Data.Models;
+using Syndicator.Services;
+
+namespace Syndicator.Tests;
+
+public sealed class RefreshTests : IAsyncLifetime
+{
+    private readonly string file = Path.GetTempFileName();
+    private readonly PollClock clock = new();
+    private readonly TestLog log = new();
+
+    private sealed class PollClock : FakeTimeProvider
+    {
+        public readonly SemaphoreSlim Sleeping = new(0);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            Sleeping.Release();
+            return timer;
+        }
+    }
+
+    private sealed class TestLog : ILoggerProvider, ILogger
+    {
+        public readonly System.Collections.Concurrent.ConcurrentQueue<string> Lines = new();
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? error, Func<TState, Exception?, string> format)
+            => Lines.Enqueue(format(state, error) + error);
+        public void Dispose() { }
+    }
+
+    private readonly Handler handler = new();
+    private ServiceProvider provider = null!;
+    private SyndicatorContext db = null!;
+    private FeedSyncWorker Worker => provider.GetRequiredService<FeedSyncWorker>();
+    private SyncController Manual => new(provider.GetRequiredService<RefreshCoordinator>(), db)
+    {
+        ControllerContext = new() { HttpContext = new DefaultHttpContext() }
+    };
+
+    private sealed record Owner(string UserId) : IGetClaimsProvider
+    {
+        public string? Username => null;
+        public string? Name => null;
+    }
+
+    private sealed class Handler : HttpMessageHandler
+    {
+        public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Reply = (_, _) => Task.FromResult(Rss());
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) => Reply(request, token);
+    }
+
+    private static HttpResponseMessage Rss() => Xml(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "article.xml")));
+    private static HttpResponseMessage Xml(string xml) => new() { Content = new StringContent(xml) };
+
+    private ServiceProvider Services(bool enabled)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(builder => builder.AddProvider(log));
+        services.AddDbContext<SyndicatorContext>(b => b.UseSqlite($"Data Source={file};Pooling=false"));
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["FeedSync:Enabled"] = enabled.ToString()
+        }).Build();
+        services.AddSyndicatorServices(config);
+        services.AddSingleton<TimeProvider>(clock);
+        services.AddHttpClient("feeds").ConfigurePrimaryHttpMessageHandler(() => handler);
+        services.AddSingleton<FeedSyncWorker>();
+        return services.BuildServiceProvider(validateScopes: true);
+    }
+
+    private SyndicatorContext Database(string user) => new(new DbContextOptionsBuilder<SyndicatorContext>()
+        .UseSqlite($"Data Source={file};Pooling=false").Options, new Owner(user));
+
+    public async Task InitializeAsync()
+    {
+        provider = Services(false);
+        db = Database("alice");
+        await db.Database.MigrateAsync();
+        db.Add(new Feed { URL = "https://example.org/feed" });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await db.DisposeAsync();
+        await provider.DisposeAsync();
+        File.Delete(file);
+    }
+
+    [Fact]
+    public async Task HostedWorkerChecksTwiceAnd304DoesNotParse()
+    {
+        var calls = 0;
+        var conditional = false;
+        var modified = clock.GetUtcNow();
+        handler.Reply = (req, _) =>
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                var first = Rss();
+                first.Headers.ETag = new("\"one\"");
+                first.Content.Headers.LastModified = modified;
+                return Task.FromResult(first);
+            }
+            conditional = req.Headers.IfNoneMatch.ToString() == "\"one\"" && req.Headers.IfModifiedSince == modified;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified) { Content = new StringContent("not XML") });
+        };
+        await using var host = Services(true);
+        var worker = Assert.Single(host.GetServices<IHostedService>());
+        await worker.StartAsync(default);
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try
+        {
+            // Advance only while the hosted loop is sleeping, never during a lease.
+            await clock.Sleeping.WaitAsync(limit.Token);
+            clock.Advance(TimeSpan.FromMinutes(9));
+            await clock.Sleeping.WaitAsync(limit.Token);
+            Assert.Equal(1, calls);
+            clock.Advance(TimeSpan.FromMinutes(1));
+            await clock.Sleeping.WaitAsync(limit.Token);
+        }
+        finally { await worker.StopAsync(default); }
+        Assert.Contains(log.Lines, line => line.Contains("Success, 1 new items in ") && line.Contains("ms"));
+        Assert.DoesNotContain(log.Lines, line => line.Contains("example.org") || line.Contains("formatted"));
+        Assert.True(conditional);
+        Assert.Equal(2, calls);
+        var feed = await db.Feeds.SingleAsync();
+        Assert.Equal("\"one\"", feed.ETag);
+        Assert.True(feed.LastSuccessUtc >= feed.LastNewItemUtc?.AddMinutes(10));
+        Assert.Equal(TimeSpan.FromMinutes(20), feed.NextCheckUtc - feed.LastSuccessUtc);
+        Assert.Equal(0, (await db.FeedStatuses.SingleAsync()).SyncItemCount);
+        Assert.Single(await db.Items.ToListAsync());
+    }
+
+    [Fact]
+    public async Task DisabledSchedulingStillAllowsOwnerOnlyManualReplayAndFailedIcon()
+    {
+        Assert.Empty(provider.GetServices<IHostedService>());
+        await using var bob = Database("bob");
+        bob.Add(new Feed { URL = "https://example.org/feed" });
+        await bob.SaveChangesAsync();
+        await db.Feeds.ExecuteUpdateAsync(s => s.SetProperty(f => f.Disabled, true));
+        await Worker.RunOnce(default);
+        Assert.Empty(await db.Items.ToListAsync());
+        Assert.IsType<NotFoundResult>((await Manual.SyncFeed(2)).Result);
+        handler.Reply = (req, _) => req.RequestUri!.AbsolutePath == "/feed"
+            ? Task.FromResult(Xml(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "atom.xml"))))
+            : throw new HttpRequestException();
+        Assert.Equal(3, Assert.Single(await Manual.SyncAll()).ItemCount);
+        var item = await db.Items.SingleAsync(i => i.UniqueId == "stable");
+        Assert.Equal("First", item.Title);
+        item.Unread = false;
+        item.Starred = true;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        Assert.Equal(0, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        var replay = await db.Items.SingleAsync(i => i.UniqueId == "stable");
+        Assert.True(replay.Starred);
+        Assert.False(replay.Unread);
+        Assert.Single(await bob.SyncStatuses.ToListAsync());
+        Assert.Single(await bob.Items.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ActiveClaimRejectsManualAndLateResultCannotOverwriteReplacement()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        handler.Reply = async (_, ct) =>
+        {
+            entered.SetResult();
+            await release.Task.WaitAsync(ct);
+            var stale = Xml("<rss version='2.0'><channel><item><title>Late</title></item></channel></rss>");
+            stale.Headers.ETag = new("\"stale\"");
+            return stale;
+        };
+        var first = Worker.RunOnce(default);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True((await Manual.SyncFeed(1)).Value!.AlreadyRunning);
+        clock.Advance(TimeSpan.FromMinutes(4));
+        handler.Reply = (_, _) => Task.FromResult(Rss());
+        await using var restart = Services(true);
+        await restart.GetRequiredService<FeedSyncWorker>().RunOnce(default);
+        release.SetResult();
+        await first;
+        Assert.Equal("sample-1", (await db.Items.SingleAsync()).UniqueId);
+        Assert.Null((await db.Feeds.SingleAsync()).ETag);
+        Assert.True((await db.SyncStatuses.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task FailedInsertRollsBackAndUrlEditClearsValidators()
+    {
+        handler.Reply = (_, _) =>
+        {
+            var response = Rss();
+            response.Headers.ETag = new("\"v1\"");
+            response.Content.Headers.LastModified = clock.GetUtcNow();
+            return Task.FromResult(response);
+        };
+        await db.Database.ExecuteSqlRawAsync("CREATE TRIGGER fail BEFORE INSERT ON Items BEGIN SELECT RAISE(ABORT,'fixture'); END;");
+        await Worker.RunOnce(default);
+        Assert.False((await db.SyncStatuses.SingleAsync()).Status);
+        Assert.Empty(await db.Items.ToListAsync());
+        Assert.Null((await db.Feeds.AsNoTracking().SingleAsync()).ETag);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail");
+        Assert.True((await Manual.SyncFeed(1)).Value!.Status);
+        var feed = await db.Feeds.SingleAsync();
+        Assert.NotNull(feed.ETag);
+        feed.URL += "2";
+        await db.SaveChangesAsync();
+        await db.Entry(feed).ReloadAsync();
+        Assert.Null(feed.ETag);
+        Assert.Null(feed.LastModified);
+        Assert.Null(feed.NextCheckUtc);
+    }
+
+    [Fact]
+    public async Task FailuresAreIsolatedAndRetryAfterAppliesToManualToo()
+    {
+        foreach (var path in new[] { "timeout", "broken", "good" }) db.Add(new Feed { URL = "https://example.org/" + path });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        handler.Reply = (req, _) => Task.FromResult(req.RequestUri!.AbsolutePath switch
+        {
+            "/timeout" => throw new TaskCanceledException(),
+            "/broken" => Xml("<bad"),
+            "/feed" => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                { Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(2)) } },
+            _ => Rss()
+        });
+        await Worker.RunOnce(default);
+        Assert.Single(await db.Items.ToListAsync());
+        Assert.Equal(3, await db.Feeds.CountAsync(f => f.Failures == 1));
+        Assert.Equal("Rate limited", (await Manual.SyncFeed(1)).Value!.Error);
+        handler.Reply = (_, _) => Task.FromResult(Rss());
+        clock.Advance(TimeSpan.FromMinutes(11));
+        await Worker.RunOnce(default);
+        Assert.Equal(2, await db.Items.CountAsync());
+        clock.Advance(TimeSpan.FromHours(2));
+        await Worker.RunOnce(default);
+        Assert.Equal(4, await db.Items.CountAsync());
+        Assert.All(await db.Feeds.ToListAsync(), f => Assert.Equal(0, f.Failures));
+    }
+
+    [Fact]
+    public async Task CancellationLeavesExpiringClaimWithoutFailure()
+    {
+        using var cancel = new CancellationTokenSource();
+        handler.Reply = (_, ct) =>
+        {
+            cancel.Cancel();
+            return Task.FromCanceled<HttpResponseMessage>(ct);
+        };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Worker.RunOnce(cancel.Token));
+        Assert.Empty(await db.SyncStatuses.ToListAsync());
+        Assert.Equal(0, (await db.Feeds.AsNoTracking().SingleAsync()).Failures);
+        clock.Advance(TimeSpan.FromMinutes(4));
+        handler.Reply = (_, _) => Task.FromResult(Rss());
+        await Worker.RunOnce(default);
+        Assert.True((await db.SyncStatuses.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task RedirectsAndResponsesAreBounded()
+    {
+        int requests = 0;
+        handler.Reply = (_, _) =>
+        {
+            requests++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect)
+                { Headers = { Location = new Uri("http://127.0.0.1/private") } });
+        };
+        Assert.False((await Manual.SyncFeed(1)).Value!.Status);
+        Assert.Equal(1, requests);
+        handler.Reply = (_, _) => Task.FromResult(Xml("<rss version='2.0'><channel/>" + new string(' ', 10 * 1024 * 1024) + "</rss>"));
+        Assert.Contains("size limit", (await Manual.SyncFeed(1)).Value!.Error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MigrationCombinesFlagsButStopsOnConflictingContent(bool conflict)
+    {
+        await db.Database.MigrateAsync("20261226141556_SqliteInitial");
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO Items (FeedId, OwnedBy, UniqueId, Datetime, UpdateTime, Title, Unread, Starred) VALUES
+                (1, 'alice', 'id', '2024-01-01', '2024-01-01', 'title', 0, 0),
+                (1, 'alice', 'id', '2024-01-01', '2024-01-01', 'title', 1, 1);
+            """);
+        if (conflict)
+        {
+            await db.Database.ExecuteSqlRawAsync("UPDATE Items SET Content='different' WHERE Starred=1");
+            var error = await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => db.Database.MigrateAsync());
+            Assert.Contains("Review_blank_or_ambiguous_item_IDs", error.Message);
+            Assert.Equal(2, await db.Items.CountAsync());
+            return;
+        }
+        await db.Database.MigrateAsync();
+        var status = await db.FeedStatuses.SingleAsync();
+        Assert.Equal(1, status.ItemCount);
+        Assert.Equal(1, status.Starred);
+        Assert.Equal(0, status.Unread);
+        db.Add(new Item { FeedId = 1, UniqueId = "id" });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task SharedLimitBoundsParallelDownloadsAcrossEntryPoints()
+    {
+        provider.GetRequiredService<FeedSchedule>().Concurrency = 2;
+        db.AddRange(new Feed { URL = "https://example.org/second" },
+            new Feed { URL = "https://example.org/third", Disabled = true });
+        await db.SaveChangesAsync();
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = 0;
+        handler.Reply = async (_, ct) =>
+        {
+            if (Interlocked.Increment(ref started) == 2) ready.SetResult();
+            await release.Task.WaitAsync(ct);
+            return Rss();
+        };
+        var cycle = Worker.RunOnce(default);
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True((await Manual.SyncFeed(1)).Value!.AlreadyRunning);
+        var third = Manual.SyncFeed(3);
+        Assert.Equal(2, started);
+        release.SetResult();
+        await cycle;
+        Assert.True((await third).Value!.Status);
+        Assert.Equal(3, await db.Items.CountAsync());
+    }
+
+    [Fact]
+    public async Task RepeatedServerErrorBacksOffToCapAndRecovers()
+    {
+        provider.GetRequiredService<FeedSchedule>().Maximum = TimeSpan.FromMinutes(30);
+        handler.Reply = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        foreach (var minutes in new[] { 10, 20, 30, 30 })
+        {
+            await Worker.RunOnce(default);
+            var feed = await db.Feeds.AsNoTracking().SingleAsync();
+            var delay = feed.NextCheckUtc!.Value - clock.GetUtcNow().UtcDateTime;
+            Assert.InRange(delay.TotalMinutes, minutes * 0.8, minutes);
+            clock.Advance(delay);
+        }
+        handler.Reply = (_, _) => Task.FromResult(Rss());
+        await Worker.RunOnce(default);
+        var recovered = await db.Feeds.SingleAsync();
+        Assert.Equal(0, recovered.Failures);
+        Assert.Equal(TimeSpan.FromMinutes(10), recovered.NextCheckUtc - recovered.LastNewItemUtc);
+    }
+}

@@ -63,9 +63,7 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddDbContext<SyndicatorContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Sqlite") ?? "Data Source=syndicator.db"));
-builder.Services.AddSyndicatorServices();
-if (builder.Configuration.GetValue("FeedSync:Enabled", true))
-    builder.Services.AddHostedService<FeedSyncWorker>();
+builder.Services.AddSyndicatorServices(builder.Configuration);
 
 var app = builder.Build();
 

@@ -1,110 +1,43 @@
-﻿using AngleSharp.Html.Parser;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Syndicator.Data;
-using Syndicator.Data.Models;
-using System.Net.Http.Headers;
+using System.ServiceModel.Syndication;
+using AngleSharp.Html.Parser;
 
-namespace Syndicator.Services
+namespace Syndicator.Services;
+
+public sealed class ImageService(FeedHttp http)
 {
-    public class ImageService
+    public (string, byte[]) LoadImage(string feedIcon)
     {
-        private readonly HttpClient _httpClient;
-        private readonly SyndicatorContext _context;
-        private readonly ILogger<ImageService> _log;
+        var parts = feedIcon.Split(';');
+        return (parts[0], Convert.FromBase64String(parts[1]));
+    }
 
-        public ImageService(IHttpClientFactory httpClientFactory, SyndicatorContext context, ILogger<ImageService> logger)
+    public async Task<string?> FindIcon(SyndicationFeed source, CancellationToken token)
+    {
+        try
         {
-            _httpClient = httpClientFactory.CreateClient();
-            _context = context;
-            _log = logger;
+            if (source.ImageUrl is { IsAbsoluteUri: true } image && await Image(image, token) is { } icon)
+                return icon;
+            var site = source.Links.FirstOrDefault(l => l.Uri?.IsAbsoluteUri == true)?.Uri ?? source.BaseUri;
+            if (site?.IsAbsoluteUri != true) return null;
+            var root = new Uri(site, "/");
+            if (await Image(new Uri(root, "favicon.ico"), token) is { } favicon) return favicon;
+            var page = await http.Get(root, null, token);
+            using var html = new MemoryStream(page.Body);
+            using var document = await new HtmlParser().ParseDocumentAsync(html, token);
+            var href = document.QuerySelector("link[rel=icon]")?.GetAttribute("href");
+            return href == null ? null : await Image(new Uri(root, href), token);
         }
+        catch (Exception) when (!token.IsCancellationRequested) { return null; }
+    }
 
-        public async Task<bool> UpdateIconByUrl(int feedId, string? url)
+    private async Task<string?> Image(Uri uri, CancellationToken token)
+    {
+        try
         {
-            if (string.IsNullOrWhiteSpace(url)) return false;
-
-            var image = await FetchImage(url);
-            if (image is null) return false;
-
-            return await StoreImage(feedId, image);
+            var result = await http.Get(uri, null, token);
+            return result.Body.Length > 0 && result.MediaType is "image/png" or "image/jpeg" or "image/gif" or "image/webp" or "image/x-icon" or "image/vnd.microsoft.icon"
+                ? $"{result.MediaType};{Convert.ToBase64String(result.Body)}" : null;
         }
-
-        public async Task<bool> UpdateIconByFavicon(int feedId, string? url)
-        {
-            if (string.IsNullOrWhiteSpace(url)) return false;
-
-            var uri = new Uri(url);
-            var authority = uri.GetLeftPart(UriPartial.Authority);
-            if (authority is null) return false;
-
-            var image = await FetchImage($"{authority}/favicon.ico") ?? await GetIconLink(authority);
-            if (image is null)
-            {
-                return false;
-            }
-
-            return await StoreImage(feedId, image);
-        }
-
-        public (string, byte[]) LoadImage(string feedIcon)
-        {
-            var parts = feedIcon.Split(";");
-
-            return (parts[0], Convert.FromBase64String(parts[1]));
-        }
-
-        private async Task<string?> FetchImage(string url)
-        {
-            try
-            {
-                var resp = await _httpClient.GetAsync(url);
-                if (!resp.IsSuccessStatusCode) return null;
-
-                var contentType = resp.Content.Headers.ContentType?.MediaType;
-                var content = await resp.Content.ReadAsByteArrayAsync();
-                if (content.Length == 0) return null;
-
-                return $"{contentType ?? "image/unknown"};{Convert.ToBase64String(content)}";
-            }
-            catch (Exception e)
-            {
-                _log.LogError(e, "Could not fetch image for feed on url: {url}", url);
-                return null;
-            }
-        }
-
-        private async Task<string?> GetIconLink(string url)
-        {
-            var resp = await _httpClient.GetStringAsync(url);
-            var parser = new HtmlParser();
-            var document = await parser.ParseDocumentAsync(resp);
-            var iconLink = document.All.Where(m => m.LocalName == "link" && m.GetAttribute("rel") == "icon").Select(m => m.GetAttribute("href")).FirstOrDefault();
-            if (iconLink == null) return null;
-
-            return await FetchImage($"{url}/{iconLink}");
-        }
-
-        private async Task<bool> StoreImage(int feedId, string image)
-        {
-            try
-            {
-                var feed = await _context.Feeds
-                    .FirstOrDefaultAsync(f => f.FeedId == feedId);
-                
-                if (feed is null) return false;
-
-                feed.Icon = image;
-
-                await _context.SaveChangesAsync();
-
-                return true;
-            }
-            catch (Exception e)
-            {
-                _log.LogError(e, "Could not store image for feed with id: {id}", feedId);
-                return false;
-            }
-        }
+        catch (Exception) when (!token.IsCancellationRequested) { return null; }
     }
 }

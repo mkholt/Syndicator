@@ -1,181 +1,132 @@
-﻿using System.ServiceModel.Syndication;
-using System.Xml;
 using Microsoft.EntityFrameworkCore;
-using System.Text;
-using System.Security.Cryptography;
-using Ganss.Xss;
-using Microsoft.Extensions.Logging;
 using Syndicator.Data;
 using Syndicator.Data.Models;
-using DBSyncStatus = Syndicator.Data.Models.SyncStatus;
-using SyncStatus = Syndicator.Models.DTO.SyncStatus;
+using Result = Syndicator.Models.DTO.SyncStatus;
 
-namespace Syndicator.Services
+namespace Syndicator.Services;
+
+public sealed class SyncOptions
 {
-    public class SyncService
+    public bool RefreshImage { get; set; }
+}
+
+public sealed class FeedSchedule
+{
+    public int Concurrency { get; set; } = 4;
+    public TimeSpan Poll { get; set; } = TimeSpan.FromMinutes(1);
+    public TimeSpan Lease { get; set; } = TimeSpan.FromMinutes(3);
+    public TimeSpan Active { get; set; } = TimeSpan.FromMinutes(10);
+    public TimeSpan Maximum { get; set; } = TimeSpan.FromHours(6);
+
+    public TimeSpan Delay(int exponent, bool jitter = false)
     {
-        private readonly HttpClient _client;
-        private static readonly SemaphoreSlim SyncLock = new(1);
-        private readonly SyndicatorContext _context;
-        private readonly HtmlSanitizer _sanitizer;
-        private readonly ImageService _imageHandler;
-        private readonly ILogger<SyncService> _log;
+        var factor = Math.Pow(2, Math.Min(30, exponent));
+        var seconds = Math.Min(Maximum.TotalSeconds, Active.TotalSeconds * factor);
+        return TimeSpan.FromSeconds(seconds * (jitter ? 0.8 + Random.Shared.NextDouble() * 0.2 : 1));
+    }
+}
 
-        public SyncService(IHttpClientFactory clients, SyndicatorContext context, HtmlSanitizer sanitizer, ILogger<SyncService> log, ImageService imageHandler)
-        {
-            _client = clients.CreateClient("feeds");
-            _context = context;
-            _sanitizer = sanitizer;
-            _log = log;
-            _imageHandler = imageHandler;
-        }
-
-        public async Task<SyncStatus> SyncFeed(Feed feed, SyncOptions? options = null, CancellationToken token = default)
-        {
-            // Single-instance deployment: serialize timer and manual sync through persistence.
-            await SyncLock.WaitAsync(token);
-            try
-            {
-                return await SyncCore(feed, options, token);
-            }
-            finally
-            {
-                SyncLock.Release();
-            }
-        }
-
-        private async Task<SyncStatus> SyncCore(Feed feed, SyncOptions? options, CancellationToken token)
-        {
-            _log.LogInformation("Syncing feed ({id}) \"{name}\": {url}", feed.FeedId, feed.Name, feed.URL);
-
-            if (feed.URL is null) return SyncStatus.Failure(feed.FeedId, feed.Name, "Missing URL in feed");
-
-            try
-            {
-                var items = await ReadFeed(feed.FeedId, feed.URL, feed.Icon, options, token);
-                var count = await SaveItems(feed, items, token);
-
-                _log.LogInformation("Added {count} items for feed {id}", count, feed.FeedId);
-
-                return SyncStatus.Success(feed.FeedId, feed.Name, count);
-            }
-            catch (Exception e) when (!token.IsCancellationRequested)
-            {
-                _log.LogError(e, "An error occurred adding the items");
-
-                _context.ChangeTracker.Clear();
-                await _context.AddAsync(new DBSyncStatus(feed.FeedId, e.Message), token);
-                await _context.SaveChangesAsync(token);
-
-                return SyncStatus.Failure(feed.FeedId, feed.Name, e.Message);
-            }
-        }
-
-        private async Task<int> SaveItems(Feed feed, IEnumerable<Item> items, CancellationToken token)
-        {
-            var existing = await _context.Items.Where(i => i.FeedId == feed.FeedId).Select(i => i.UniqueId).ToHashSetAsync(token);
-            var newItems = items.ExceptBy(existing, i => i.UniqueId).ToArray();
-
-            await _context.AddRangeAsync(newItems);
-            await _context.AddAsync(new DBSyncStatus(feed.FeedId, newItems.Length));
-            await _context.SaveChangesAsync(token);
-
-            return newItems.Length;
-        }
-
-        private async Task<IEnumerable<Item>> ReadFeed(int feedId, string feedUrl, string? feedIcon, SyncOptions? options, CancellationToken token)
-        {
-            using var response = await _client.GetAsync(feedUrl, token);
-            response.EnsureSuccessStatusCode();
-            using var stream = await response.Content.ReadAsStreamAsync(token);
-            using var reader = XmlReader.Create(stream);
-            var remoteFeed = SyndicationFeed.Load(reader);
-
-            if (feedIcon is null || options?.RefreshImage == true)
-            {
-                await UpdateFeedIcon(feedId, remoteFeed);
-            }
-
-            return remoteFeed.Items.Select(i => MapItem(feedId, i));
-        }
-
-        private Item MapItem(int feedId, SyndicationItem i)
-        {
-            return new Item
-            {
-                FeedId = feedId,
-                Unread = true,
-                Title = i.Title.Text,
-                Author = GetAuthor(i.Authors),
-                Content = ReadContent(i.Content ?? i.Summary),
-                Datetime = i.PublishDate.UtcDateTime,
-                UpdateTime = i.LastUpdatedTime.UtcDateTime,
-                Link = GetLink(i.Links),
-                UniqueId = GetId(i)
-            };
-        }
-
-        private static string GetId(SyndicationItem item)
-        {
-            if (!string.IsNullOrWhiteSpace(item.Id)) return item.Id;
-
-            var title = item.Title?.Text.ToLowerInvariant() ?? "";
-            var url = item.Links.FirstOrDefault()?.Uri.ToString() ?? "";
-
-            string key;
-            if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(url))
-            {
-                var sb = new StringBuilder();
-                var writer = XmlWriter.Create(sb);
-                item.SaveAsRss20(writer);
-
-                key = sb.ToString();
-            }
-            else
-            {
-                key = $"{title}-{url}";
-            }
-
-            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(key));
-            var hashString = hash.Aggregate(new StringBuilder(), (p, c) => p.Append(c.ToString("x2")));
-            return hashString.ToString();
-        }
-
-        private static string? GetLink(IEnumerable<SyndicationLink> links) => links.FirstOrDefault()?.Uri.ToString();
-
-        private static string? GetAuthor(IEnumerable<SyndicationPerson> authors)
-        {
-            var author = authors.FirstOrDefault();
-            if (author is null) return null;
-
-            if (!string.IsNullOrWhiteSpace(author.Name)) return author.Name;
-            if (!string.IsNullOrWhiteSpace(author.Email)) return author.Email;
-
-            return null;
-        }
-
-        private string? ReadContent(SyndicationContent? content)
-        {
-            return content switch
-            {
-                null => null,
-                TextSyndicationContent textContent => _sanitizer.Sanitize(textContent.Text),
-                UrlSyndicationContent urlContent => urlContent.Url.ToString(),
-                XmlSyndicationContent => "Unhandled XmlContent",
-                _ => null
-            };
-        }
-
-        private async Task UpdateFeedIcon(int feedId, SyndicationFeed feed)
-        {
-            var updated = await _imageHandler.UpdateIconByUrl(feedId, feed.ImageUrl?.ToString());
-            if (!updated) updated = await _imageHandler.UpdateIconByFavicon(feedId, GetLink(feed.Links));
-            if (!updated) await _imageHandler.UpdateIconByFavicon(feedId, feed.BaseUri?.ToString());
-        }
+public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser parser, ImageService images,
+    TimeProvider clock, FeedSchedule schedule)
+{
+    public static IQueryable<Feed> Available(IQueryable<Feed> feeds, DateTime now, bool automatic)
+    {
+        if (automatic)
+            feeds = feeds.Where(f => !f.Disabled && (f.NextCheckUtc == null || f.NextCheckUtc <= now));
+        return feeds.Where(f => (f.RetryAfterUtc == null || f.RetryAfterUtc <= now)
+            && (f.LeaseUntilUtc == null || f.LeaseUntilUtc <= now));
     }
 
-    public class SyncOptions
+    public async Task<Result> Refresh(int id, Guid claim, bool automatic, SyncOptions? options, CancellationToken token)
     {
-        public bool RefreshImage { get; set; }
+        var now = clock.GetUtcNow().UtcDateTime;
+        var target = db.Feeds.Where(f => f.FeedId == id);
+        var acquired = await Available(target, now, automatic).ExecuteUpdateAsync(s => s
+            .SetProperty(f => f.ClaimId, claim).SetProperty(f => f.LeaseUntilUtc, now + schedule.Lease), token);
+        if (acquired == 0)
+        {
+            var current = await target.SingleOrDefaultAsync(token);
+            var reason = current == null ? "Not found" : current.LeaseUntilUtc > now ? "Already running" :
+                current.RetryAfterUtc > now ? "Rate limited" : "Not due";
+            return new(id, current?.Name) { Error = reason, AlreadyRunning = current?.LeaseUntilUtc > now, SyncTime = clock.GetUtcNow() };
+        }
+        var feed = await target.SingleAsync(f => f.ClaimId == claim, token);
+        var response = await http.Get(new Uri(feed.URL, UriKind.Absolute), feed, token);
+        var added = 0;
+        if (!response.Unchanged)
+        {
+            var (source, items) = parser.Parse(id, response.Body, token);
+            if (feed.Icon == null || options?.RefreshImage == true)
+                feed.Icon = await images.FindIcon(source, token) ?? feed.Icon;
+            added = await StageNewItems(id, items, token);
+        }
+        feed.ValidatorTarget = response.Target;
+        feed.ETag = response.ETag ?? (response.Unchanged ? feed.ETag : null);
+        feed.LastModified = response.Modified ?? (response.Unchanged ? feed.LastModified : null);
+        now = clock.GetUtcNow().UtcDateTime;
+        feed.LastSuccessUtc = now;
+        if (added > 0) feed.LastNewItemUtc = now;
+        feed.Failures = 0;
+        feed.RetryAfterUtc = null;
+        feed.Unchanged = added > 0 ? 0 : Math.Min(30, feed.Unchanged + 1);
+        feed.NextCheckUtc = now + schedule.Delay(feed.Unchanged);
+        return await Commit(feed, claim, new SyncStatus(id, added), token);
+    }
+
+    private async Task<int> StageNewItems(int id, Item[] items, CancellationToken token)
+    {
+        var added = 0;
+        foreach (var batch in items.Chunk(250))
+        {
+            var ids = batch.Select(i => i.UniqueId).ToArray();
+            var existing = await db.Items.Where(i => i.FeedId == id && ids.Contains(i.UniqueId))
+                .Select(i => i.UniqueId).ToHashSetAsync(token);
+            var fresh = batch.Where(i => !existing.Contains(i.UniqueId)).ToArray();
+            db.Items.AddRange(fresh);
+            added += fresh.Length;
+        }
+        return added;
+    }
+
+    public async Task<Result> RecordFailure(int id, Guid claim, Exception error, CancellationToken token)
+    {
+        var feed = await db.Feeds.SingleOrDefaultAsync(f => f.FeedId == id && f.ClaimId == claim, token);
+        if (feed == null) return new(id, null) { Error = "Claim lost", SyncTime = clock.GetUtcNow() };
+        var diagnosis = error switch
+        {
+            PublisherError publisher => publisher.Message,
+            OperationCanceledException => "Feed request timed out",
+            HttpRequestException or IOException => "Download failed or exceeded size limit",
+            UriFormatException => "Invalid or disallowed URL",
+            DbUpdateException => "Could not save articles",
+            System.Xml.XmlException or FormatException or NotSupportedException => "Malformed or unsupported feed",
+            _ => "Feed processing failed"
+        };
+        feed.Failures = Math.Min(30, feed.Failures + 1);
+        var slow = error is PublisherError { Transient: false } or System.Xml.XmlException or FormatException or NotSupportedException;
+        var now = clock.GetUtcNow().UtcDateTime;
+        var next = now + schedule.Delay(feed.Failures - 1 + (slow ? 3 : 0), jitter: true);
+        feed.RetryAfterUtc = (error as PublisherError)?.RetryAt?.UtcDateTime;
+        if (error is PublisherError { StatusCode: System.Net.HttpStatusCode.TooManyRequests } && feed.RetryAfterUtc == null)
+            feed.RetryAfterUtc = next;
+        feed.NextCheckUtc = feed.RetryAfterUtc > next ? feed.RetryAfterUtc : next;
+        return await Commit(feed, claim, new SyncStatus(id, diagnosis), token);
+    }
+
+    private async Task<Result> Commit(Feed feed, Guid claim, SyncStatus status, CancellationToken token)
+    {
+        status.SyncTime = clock.GetUtcNow();
+        db.SyncStatuses.Add(status);
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        // SQLite holds the writer lock through commit. Roll back ALL writes unless we still own the lease.
+        await db.SaveChangesAsync(token);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var released = await db.Feeds.Where(f => f.FeedId == feed.FeedId && f.ClaimId == claim && f.LeaseUntilUtc > now)
+            .ExecuteUpdateAsync(s => s.SetProperty(f => f.ClaimId, (Guid?)null)
+                .SetProperty(f => f.LeaseUntilUtc, (DateTime?)null), token);
+        if (released != 1) return new(feed.FeedId, feed.Name) { Error = "Claim lost", SyncTime = clock.GetUtcNow() };
+        await transaction.CommitAsync(token);
+        return new(feed.FeedId, feed.Name) { Status = status.Status, ItemCount = status.ItemCount,
+            SyncTime = status.SyncTime, Error = status.Error };
     }
 }
