@@ -1,7 +1,4 @@
-﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
 using Syndicator.Data.Auth;
 using Syndicator.Data.Models;
 
@@ -21,32 +18,10 @@ namespace Syndicator.Data
 
         public string? UserId { get; }
 
-        private readonly string? _connectionString;
-        private readonly QueryLogger _queryLogger;
-
         public SyndicatorContext(DbContextOptions<SyndicatorContext> options,
-            IGetClaimsProvider userData,
-            IWebHostEnvironment environment,
-            IConfiguration configuration,
-            QueryLogger queryLogger
-        ) : base(options)
+            IGetClaimsProvider userData) : base(options)
         {
             UserId = userData.UserId;
-
-            _connectionString = environment.IsDevelopment()
-                ? configuration.GetConnectionString("AZURE_SQL_CONNECTIONSTRING")
-                : Environment.GetEnvironmentVariable("AZURE_SQL_CONNECTIONSTRING");
-
-            _queryLogger = queryLogger;
-        }
-
-        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        {
-            optionsBuilder.UseSqlServer(_connectionString, opt => opt.EnableRetryOnFailure());
-            optionsBuilder.LogTo(_queryLogger.LogQuery, new[]
-            {
-                DbLoggerCategory.Database.Command.Name
-            }, Microsoft.Extensions.Logging.LogLevel.Information);
         }
 
         //I only have to override these two version of SaveChanges, as the other two versions call these
@@ -54,7 +29,7 @@ namespace Syndicator.Data
         {
             if (UserId is null) throw new NullReferenceException("UserID not set when trying to update database");
 
-            this.MarkCreatedItemAsOwnedBy(UserId);
+            this.EnforceOwnership(UserId);
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
@@ -62,12 +37,16 @@ namespace Syndicator.Data
         {
             if (UserId is null) throw new NullReferenceException("UserID not set when trying to update database");
 
-            this.MarkCreatedItemAsOwnedBy(UserId);
+            this.EnforceOwnership(UserId);
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            // Include the owner in UPDATE/DELETE predicates, even for detached rows.
+            modelBuilder.Entity<Feed>().Property(x => x.OwnedBy).IsConcurrencyToken();
+            modelBuilder.Entity<Item>().Property(x => x.OwnedBy).IsConcurrencyToken();
+            modelBuilder.Entity<Tag>().Property(x => x.OwnedBy).IsConcurrencyToken();
             modelBuilder.Entity<Feed>().HasQueryFilter(x => x.OwnedBy == UserId);
             modelBuilder.Entity<FeedStatus>().ToView(nameof(FeedStatuses)).HasQueryFilter(x => x.OwnedBy == UserId).HasKey(x => x.FeedId);
             modelBuilder.Entity<Item>().HasQueryFilter(x => x.OwnedBy == UserId);

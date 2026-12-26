@@ -2,7 +2,7 @@ import React, { useState } from "react"
 import { Button, Table } from "antd"
 import { EditableRow } from "./EditableRow"
 import { DataTypes, EditableCell, EditableCellProps } from "./EditableCell"
-import { editableRow } from "./index.module.css"
+import styles from "./index.module.css"
 import { AnyObject } from "antd/es/_util/type"
 
 type TableProps<TItem extends KeyedItem> = Parameters<typeof Table<TItem>>[0]
@@ -106,7 +106,7 @@ export const EditableTable = <TItem extends KeyedItem>({ columns: defaultColumns
 			</Button>
 			<Table
 				components={components}
-				rowClassName={() => editableRow}
+				rowClassName={() => styles.editableRow}
 				dataSource={dataSource}
 				columns={columns as ColumnTypes<TItem>}
 				bordered

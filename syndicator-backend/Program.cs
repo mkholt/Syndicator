@@ -1,34 +1,19 @@
-using Ganss.Xss;
-using LinqKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 using Microsoft.OpenApi.Models;
 using Syndicator.Backend;
 using Syndicator.Data;
-using Syndicator.Data.Auth;
-using Syndicator.Services;
 using Syndicator.Services.Security;
 using System.Reflection;
 using System.Text.Json.Serialization;
 
-var builder = WebApplication.CreateBuilder(args);
+var migrate = args is ["--migrate"];
+var builder = WebApplication.CreateBuilder(migrate ? [] : args);
 
 // Add services to the container.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"))
-        .EnableTokenAcquisitionToCallDownstreamApi()
-            //.AddMicrosoftGraph(builder.Configuration.GetSection("MicrosoftGraph"))
-            .AddInMemoryTokenCaches();
-
-// The following lines code instruct the asp.net core middleware to use the data in the "roles" claim in the Authorize attribute and User.IsInrole()
-// See https://docs.microsoft.com/aspnet/core/security/authorization/roles?view=aspnetcore-2.2 for more info.
-builder.Services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
-{
-    // The claim in the Jwt token where App roles are available.
-    options.TokenValidationParameters.RoleClaimType = "roles";
-});
+    .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
 
 // Adding authorization policies that enforce authorization using Azure AD roles.
 builder.Services.AddAuthorization(options =>
@@ -76,35 +61,50 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-builder.Services.AddSingleton<QueryLogger>();
-
-builder.Services.AddDbContext<SyndicatorContext>();
-builder.Services.AddHttpContextAccessor();
-
-// Register all service types
-typeof(SyncService).Assembly.GetTypes()
-    .Where(s => s.Name.EndsWith("Service") && !s.IsInterface)
-    .ForEach(s => builder.Services.Add(new ServiceDescriptor(s, s, ServiceLifetime.Scoped)));
-
-builder.Services.AddScoped<IGetClaimsProvider, GetClaimsFromUser>();
-builder.Services.AddSingleton<HtmlSanitizer, HtmlSanitizer>();
-
-builder.Services.AddHttpClient();
+builder.Services.AddDbContext<SyndicatorContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("Sqlite") ?? "Data Source=syndicator.db"));
+builder.Services.AddSyndicatorServices();
+if (builder.Configuration.GetValue("FeedSync:Enabled", true))
+    builder.Services.AddHostedService<FeedSyncWorker>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// The installer runs this command with the service stopped, before switching releases.
+// Do not start the web server or scheduled feed refreshes in migration mode.
+if (migrate)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<SyndicatorContext>();
+    await db.Database.MigrateAsync();
+    return;
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
-
+// Production listens on loopback behind a TLS-terminating reverse proxy.
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapGet("/healthz", async (SyndicatorContext db, CancellationToken token) =>
+{
+    // Also verify the view and the database path configured for the running service.
+    await db.FeedStatuses.Select(f => f.FeedId).Take(1).ToListAsync(token);
+    return Results.Text("ready");
+});
+app.MapGet("/api/client-config", (IConfiguration config) => new
+{
+    tenantId = config["AzureAd:TenantId"],
+    clientId = config["Spa:ClientId"],
+    scope = $"api://{config["AzureAd:ClientId"]}/{config["AzureAd:Scopes"]}"
+});
+app.MapFallback("/api/{**path}", () => Results.NotFound());
+app.MapFallbackToFile("index.html");
 
 app.Run();

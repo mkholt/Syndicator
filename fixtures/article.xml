@@ -1,0 +1,7 @@
+<rss version="2.0"><channel>
+  <title>Fixture</title><description>Offline test</description>
+  <item><guid isPermaLink="false">sample-1</guid><title>Sample article</title>
+    <pubDate>Mon, 01 Jan 2024 12:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Some <strong>formatted</strong> text and <a href="https://example.org/">a link</a>.</p><script>alert(1)</script><img onerror="alert(2)">]]></description>
+  </item>
+</channel></rss>

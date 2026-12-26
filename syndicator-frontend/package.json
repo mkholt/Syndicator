@@ -1,57 +1,39 @@
 {
   "name": "syndicator-frontend",
-  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "dependencies": {
-    "@ant-design/icons": "^5.2.6",
-    "@azure/msal-browser": "^2.38.3",
-    "@azure/msal-react": "^1.5.12",
-    "@tanstack/react-query": "^5.8.1",
-    "@testing-library/jest-dom": "^5.17.0",
-    "@testing-library/react": "^13.4.0",
-    "@testing-library/user-event": "^13.5.0",
-    "@vitejs/plugin-react": "^4.2.0",
-    "antd": "^5.11.0",
-    "browserslist-to-esbuild": "^1.2.0",
-    "http-proxy-middleware": "^2.0.6",
-    "opml-to-json": "^1.0.1",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-hotkeys-hook": "^4.4.1",
-    "react-router-dom": "^6.18.0",
-    "typescript": "^4.9.5",
-    "use-local-storage-state": "^19.1.0",
-    "vite": "^5.0.2",
-    "vite-plugin-node-polyfills": "^0.17.0",
-    "vite-tsconfig-paths": "^4.2.1",
-    "web-vitals": "^2.1.4"
-  },
+  "packageManager": "yarn@1.22.22",
+  "engines": { "node": "26.13.1", "yarn": "1.22.22" },
   "scripts": {
-    "start": "set HTTPS=true&&vite",
+    "start": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview",
-    "prestart": "tsc --module esnext --moduleResolution node --outdir aspnetcore aspnetcore-https.ts aspnetcore-react.ts && node aspnetcore/aspnetcore-https && node aspnetcore/aspnetcore-react",
-    "lint": "eslint --ignore-pattern \"*.js\" ."
+    "test": "vitest run",
+    "lint": "eslint src tests vite.config.ts"
   },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
+  "dependencies": {
+    "@ant-design/icons": "6.3.4",
+    "@azure/msal-browser": "5.32.0",
+    "@azure/msal-react": "5.9.1",
+    "@tanstack/react-query": "5.108.10",
+    "antd": "6.7.5",
+    "dompurify": "^3.3.0",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "react-hotkeys-hook": "^4.4.1",
+    "react-router-dom": "^7.18.3",
+    "use-local-storage-state": "^19.1.0"
   },
   "devDependencies": {
-    "@tanstack/react-query-devtools": "^4.36.1",
-    "@types/jest": "^29.5.7",
-    "@types/node": "^18.18.8",
-    "@types/react": "^18.2.35",
-    "@types/react-dom": "^18.2.14",
-    "@typescript-eslint/eslint-plugin": "^5.62.0",
-    "@typescript-eslint/parser": "^5.62.0",
-    "eslint": "^8.53.0",
-    "eslint-config-react-app": "^7.0.1",
-    "eslint-plugin-react": "^7.33.2",
-    "jest-editor-support": "^30.3.1",
-    "vite-css-modules": "^1.8.4"
+    "@tanstack/react-query-devtools": "5.108.10",
+    "@types/node": "^26",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "6.4.0",
+    "eslint": "^10",
+    "jsdom": "^29",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
   }
 }

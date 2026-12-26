@@ -1,7 +1,7 @@
 import React from "react"
 import { ColorPicker, Form, FormInstance, Input, InputRef } from "antd"
 import { useEditableContext } from "hooks"
-import { editableCellValueWrap } from "./index.module.css"
+import styles from "./index.module.css"
 import { ColumnTitle } from "antd/es/table/interface"
 
 export type DataTypes = "string" | "number" | "color"
@@ -71,7 +71,6 @@ export const EditableCell = <TItem,>({
 					<ColorPicker
 						showText
 						format="hex"
-						onChangeComplete={value => form.setFieldValue(dataIndex, value.toHexString()) }
 						onOpenChange={open => !open && save()}
 					/>)
 				break
@@ -81,6 +80,7 @@ export const EditableCell = <TItem,>({
 				<Form.Item
 					style={{ margin: 0 }}
 					name={dataIndex as unknown}
+					normalize={dataType === "color" ? value => value.toHexString() : undefined}
 					rules={[
 						{
 							required: true,
@@ -94,7 +94,7 @@ export const EditableCell = <TItem,>({
 			)
 		} else {
 			childNode = (
-				<div className={editableCellValueWrap} style={{ paddingRight: 24 }} onClick={toggleEdit}>
+				<div className={styles.editableCellValueWrap} style={{ paddingRight: 24 }} onClick={toggleEdit}>
 					{getDisplayValue(dataType ?? "string", children)}
 				</div>
 			)
@@ -103,7 +103,6 @@ export const EditableCell = <TItem,>({
 
 	return <td {...restProps}>
 		{childNode}
-		FieldValue: {JSON.stringify(record[dataIndex])}
 	</td>
 }
 

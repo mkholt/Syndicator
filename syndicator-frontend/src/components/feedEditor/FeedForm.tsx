@@ -1,10 +1,11 @@
 import React from "react"
-import { Feed, FeedCreate, type Tag as TagType } from "models"
+import { Feed, FeedCreate, type BaseTag } from "models"
 import { FeedDeleteButton, FeedIcon, FeedSyncButton, SyncStatus } from "components"
-import { Button, Form, type FormInstance, FormProps, Input, Select, Space, Tag } from "antd"
+import { Button, Form, type FormInstance, FormProps, Input, Select, type SelectProps, Space, Tag } from "antd"
 import { useTags, useToken } from "hooks"
-import type { CustomTagProps } from "rc-select/lib/BaseSelect"
 import { SaveOutlined, UndoOutlined } from "@ant-design/icons"
+
+type CustomTagProps = Parameters<NonNullable<SelectProps["tagRender"]>>[0]
 
 type FullProps = {
 	feed: Feed
@@ -86,8 +87,7 @@ export const FeedForm = (props: FeedFormProps) => {
 	)
 }
 
-// eslint-disable-next-line react/display-name
-const onRenderTag = (tags: TagType[]) => ({ label, value, closable, onClose }: CustomTagProps) => {
+const onRenderTag = (tags: BaseTag[]) => ({ label, value, closable, onClose }: CustomTagProps) => {
 	const onPreventMouseDown = (event: React.MouseEvent<HTMLSpanElement>) => {
 		event.preventDefault()
 		event.stopPropagation()

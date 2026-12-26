@@ -3,7 +3,7 @@
  * Any changes made to this file can be lost when this file is regenerated.
  */
 
-import { ItemOperation } from "./enums/item-operation"
+import { ItemOperation } from "./enums/item-operation";
 
 export interface ItemMarker {
 	operation: ItemOperation;

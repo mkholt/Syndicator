@@ -25,7 +25,8 @@ export const FeedEditorButtons: React.FC = () => {
 		}
 
 		await action(actionProps)
-	}, [action, contextHolder, queryClient])
+		await queryClient.invalidateQueries()
+	}, [action, queryClient])
 
 	return (
 		<>
@@ -50,7 +51,7 @@ const onSyncResult = (results: unknown) => {
 		return "No results returned"
 	}
 
-	const failed = results.reduce<number>((p, r) => isSyncStatus(r) && r.error ? p+1 : p, 0)
+	const failed = results.reduce<number>((p, r) => !isSyncStatus(r) || !r.status ? p+1 : p, 0)
 	if (failed) {
 		return `${failed} of ${results.length} feeds failed`
 	}

@@ -1,0 +1,46 @@
+name: Syndicator CI and CD
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: syndicator-frontend/.nvmrc
+      - run: npm install --global yarn@1.22.22
+      - run: ./scripts/check.sh
+      - name: Verify clean checkout
+        run: |
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Audit frontend packages
+        working-directory: syndicator-frontend
+        run: yarn audit
+      - name: Package and test the systemd deployment
+        run: |
+          ./scripts/package.sh
+          ./scripts/test-deployment.sh
+          ./scripts/test-systemd.sh
+      - name: Deliver Linux x64 package
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        uses: actions/upload-artifact@v7
+        with:
+          name: syndicator-linux-x64
+          path: artifacts/syndicator-linux-x64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+      - name: Deliver standalone installer
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        uses: actions/upload-artifact@v7
+        with:
+          path: artifacts/syndicator.sh
+          archive: false
+          if-no-files-found: error
+          overwrite: true
