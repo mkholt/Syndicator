@@ -1,18 +1,18 @@
 import React from "react"
 import { StarFilled, NotificationFilled, LoadingOutlined, WifiOutlined, TagsOutlined, EditOutlined, TagTwoTone } from "@ant-design/icons"
 import { Link } from "react-router-dom"
-import { QueryStatus, useFeeds, useTags, useToken } from "hooks"
+import { QueryStatus, useFeeds, useTags } from "hooks"
 import { Badge, Menu, MenuProps, Space } from "antd"
 import { FeedIcon } from "components"
 import type { BaseTag, Feed } from "models"
 
 export const Navigation: React.FC = () => {
-	const [token] = useToken()
 
-	const { status: tagStatus, data: tags } = useTags(token)
-	const { status: feedStatus, data: feeds } = useFeeds(token)
+	const { status: tagStatus, data: tags } = useTags()
+	const { status: feedStatus, data: feeds } = useFeeds()
 
 	const items: MenuProps["items"] = [
+		{key: "articles", label: <Link to="/articles">All articles</Link>},
 		{
 			key: "itm-unread",
 			icon: <NotificationFilled />,

@@ -1,7 +1,6 @@
-import React from "react"
+import { useMutation } from "@tanstack/react-query"
 import { message } from "antd"
-import { useToken } from "hooks"
-import { BodyType, HttpMethod, api } from "lib"
+import { BodyType, HttpMethod, useApi } from "lib"
 import type { MessageInstance } from "antd/es/message/interface"
 
 export type ActionProps = {
@@ -19,16 +18,10 @@ export type ActionProps = {
 export type ContextHolder = ReturnType<typeof message.useMessage>[1]
 
 export const useAction = (): [(props: ActionProps) => Promise<boolean>, ContextHolder, MessageInstance] => {
-	const [token] = useToken()
+	const api = useApi()
 	const [notification, contextHolder] = message.useMessage()
 
-	const cb = React.useCallback(async ({path, method, body, messages, onResult}: ActionProps) => {
-		if (!token) {
-			notification.error("The authentication token was not set, please refresh and try again")
-	
-			return false
-		}
-
+	const { mutateAsync: cb } = useMutation({ mutationFn: async ({path, method, body, messages, onResult}: ActionProps) => {
 		const loadingKey = `loading-${path}`
 
 		if (messages.loading) {
@@ -41,7 +34,7 @@ export const useAction = (): [(props: ActionProps) => Promise<boolean>, ContextH
 		}
 
 		try {
-			const request = { path, token, method, body }
+			const request = { path, method, body }
 			if (onResult) {
 				const error = onResult(await api(request))
 				if (error !== undefined) {
@@ -49,8 +42,7 @@ export const useAction = (): [(props: ActionProps) => Promise<boolean>, ContextH
 					return false
 				}
 			} else {
-				const [ok, statusCode, statusText] = await api(request, true)
-				if (!ok) throw new Error(`${statusCode} ${statusText}`)
+				await api(request)
 			}
 			notification.success(messages.success)
 			return true
@@ -61,7 +53,7 @@ export const useAction = (): [(props: ActionProps) => Promise<boolean>, ContextH
 		} finally {
 			if (messages.loading) notification.destroy(loadingKey)
 		}
-	}, [notification, token])
+	} })
 
 	return [cb, contextHolder, notification]
 }

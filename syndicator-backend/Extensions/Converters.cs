@@ -1,5 +1,4 @@
 ﻿using System.Linq.Expressions;
-using LinqKit;
 using Syndicator.Data.Models;
 
 namespace Syndicator.Backend.Extensions
@@ -79,23 +78,5 @@ namespace Syndicator.Backend.Extensions
                 Name = f.Name
             }).ToList()
         };
-
-        public static Expression<Func<Tag, Models.DTO.Tag>> TagToDtoWithItems(ExpressionStarter<Item> itemSelector)
-        {
-            var pred = itemSelector.ToExpression();
-
-            return (t) => new()
-                {
-                    Id = t.Id,
-                    Name = t.Name,
-                    Color = t.Color,
-                    Feeds = t.Feeds.Select(f => new Models.DTO.TagFeed
-                    {
-                        Id = f.FeedId,
-                        Name = f.Name,
-                        Items = f.Items.Where(pred.Compile()).OrderBy(i => i.Datetime).Select(i => ItemToDto().Invoke(i)).ToList()
-                    }).ToList()
-                };
-        }
     }
 }

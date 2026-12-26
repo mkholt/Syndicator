@@ -52,16 +52,11 @@ namespace Syndicator.Backend.Controllers
         }
 
         [HttpGet("{id}/items")]
-        public async Task<ActionResult<Tag>> GetItems(int id, ItemFilter? filter)
+        public async Task<ActionResult<ItemPage>> GetItems(int id, ItemFilter? filter = null,
+            int limit = 50, string? cursor = null, string? search = null)
         {
-            var itemSelector = filter.ToPredicate();
-            var tag = await Tags
-                        .Where(t => t.Id == id)
-                        .AsExpandable()
-                        .Select(t => Converters.TagToDtoWithItems(itemSelector).Invoke(t))
-                        .FirstOrDefaultAsync();
-
-            return tag ?? (ActionResult<Tag>)NotFound();
+            if (!await Tags.AnyAsync(x => x.Id == id)) return NotFound();
+            return await ItemPages.Read(_context, filter, limit, cursor, search, tagId: id);
         }
 
         // PUT: api/Tags/5

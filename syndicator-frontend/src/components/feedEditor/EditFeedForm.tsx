@@ -25,7 +25,7 @@ export const EditFeedForm: React.FC<EditFeedFormProps> = ({ feed }) => {
 		}
 
 		if (await action(actionProps)) {
-			queryClient.invalidateQueries({ queryKey: ["feeds"] })
+			queryClient.invalidateQueries()
 		}
 	}, [action, queryClient])
 

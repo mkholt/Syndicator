@@ -1,41 +1,20 @@
-import { useState, useEffect } from "react"
-import { useToken } from "hooks"
-import { apiRaw } from "lib"
-import { useQuery } from "@tanstack/react-query"
+import {useState, useEffect} from 'react'
+import {useApi} from 'lib'
+import {useQuery} from '@tanstack/react-query'
 
-export const useImage = (src: string) => {	
-	const [ imageUrl, setImageUrl ] = useState<string>()
-
-	const [ token ] = useToken()
-
-	const { data: imageData, error } = useQuery({
-		queryKey: ["image", src ?? "blank"],
-		queryFn: async () => {
-			const response = await apiRaw({ path: src, token: token ?? "" })
-			return (response.ok) ? await response.blob() : undefined
-		},
+export function useImage(src: string) {
+	const [url, setUrl] = useState<string>()
+	const api = useApi()
+	const {data} = useQuery({
+		queryKey: ['image', src],
+		queryFn: ({signal}) => api<Blob>({path: src, blob: true, signal}),
 		staleTime: 300000,
-		enabled: !!token && !!src
+		enabled: !!src
 	})
-
-	if (error) {
-		console.error(error)
-	}
-
 	useEffect(() => {
-		if (!imageData) {
-			setImageUrl(undefined)
-		}
-		else {
-			setImageUrl(URL.createObjectURL(imageData))
-		}
-
-		return () => {
-			if (!imageUrl) return
-
-			URL.revokeObjectURL(imageUrl)
-		}
-	}, [imageData])
-
-	return imageUrl
+		const objectUrl = data && URL.createObjectURL(data)
+		setUrl(objectUrl)
+		return () => { if (objectUrl) URL.revokeObjectURL(objectUrl) }
+	}, [data])
+	return url
 }

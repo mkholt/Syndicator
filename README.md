@@ -113,3 +113,21 @@ The initial SQLite schema includes the scheduling fields, a unique `(FeedId, Uni
 - **Install/build drift:** check `node -v` and `yarn -v`, keep only `yarn.lock`, and reinstall with `yarn install --frozen-lockfile`. Yarn Classic may report Node deprecation and third-party pnpm/workspace metadata notices. Vite reports a large main chunk; these do not indicate failed builds. Do not replace the pinned local generator with a newer major.
 
 See the [roadmap](docs/roadmap/README.md) for verification records and reader work.
+
+## Reading and migrating subscriptions
+
+Use **Feeds → Edit feeds → Import feeds** to preview UTF-8 OPML/XML. The preview is local; canceling it sends nothing. The importer accepts up to 2 MiB and 5,000 outlines (including folders), nested at most 32 levels. It reports unsupported outlines. Each enclosing folder becomes a tag, not a nested path. Identical trimmed HTTP(S) `xmlUrl` strings are merged within the signed-in account; query parameters and their order are preserved. Existing names and tags are retained. Confirmation submits up to four entries concurrently to `POST /api/feeds/import` (maximum 100 tags per entry). Retry sends only failed entries. New feeds are due on the next scheduled poll; use manual sync if scheduling is disabled.
+
+**Export feeds** downloads `subscriptions.opml` with one entry per tag, or at the top level for untagged subscriptions. This is not an article or reading-history backup. Treat it as private: URLs can contain personal query parameters.
+
+Use **All articles**, **Unread**, **Starred**, a feed or a tag, then search by title or author. Press Enter to search. Use **Load more** for the next page. Bulk read affects only the loaded unread articles. Shortcuts outside text fields: J/K or right/left to navigate, M to toggle read, S to star, V to open, T or Shift+T to mark read and move forward/back, R to refresh results. On a phone, open **Subscriptions** for navigation and theme/text-size settings. **Back to articles** returns to the list.
+
+### Reader API and rollback
+
+Deploy the frontend and API together. `GET /api/items?filter=Unread&limit=50&search=example` now returns `{items, nextCursor}`. Optional `feedId`, `tagId`, `filter` (`Unread` or `Starred`) and `search` are combined before paging. Search is a trimmed, literal substring of title or author (SQLite LIKE, ASCII case-insensitive; `%` and `_` are literal). Feed and tag `/api/feeds/{id}/items` and `/api/tags/{id}/items` return the same page shape for their respective scopes. This replaces both arrays and nested item responses.
+
+Order is oldest first by `(Datetime, ItemId)`. Pass `nextCursor` unchanged as `cursor` with the same filters until it is null. The default page size is 50; values above 100 are capped. Malformed cursors and nonpositive limits return 400. Paging is not a snapshot across concurrent updates. No schema migration is required from Phase 2. To roll back, restore **both** the API and frontend from `14c05a4`, retain the SQLite database, and reload browser tabs. Do not mix the old and new bundles.
+
+### Reader browser checks
+
+From `syndicator-frontend`, install the locked dependencies and run `yarn playwright install chromium` (or set `CHROMIUM` to a local Chromium executable). Start `yarn start` without HTTPS, then run `yarn test:browser` in a second terminal. The journey uses local Vite at `http://localhost:3000`, a fixture MSAL module and mocked API responses. The separate `./scripts/check.sh` exercises real EF Core queries and persistence with disposable SQLite databases.

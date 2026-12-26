@@ -31,13 +31,9 @@ namespace Syndicator.Backend.Controllers
 
         // GET: api/Items
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Item>>> GetItems(ItemFilter? filter = null, int? count = null) =>
-            await Items
-                .AsExpandable()
-                .Where(filter.ToPredicate())
-                .OrderBy(i => i.Datetime)
-                .Take(count ?? int.MaxValue)
-                .Select(i => Converters.ItemToDto().Invoke(i)).ToListAsync();
+        public async Task<ActionResult<ItemPage>> GetItems(ItemFilter? filter = null,
+            int limit = 50, string? cursor = null, string? search = null, int? feedId = null, int? tagId = null)
+            => await ItemPages.Read(_context, filter, limit, cursor, search, feedId, tagId);
 
         // GET: api/Items/5
         [HttpGet("{id}")]

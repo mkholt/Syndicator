@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Syndicator.Models.DTO;
-using LinqKit;
 using Syndicator.Backend.Extensions;
 using Syndicator.Services.Security;
 using Syndicator.Data;
@@ -33,7 +32,15 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
             .OrderBy(f => f.Name)
             .ToListAsync();
 
-        return feeds.ConvertAll(f => f.ToDto());
+        // The legacy status view joins labels with commas, which are legal in OPML labels.
+        var labels = await Feeds.Select(f => new { f.FeedId, Names = f.Tags.Select(t => t.Name).ToList() })
+            .ToDictionaryAsync(f => f.FeedId, f => f.Names);
+        return feeds.ConvertAll(f =>
+        {
+            var dto = f.ToDto();
+            dto.Tags = labels.GetValueOrDefault(f.FeedId) ?? [];
+            return dto;
+        });
     }
 
     // GET api/<FeedController>/5
@@ -48,6 +55,29 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
 
         if (feed is null) return NotFound();
         return feed.ToDto();
+    }
+
+    [HttpPost("import")]
+    public async Task<ActionResult> Import(FeedCreate entry)
+    {
+        if (string.IsNullOrWhiteSpace(entry.Name) || !Uri.TryCreate(entry.Url, UriKind.Absolute, out var url)
+            || url.Scheme is not ("http" or "https") || entry.Tags.Count > 100
+            || entry.Tags.Any(string.IsNullOrWhiteSpace)) return BadRequest();
+
+        // Serialize lookup and insertion on SQLite, including retries after a lost response.
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var feed = await Feeds.Include(f => f.Tags).FirstOrDefaultAsync(f => f.URL == entry.Url);
+        var created = feed == null;
+        if (feed == null)
+        {
+            feed = new Data.Models.Feed { Name = entry.Name, URL = entry.Url };
+            context.Feeds.Add(feed); // null NextCheckUtc makes it due for the worker
+        }
+        var missing = entry.Tags.Select(tagService.NormalizeTagName).Except(feed.Tags.Select(t => t.Name)).ToList();
+        feed.Tags.AddRange(await tagService.GetTagsByName(missing, true));
+        await context.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return Ok(new { created });
     }
 
     // POST api/<FeedController>
@@ -119,7 +149,7 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
             var newTags = await tagService.GetTagsByName(toAdd, true);
 
             feed.Tags.RemoveAll(t => !feedDiff.Tags.Contains(t.Name));
-            feed.Tags.AddRange(await tagService.GetTagsByName(feedDiff.Tags, true));
+            feed.Tags.AddRange(newTags);
         }
 
         await context.SaveChangesAsync();
@@ -143,26 +173,12 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
         return NoContent();
     }
 
-    /// <summary>
-    /// Get information about a feed by it's ID, and include the items in the response
-    /// </summary>
-    /// <param name="id"></param>
-    /// <param name="filter"></param>
-    /// <returns></returns>
     [HttpGet("{id}/items")]
-    public async Task<ActionResult<Feed>> GetItems(int id, ItemFilter? filter) {
-        var feedInfo = (await GetFeed(id)).Value;
-        if (feedInfo is null) return NotFound();
-
-        feedInfo.Items = await context.Items
-            .Where(i => i.FeedId == id)
-            .AsExpandable()
-            .Where(filter.ToPredicate())
-            .OrderBy(i => i.Datetime)
-            .Select(i => i.ToDto())
-            .ToListAsync();
-
-        return feedInfo;
+    public async Task<ActionResult<ItemPage>> GetItems(int id, ItemFilter? filter = null,
+        int limit = 50, string? cursor = null, string? search = null)
+    {
+        if (!await Feeds.AnyAsync(x => x.FeedId == id)) return NotFound();
+        return await ItemPages.Read(context, filter, limit, cursor, search, feedId: id);
     }
 
     /// <summary>

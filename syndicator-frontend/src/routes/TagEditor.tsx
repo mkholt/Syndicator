@@ -1,67 +1,40 @@
 import React from "react"
-import { ActionProps, useAction, useTags, useToken } from "hooks"
-import { FeedEditorButtons, PageLayout, PageHeader, EditableTable, EditableColumnType } from "components"
 import { TagsOutlined } from "@ant-design/icons"
-import type { BaseTag } from "models"
-import { Empty } from "antd"
+import { Button, Spin } from "antd"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTags } from "hooks"
+import { keys } from "hooks/keys"
+import { useApi } from "lib"
+import { BaseTag } from "models"
+import { EditableTable, TagRow, PageLayout, PageHeader } from "components"
 
-type KeyedTag = BaseTag & { key: React.Key, isNew?: boolean }
-
-export const TagEditor: React.FC = () => {
-	const [ token ] = useToken()
-	const { status, data } = useTags(token)
-	const maxId = React.useMemo(() => Math.max(...(data?.map(d => d.id) ?? [0])), [data])
-	const [ action, contextHolder ] = useAction()
-
-	const onSave = async (itm: KeyedTag) => {
-		const { isNew, ...tag } = itm
-
-		const actionProps: ActionProps = {
-			method: isNew ? "POST" : "PATCH",
-			path: isNew ? "tags" : `tags/${itm.id}`,
-			body: tag,
-			messages: {
-				success: "Tag saved",
-				error: "An error occurred saving the tag",
-				loading: "Saving tag"
+export const TagEditor = () => {
+	const api = useApi()
+	const tags = useTags()
+	const client = useQueryClient()
+	const write = useMutation({
+		mutationFn: async ({row, remove}: {row: TagRow, remove?: boolean}) => {
+			const body = { name: row.name.trim(), color: row.color.trim() }
+			if (row.draft) return api<BaseTag>({path: "tags", method: "POST", body})
+			const path = `tags/${row.id}`
+			if (remove) {
+				await api({path, method: "DELETE"})
+				return null
 			}
-		}
-
-		await action(actionProps)
-	}
-
-	if (status == "pending") return (<Empty>Loading tags...</Empty>)
-
-	// const items: CollapseProps["items"] = data?.map(t => ({
-	// 	label: <TagHeader tag={t} />,
-	// 	children: <TagForm tag={t} />
-	// }))
-
-	const columns: EditableColumnType<KeyedTag>[] = [
-		{
-			title: "Name",
-			dataIndex: "name",
-			width: "30%",
-			editable: true
+			await api({path, method: "PATCH", body})
+			return { id: row.id, ...body }
 		},
-		{
-			title: "Color",
-			dataIndex: "color",
-			editable: true,
-			dataType: "color"
+		onSuccess: async (saved, {row}) => {
+			await client.cancelQueries({queryKey: keys.tags})
+			client.setQueryData<BaseTag[]>(keys.tags, (tags = []) => {
+				if (!saved) return tags.filter(t => t.id !== row.id)
+				return tags.some(t => t.id === saved.id) ? tags.map(t => t.id === saved.id ? saved : t) : [...tags, saved]
+			})
+			void client.invalidateQueries()
 		}
-	]
-	
-	return (
-		<PageLayout header={<PageHeader icon={<TagsOutlined />}>Edit Tags</PageHeader>}>
-			{contextHolder}
-			<EditableTable<KeyedTag>
-				columns={columns}
-				data={data?.map(d => ({...d, key: d.id})) ?? []}
-				empty={() => ({ id: maxId + 1, key: maxId + 1, name: "New Tag", color: "#000" })}
-				onSave={onSave}
-			/>
-			<FeedEditorButtons />
-		</PageLayout>
-	)
+	})
+	return <PageLayout header={<PageHeader icon={<TagsOutlined />}>Edit tags</PageHeader>}>
+		{tags.isPending ? <Spin /> : !tags.data ? <Button onClick={() => tags.refetch()}>Retry loading tags</Button> :
+			<EditableTable data={tags.data} write={write.mutateAsync} />}
+	</PageLayout>
 }
