@@ -4,7 +4,7 @@ This is a **pull deployment** for one always-on Linux x86-64 host. Merging into 
 
 ## What GitHub builds
 
-[CI and CD](../.github/workflows/ci-cd.yml) checks pushes and pull requests. It runs the build, tests, lint, generated-model comparison and dependency audit. It packages the tested Vite client, API, worker, .NET runtime and EF migrations together and smoke-tests the package. On a disposable GitHub runner it also tests installation, upgrade and rollback with a local stand-in for the GitHub download API.
+[CI and CD](../.github/workflows/ci-cd.yml) checks pull requests and pushes to `main` or `master`. It runs the build, tests, lint, generated-model comparison and dependency audit. It packages the tested Vite client, API, worker, .NET runtime and EF migrations together and smoke-tests the package. On a disposable GitHub runner it also tests installation, upgrade and rollback with a local stand-in for the GitHub download API.
 
 For the **snapshot** channel, a successful push to **`main` or `master`** (including a merged pull request) delivers the two Actions artifacts:
 
