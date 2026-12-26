@@ -408,5 +408,8 @@ async function journey(browser, mobile) {
 }
 ;(async()=>{
 	const browser = await chromium.launch({executablePath:process.env.CHROMIUM})
-	try {for(const mobile of [false,true]) await journey(browser,mobile)} finally {await browser.close()}
+	try {
+		for(const mobile of [false,true]) await journey(browser,mobile)
+		if (!process.argv.includes('--auth-only')) await require('./media.cjs')(browser)
+	} finally {await browser.close()}
 })()

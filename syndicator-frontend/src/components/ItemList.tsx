@@ -125,7 +125,7 @@ export function ItemList({items: results, unreadOnly, marks, feeds, empty, foote
 			<ItemActions feed={byId.get(current.feedId)} item={current} move={move} enabled={enabled && (!!wide || reading)} mark={mark} back={wide ? undefined : back} />
 			<h2>{current.title}</h2>
 			<p>{current.author && `${current.author} · `}{current.datetime.toLocaleString()}</p>
-			<FeedItem item={current} />
+			{(wide || reading) && <FeedItem item={current} />}
 		</article>}
 	</div>
 }

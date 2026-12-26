@@ -7,7 +7,7 @@ using Syndicator.Data.Models;
 
 namespace Syndicator.Services;
 
-public sealed record Download(byte[] Body, string? MediaType, string? Target, string? ETag, DateTimeOffset? Modified, bool Unchanged);
+public sealed record Download(byte[] Body, string? MediaType, string? Target, string? ETag, DateTimeOffset? Modified, bool Unchanged, Uri FinalUri);
 
 public sealed class PublisherError(HttpStatusCode status, DateTimeOffset? retryAt, string detail = "")
     : Exception($"Publisher returned HTTP {(int)status}{detail}")
@@ -103,7 +103,7 @@ public sealed class FeedHttp(IHttpClientFactory clients, TimeProvider clock)
             }
             if (!unchanged) await content.LoadIntoBufferAsync(feed == null ? 512 * 1024 : 10 * 1024 * 1024, ct);
             return new(unchanged ? [] : await content.ReadAsByteArrayAsync(ct), content.Headers.ContentType?.MediaType,
-                target, headers.ETag?.ToString(), content.Headers.LastModified, unchanged);
+                target, headers.ETag?.ToString(), content.Headers.LastModified, unchanged, uri);
         }
         throw new HttpRequestException("Redirect limit exceeded");
     }

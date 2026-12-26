@@ -107,6 +107,127 @@ public sealed class RefreshTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PodcastFieldsReachReaderWithoutFetchingMedia()
+    {
+        var requests = new List<string>();
+        handler.Reply = (request, _) =>
+        {
+            requests.Add(request.RequestUri!.AbsolutePath);
+            return Task.FromResult(Xml("""
+                <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+                  <channel><itunes:author>Host</itunes:author><item>
+                    <guid isPermaLink="false">ep2</guid><title>The second show</title>
+                    <itunes:season>1</itunes:season><itunes:episode>2</itunes:episode>
+                    <itunes:duration>01:25</itunes:duration><itunes:explicit>yes</itunes:explicit>
+                    <enclosure url="audio.mp3" type="audio/mpeg" length="2048"/>
+                  </item></channel>
+                </rss>
+                """));
+        };
+        Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        Assert.Equal("/feed", Assert.Single(requests));
+        var item = Assert.Single((await new ItemsController(db).GetItems()).Value!.Items);
+        Assert.Equal("Host", item.Author);
+        Assert.Equal(1, item.Metadata!.Season);
+        Assert.Equal(2, item.Metadata.Episode);
+        Assert.True(item.Metadata.Explicit);
+        var audio = Assert.Single(item.Metadata.Attachments);
+        Assert.Equal("https://example.org/audio.mp3", audio.Url);
+        Assert.Equal(85, audio.DurationSeconds);
+    }
+
+    [Fact]
+    public async Task JsonFeed10SyncsAndRejectsPartialInvalidUpdates()
+    {
+        const string json = """
+            {"version":"https://jsonfeed.org/version/1","title":"News","author":{"name":"Reporter"},
+             "items":[{"id":"story","content_text":"First","date_modified":"2026-02-04T03:00:00Z"}]}
+            """;
+        handler.Reply = (_, _) => Task.FromResult(new HttpResponseMessage
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/feed+json")
+        });
+        Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        handler.Reply = (_, _) => Task.FromResult(Xml(json.Replace("First", "Changed").Replace("]}", ",{ }] }")));
+        Assert.Equal("Malformed or unsupported feed", (await Manual.SyncFeed(1)).Value!.Error);
+        var item = await db.Items.SingleAsync();
+        Assert.Equal("First", item.Content);
+        Assert.Equal("Reporter", item.Author);
+        Assert.Equal(item.Datetime, item.UpdateTime);
+        Assert.Equal(2026, item.Datetime.Year);
+    }
+
+    [Fact]
+    public async Task CorrectionsRefreshPublisherFieldsWithoutChangingReaderStateOrCounts()
+    {
+        var revision = 1;
+        handler.Reply = (_, _) => Task.FromResult(Xml($"""
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry><id>story</id><title>Revision {revision}</title>
+                <published>2024-01-01T00:00:00Z</published><updated>2024-01-0{revision}T12:00:00Z</updated>
+                <category term="Tag {revision}"/><content>Body {revision}</content>
+                <link rel="enclosure" type="audio/mpeg" href="/episode{revision}.mp3"/>
+              </entry>
+            </feed>
+            """));
+        Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        var item = await db.Items.SingleAsync();
+        item.Unread = false;
+        item.Starred = true;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        revision = 2;
+        Assert.Equal(0, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        revision = 1;
+        Assert.Equal(0, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        var updated = await db.Items.SingleAsync();
+        Assert.Equal(item.ItemId, updated.ItemId);
+        Assert.Equal("Revision 2", updated.Title);
+        Assert.Equal("Body 2", updated.Content);
+        Assert.Equal("Tag 2", Assert.Single(updated.Metadata!.Categories));
+        var page = (await new ItemsController(db).GetItems()).Value!;
+        Assert.Equal("Tag 2", Assert.Single(Assert.Single(page.Items).Metadata!.Categories));
+        Assert.Equal("https://example.org/episode2.mp3", Assert.Single(updated.Metadata.Attachments).Url);
+        Assert.False(updated.Unread);
+        Assert.True(updated.Starred);
+    }
+
+    [Fact]
+    public async Task RssEditsWithoutRevisionDatesAreApplied()
+    {
+        Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        handler.Reply = (_, _) => Task.FromResult(Xml("""
+            <rss version="2.0"><channel><item><guid isPermaLink="false">sample-1</guid>
+            <title>Correction</title><description>Changed</description></item></channel></rss>
+            """));
+        Assert.Equal(0, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        var item = await db.Items.SingleAsync();
+        Assert.Equal("Changed", item.Content);
+        Assert.Equal(2024, item.Datetime.Year);
+    }
+
+    [Fact]
+    public async Task RelativeArticleLinkUsesFinalFeedLocation()
+    {
+        handler.Reply = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/feed" => new HttpResponseMessage(HttpStatusCode.Redirect)
+            {
+                Headers = { Location = new Uri("https://publisher.example/news/feed.xml") }
+            },
+            "/news/feed.xml" => Xml("""
+                <feed xmlns="http://www.w3.org/2005/Atom">
+                  <entry><id>article</id><link rel="self" href="api/1"/>
+                    <link rel="alternate" type="text/html" href="story"/></entry>
+                </feed>
+                """),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        });
+        Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        Assert.Equal("https://publisher.example/news/story", (await db.Items.SingleAsync()).Link);
+    }
+
+    [Fact]
     public async Task HostedWorkerChecksTwiceAnd304DoesNotParse()
     {
         var calls = 0;

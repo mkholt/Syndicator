@@ -7,7 +7,7 @@ export default function Welcome({onPreview}: {onPreview: (open: boolean) => void
 	const [adding, setAdding] = React.useState(false)
 	return <section className="welcome">
 		<h2>Welcome to Syndicator</h2>
-		<p>Add your first RSS or Atom feed, or bring your subscriptions from another reader.</p>
+		<p>Add your first RSS, Atom, or JSON Feed subscription, or bring your subscriptions from another reader.</p>
 		<Space wrap>
 			<Button type="primary" onClick={() => setAdding(true)}>Add feed</Button>
 			<ImportExport onPreview={onPreview} />

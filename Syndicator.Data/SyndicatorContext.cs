@@ -1,3 +1,5 @@
+using System.Text.Json;
+using ArticleMetadata = Syndicator.Models.DTO.ArticleMetadata;
 using Microsoft.EntityFrameworkCore;
 using Syndicator.Data.Auth;
 using Syndicator.Data.Models;
@@ -58,6 +60,10 @@ namespace Syndicator.Data
         {
             modelBuilder.Entity<ExternalIdentity>().HasIndex(x => new { x.Issuer, x.Subject }).IsUnique();
             modelBuilder.Entity<Account>().Property(x => x.Status).HasConversion<string>();
+            // Publisher metadata is an immutable snapshot, replaced as a unit on refresh.
+            modelBuilder.Entity<Item>().Property(x => x.Metadata).HasConversion(
+                value => JsonSerializer.Serialize(value, JsonSerializerOptions.Default),
+                json => JsonSerializer.Deserialize<ArticleMetadata>(json, JsonSerializerOptions.Default));
             modelBuilder.Entity<Item>().HasIndex(x => new { x.FeedId, x.UniqueId }).IsUnique();
             modelBuilder.Entity<Feed>().HasIndex(x => new { x.Disabled, x.NextCheckUtc });
             // Include the owner in UPDATE/DELETE predicates, even for detached rows.

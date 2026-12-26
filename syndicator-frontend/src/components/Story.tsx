@@ -1,5 +1,7 @@
 import React from 'react'
 import DOMPurify from 'dompurify'
+import { SoundOutlined, VideoCameraOutlined, PaperClipOutlined } from '@ant-design/icons'
+import { mediaKind, webUrl } from 'lib/media'
 import type { Item } from 'models'
 
 const relative = new Intl.RelativeTimeFormat(undefined, {numeric: 'auto'})
@@ -15,6 +17,8 @@ export function storyDate(date: Date, now: number) {
 export function Story({item, feed, now, compact, selected, select}: {
 	item: Item, feed?: string, now: number, compact: boolean, selected: boolean, select: (item: Item) => void
 }) {
+	const files = item.metadata?.attachments.filter(file => webUrl(file.url)) ?? []
+	const kinds = new Set(files.map(mediaKind))
 	const excerpt = React.useMemo(() => {
 		if (compact || !item.content) return null
 		// Bound the work for long feeds and render only text, never publisher markup.
@@ -25,6 +29,9 @@ export function Story({item, feed, now, compact, selected, select}: {
 	return <button aria-current={selected} onClick={() => select(item)}>
 		{item.unread && <span className="unread-dot" role="img" aria-label="Unread">● </span>}
 		{item.starred && <span role="img" aria-label="Starred">★ </span>}
+		{kinds.has('audio') && <SoundOutlined className="story-media" aria-label="Audio" title="Audio" />}
+		{kinds.has('video') && <VideoCameraOutlined className="story-media" aria-label="Video" title="Video" />}
+		{kinds.has(null) && <PaperClipOutlined className="story-media" aria-label="Attachment" title="Attachment" />}
 		{item.unread ? <strong>{item.title}</strong> : item.title}
 		<small>{feed && <b>{feed} · </b>}{item.author && `${item.author} · `}
 			<time title={item.datetime.toLocaleString()}>{storyDate(item.datetime, now)}</time>
