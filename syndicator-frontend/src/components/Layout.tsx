@@ -12,6 +12,7 @@ export const Layout = () => {
 	const {instance} = useMsal()
 	const [mode, setMode] = useLocalStorageState('theme', {defaultValue: 'system'})
 	const [size, setSize] = useLocalStorageState('textSize', {defaultValue: 18})
+	const [density, setDensity] = useLocalStorageState('listDensity', {defaultValue: 'comfortable'})
 	const [open, setOpen] = React.useState(false)
 	const [settings, setSettings] = React.useState(false)
 	const [collapsed, setCollapsed] = useLocalStorageState('sidebarCollapsed', {defaultValue: false})
@@ -48,12 +49,12 @@ export const Layout = () => {
 		</div>
 	</div>
 	return <ConfigProvider theme={{algorithm: night ? theme.darkAlgorithm : theme.defaultAlgorithm, token: {controlHeight: wide ? 34 : 44}}}>
-		<AntLayout hasSider={!!wide} style={{height:'100dvh', colorScheme: night ? 'dark' : 'light', '--text-size': `${size}px`} as React.CSSProperties}>
+		<AntLayout className="app-shell" hasSider={!!wide} style={{height:'100dvh', colorScheme: night ? 'dark' : 'light', '--text-size': `${size}px`} as React.CSSProperties}>
 			{wide ? <AntLayout.Sider theme="light" width={230} collapsible trigger={null} collapsed={collapsed} collapsedWidth={64}>{nav}</AntLayout.Sider> : <>
-				<Button onClick={() => setOpen(true)}>Subscriptions</Button>
+				<Button className="subscriptions" onClick={() => setOpen(true)}>Subscriptions</Button>
 				<Drawer styles={{body: {padding: 0}}} open={open} placement="left" onClose={() => setOpen(false)}>{nav}</Drawer>
 			</>}
-			<Outlet />
+			<Outlet context={{shortcutsEnabled: !settings && !(open && !wide)}} />
 		</AntLayout>
 		<Modal title="Settings" width={420} open={settings} onCancel={() => setSettings(false)}
 			footer={<Button type="primary" onClick={() => setSettings(false)}>Done</Button>}>
@@ -64,6 +65,9 @@ export const Layout = () => {
 			<Typography.Title level={5}>Article text size</Typography.Title>
 			<Segmented block aria-label="Article text size" value={size} onChange={setSize}
 				options={[16,18,21,24].map(value => ({value, label: `${value} px`}))} />
+			<Typography.Title level={5}>Article list density</Typography.Title>
+			<Segmented block aria-label="Article list density" value={density} onChange={setDensity}
+				options={[{label: 'Comfortable', value: 'comfortable'}, {label: 'Compact', value: 'compact'}]} />
 			<Divider />
 			<Typography.Title level={5}>Account</Typography.Title>
 			<Button icon={<LogoutOutlined />} onClick={() => instance.logoutRedirect()}>Sign out</Button>

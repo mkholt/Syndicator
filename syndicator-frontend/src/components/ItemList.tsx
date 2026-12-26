@@ -1,15 +1,33 @@
 import React from 'react'
-import { Button, Empty, Grid, message } from 'antd'
+import { Empty, Grid, message, theme } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
+import { useOutletContext } from 'react-router-dom'
+import useLocalStorageState from 'use-local-storage-state'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { Mark, useItemAction } from 'hooks'
-import type { Item } from 'models'
+import type { Feed, Item } from 'models'
+import { ItemOperation } from 'models/enums'
 import { FeedItem, ItemActions } from 'components'
+import { Story } from './Story'
 
-export function ItemList({items, marks, footer}: {items: Item[], marks: Mark[], footer: React.ReactNode}) {
+type Props = {
+	items: Item[], marks: Mark[], feeds?: Feed[], empty: React.ReactNode, footer: React.ReactNode,
+	nextPage?: () => Promise<number | undefined>
+}
+
+export function ItemList({items, marks, feeds, empty, footer, nextPage}: Props) {
 	const [chosen, choose] = React.useState(items[0]?.itemId)
 	const [reading, setReading] = React.useState(false)
+	const {shortcutsEnabled: enabled} = useOutletContext<{shortcutsEnabled: boolean}>()
+	const [density] = useLocalStorageState('listDensity', {defaultValue: 'comfortable'})
+	const byId = React.useMemo(() => new Map(feeds?.map(f => [f.id, f])), [feeds])
+	const [now, setNow] = React.useState(Date.now)
+	React.useEffect(() => {
+		const timer = setInterval(() => setNow(Date.now()), 60000)
+		return () => clearInterval(timer)
+	}, [])
 	const wide = Grid.useBreakpoint().lg
+	const {token} = theme.useToken()
 	const client = useQueryClient()
 	const action = useItemAction()
 	const [notice, holder] = message.useMessage()
@@ -25,43 +43,57 @@ export function ItemList({items, marks, footer}: {items: Item[], marks: Mark[], 
 		previous.current = items
 		if (!selected && current) choose(current.itemId)
 	}, [items, selected, current, marks, chosen])
+	const pendingMove = React.useRef(false)
+	React.useLayoutEffect(() => () => { pendingMove.current = false }, [current?.itemId, enabled, reading])
 	React.useLayoutEffect(() => {
 		if (article.current) article.current.scrollTop = 0
 	}, [current?.itemId])
-	function select(item: Item) {
-		choose(item.itemId)
+	function select(id: number) {
+		choose(id)
 		setReading(true)
 		if (!wide) requestAnimationFrame(() => article.current?.focus())
 	}
-	function move(step: number) {
+	function mark(operation: ItemOperation) {
+		action.mutateAsync({item: current, operation}).catch(() => notice.error('Could not save change. Try again.'))
+	}
+	async function move(step: number, read = false) {
 		if (!current) return
-		const next = items[(items.indexOf(current) + step + items.length) % items.length]
-		select(next)
+		const index = items.indexOf(current) + step
+		let id: number | undefined
+		if (index === items.length && nextPage) {
+			if (pendingMove.current) return
+			pendingMove.current = true
+			// Fetch before marking: invalidating unread pages mid-fetch can cancel the cursor request.
+			id = await nextPage()
+			if (!pendingMove.current) return
+			pendingMove.current = false
+			if (id === undefined) return
+		} else {
+			id = items[(index + items.length) % items.length].itemId
+		}
+		if (read) mark(ItemOperation.Read)
+		select(id)
 		if (wide) requestAnimationFrame(() => list.current?.querySelector('[aria-current=true]')?.scrollIntoView({block: 'nearest'}))
 	}
-	useHotkeys(['j','right'], () => move(1), [move])
-	useHotkeys(['k','left'], () => move(-1), [move])
-	useHotkeys('r', () => { void client.invalidateQueries() })
+	useHotkeys(['j','right'], () => { void move(1) }, {enabled}, [move])
+	useHotkeys(['k','left'], () => { void move(-1) }, {enabled}, [move])
+	useHotkeys('r', () => { void client.invalidateQueries() }, {enabled})
+	function back() {
+		setReading(false)
+		requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>('[aria-current=true]')?.focus({preventScroll: true}))
+	}
 	return <div className="reader">
 		{holder}
-		<div className="stories" ref={list} hidden={!wide && reading && !!current}>
-			{!current && <Empty description="No articles" />}
-			{items.map(item => <button key={item.itemId} aria-current={item === current} onClick={() => select(item)}>
-				{item.starred && '★ '}{item.unread ? <strong>{item.title}</strong> : item.title}
-				<small>{item.author} · {item.datetime.toLocaleDateString()}</small>
-			</button>)}
+		<div className={`stories ${density}`} ref={list} hidden={!wide && reading && !!current}>
+			{!current && <Empty description={empty} />}
+			{items.map(item => <Story key={item.itemId} item={item} selected={item === current} select={i => select(i.itemId)}
+				feed={byId.get(item.feedId)?.name} now={now} compact={density === 'compact'} />)}
 			{footer}
 		</div>
-		{current && <article ref={article} tabIndex={-1} hidden={!wide && !reading}>
-			{!wide && <Button onClick={() => {
-				setReading(false)
-				requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>('[aria-current=true]')?.focus({preventScroll: true}))
-			}}>Back to articles</Button>}
-			<ItemActions item={current} move={move} enabled={!!wide || reading} mark={operation => {
-				action.mutateAsync({item: current, operation}).catch(() => notice.error('Could not save change. Try again.'))
-			}} />
+		{current && <article style={{background: token.colorBgContainer}} ref={article} tabIndex={-1} hidden={!wide && !reading}>
+			<ItemActions feed={byId.get(current.feedId)} item={current} move={move} enabled={enabled && (!!wide || reading)} mark={mark} back={wide ? undefined : back} />
 			<h2>{current.title}</h2>
-			<p>{current.author} · {current.datetime.toLocaleString()}</p>
+			<p>{current.author && `${current.author} · `}{current.datetime.toLocaleString()}</p>
 			<FeedItem item={current} />
 		</article>}
 	</div>

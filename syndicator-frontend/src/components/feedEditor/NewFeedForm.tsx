@@ -1,5 +1,5 @@
 import React from "react"
-import { FeedForm } from "components"
+import { FeedForm } from "./FeedForm"
 import { Form, Modal } from "antd"
 import { ActionProps, useAction } from "hooks"
 import { useQueryClient } from "@tanstack/react-query"

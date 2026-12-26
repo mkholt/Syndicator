@@ -5,7 +5,7 @@ import { useFeeds } from 'hooks'
 import { useApi } from 'lib'
 import { Entry, exportOpml, parseOpml, maxBytes } from 'lib/opml'
 
-export const ImportExport = () => {
+export const ImportExport = ({onPreview}: {onPreview?: (open: boolean) => void}) => {
 	const api = useApi()
 	const feeds = useFeeds()
 	const client = useQueryClient()
@@ -15,6 +15,7 @@ export const ImportExport = () => {
 		try {
 			if (file.size > maxBytes) throw Error('Maximum file size is 2 MiB')
 			setPreview(parseOpml(await file.text()))
+			onPreview?.(true)
 		} catch (error) { notification.error(String(error)) }
 		return false as const
 	}
@@ -48,16 +49,20 @@ export const ImportExport = () => {
 	return <Space wrap>
 		{holder}
 		<Upload beforeUpload={read} accept=".xml,.opml" showUploadList={false}>
-			<Button>Import feeds</Button>
+			<Button>{onPreview ? 'Import OPML' : 'Import feeds'}</Button>
 		</Upload>
-		<Button disabled={!feeds.data} onClick={download}>Export feeds</Button>
+		{!onPreview && <Button disabled={!feeds.data} onClick={download}>Export feeds</Button>}
 		<small>Subscriptions only, not articles or reading history.</small>
 		<Modal title="OPML subscriptions" open={!!preview} confirmLoading={save.isPending}
 			okText={pending.some(e => e.status === 'failed') ? 'Retry failures' : 'Confirm import'}
 			okButtonProps={{disabled: !pending.length}} onOk={() => save.mutate(pending)}
 			cancelButtonProps={{disabled: save.isPending}}
 			cancelText={pending.some(e => e.status === 'ready') ? 'Cancel' : 'Close'}
-			onCancel={() => !save.isPending && setPreview(undefined)}>
+			onCancel={() => {
+				if (save.isPending) return
+				setPreview(undefined)
+				onPreview?.(false)
+			}}>
 			Folders become tags. Matching URLs merge tags and keep existing names. Downloads run later.
 			<div role="status">{['ready','created','existing','failed'].map(s => `${s}: ${preview?.entries.filter(e => e.status === s).length}`).join(' · ')} · skipped: {preview?.skipped.length}</div>
 			<ul style={{maxHeight: '50vh', overflow: 'auto', overflowWrap: 'anywhere'}}>

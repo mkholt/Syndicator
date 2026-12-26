@@ -11,6 +11,7 @@ export type FeedSyncButtonProps = {
 }
 
 export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }) => {
+	const label = feed.status?.status === false ? "Retry sync" : "Sync"
 	const [syncing, setSyncing] = React.useState(false)
 	const [action, contextHolder] = useAction()
 	const queryClient = useQueryClient()
@@ -42,8 +43,8 @@ export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }
 				{iconOnly ? (
 					<SyncOutlined spin={syncing} onClick={startSync} />
 				) : (
-					<Button htmlType="button" onClick={startSync} icon={<SyncOutlined spin={syncing} />} disabled={syncing}>
-						Sync
+					<Button aria-label={label} htmlType="button" onClick={startSync} icon={<SyncOutlined spin={syncing} />} disabled={syncing}>
+						{label}
 					</Button>
 				)}
 			</Tooltip>

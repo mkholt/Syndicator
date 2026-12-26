@@ -11,7 +11,8 @@ async function journey(browser, mobile) {
 	const feeds = [], tags = []
 	const item = {itemId:1, title:'Winter dispatch', content:'<p>Snow in Oslo</p>' + '<p>Weather report</p>'.repeat(100), feedId:1, datetime:'2026-01-01', unread:true, starred:false}
 	let fail = true, offline = false, writes = 0, tagFailure = true
-	let releaseItems
+	let paging = false, pageRequests = 0, failPage = false
+	let releaseItems, delayItems = false
 	const loading = new Promise(resolve => {releaseItems = resolve})
 	const imports = []
 	await page.route('**/@azure_msal-react.js*', route => route.fulfill({contentType:'text/javascript',body:`
@@ -27,6 +28,11 @@ async function journey(browser, mobile) {
 			feeds.push({...body, id:feeds.length+1, status:null, hasIcon:false})
 			return route.fulfill({json:{created:true}})
 		}
+		if (path === 'sync/feed/1') {
+			assert.equal(request.method(),'PUT')
+			feeds[0].status = {feedId:1,status:true,syncTime:'2026-01-02'}
+			return route.fulfill({json:feeds[0].status})
+		}
 		if (path === 'feeds/1') feeds[0].tags = body.tags
 		if (path === 'feeds') return route.fulfill({json:feeds.map(f=>({...f,unreadCount:+(f.id===item.feedId && item.unread),starredCount:+(f.id===item.feedId && item.starred)}))})
 		if (path === 'tags' && body) {
@@ -41,7 +47,18 @@ async function journey(browser, mobile) {
 			else tags.shift()
 		}
 		if (path === 'items') {
-			await loading
+			if (!feeds.length) return route.fulfill({json:{items:[], nextCursor:null}})
+			if (delayItems) await loading
+			if (paging) {
+				const cursor = params.get('cursor')
+				if (cursor) {
+					pageRequests++
+					if (failPage) return route.fulfill({status:503})
+					assert.equal(cursor, 'page-two')
+					return route.fulfill({json:{items:[{...item,unread:true,itemId:2,title:'Second story'}],nextCursor:null}})
+				}
+				return route.fulfill({json:{items:[item],nextCursor:'page-two'}})
+			}
 			if (offline) return route.fulfill({status:503})
 			const matches = (!params.has('filter') || item[params.get('filter')]) && item.title.includes(params.get('search') || '')
 			return route.fulfill({json:{items: matches ? [item] : [], nextCursor:null}})
@@ -74,7 +91,13 @@ async function journey(browser, mobile) {
 		await page.getByText('Local',{exact:true}).waitFor(); await page.reload()
 		await activate(button('Edit').first()); await activate(button('Delete')); await activate(button('OK'))
 		await names.waitFor({state:'detached'}); assert.equal(tags.length,1)
-		await go('feed/edit')
+		await go('unread')
+		await page.getByText('Welcome to Syndicator').waitFor()
+		await activate(button('Add feed'))
+		await page.getByRole('dialog',{name:'Add Feed'}).waitFor()
+		await activate(button('Cancel'))
+		await page.getByRole('dialog',{name:'Add Feed'}).waitFor({state:'hidden'})
+		await button('Import OPML').waitFor()
 		const file = {name:'feeds.opml', mimeType:'', buffer:Buffer.from('<opml><body><outline text="Oslo" xmlUrl="https://example.org/rss"/><outline text="Bergen" xmlUrl="https://example.org/bergen"/></body></opml>')}
 		const before = writes
 		await page.locator('input[type=file]').setInputFiles(file); await activate(button('Cancel'))
@@ -84,23 +107,34 @@ async function journey(browser, mobile) {
 		await page.getByText(/created: 2/).waitFor()
 		assert.deepEqual(imports.sort(), ['Bergen','Bergen','Oslo'])
 		await activate(button('Close').last())
+		await go('feed/edit')
 		await activate(page.getByText('Oslo',{exact:true}).locator('xpath=ancestor::*[@role="button"][1]'))
 		const input = page.locator('.ant-select-input, .ant-select-selection-search-input').last()
 		await input.fill('Books'); await input.press('Enter'); await input.press('Escape')
 		await activate(page.locator('button[type=submit]')); await page.getByText('Feed updated').waitFor()
 		assert.deepEqual(feeds[0].tags,['Books'])
+		delayItems = true
 		await go('unread')
 		await page.getByRole('status').filter({hasText:'Loading articles'}).waitFor()
 		releaseItems()
-		if (mobile) await page.locator('.stories button').tap()
+		await page.locator('.stories small').filter({hasText:'Oslo'}).waitFor()
+		await page.locator('.stories .unread-dot').waitFor()
+		await page.locator('.stories .excerpt').waitFor()
+		if (mobile) {
+			assert.ok((await button('Subscriptions').boundingBox()).height >= 44)
+			await page.locator('.stories button').tap()
+			assert.equal(await page.locator('.tools').isVisible(),false)
+			assert.equal(await button('Subscriptions').isVisible(),false)
+			assert.ok((await button('Back to articles').boundingBox()).height >= 44)
+		}
 		await activate(button('Mark read (M)'))
-		await page.getByText('No articles').waitFor()
-		await page.getByText('Snow in Oslo').waitFor()
+		await page.getByText('You’re all caught up!').waitFor()
+		await page.getByText('Snow in Oslo',{exact:true}).waitFor()
 		if (!mobile) await page.locator('.ant-menu-item').filter({hasText:'Unread'}).locator('[title="1"]').waitFor()
 		fail = true
 		await go('articles')
 		if (mobile) await page.locator('.stories button').tap()
-		await page.getByText('Snow in Oslo').waitFor()
+		await page.getByText('Snow in Oslo',{exact:true}).waitFor()
 		const article = page.locator('.reader article')
 		await article.evaluate(el => {el.focus(); el.scrollTop = 180})
 		const refreshed = page.waitForResponse(r => r.url().includes('/api/items'))
@@ -115,10 +149,12 @@ async function journey(browser, mobile) {
 		if (mobile) await activate(button('Back to articles'))
 		await go('starred'); await page.reload()
 		const search = page.getByLabel('Search title or author')
-		await search.fill('missing'); await search.press('Enter'); await page.getByText('No articles').waitFor()
+		await search.fill('missing'); await search.press('Enter'); await page.getByText(/No articles matching/).waitFor()
+		await activate(button('Clear search'))
+		assert.equal(await search.inputValue(),'')
 		await search.fill('Winter'); await search.press('Enter'); await page.locator('.stories button').waitFor()
 		if(mobile) await page.locator('.stories button').tap()
-		await page.getByText('Snow in Oslo').waitFor()
+		await page.getByText('Snow in Oslo',{exact:true}).waitFor()
 		offline = true; await page.reload(); await button('Retry').waitFor(); offline = false
 		await activate(button('Retry')); await page.locator('.stories button').waitFor()
 		await go('feed/edit'); const pending = page.waitForEvent('download')
@@ -126,7 +162,11 @@ async function journey(browser, mobile) {
 		const xml = await fs.readFile(await (await pending).path(),'utf8')
 		assert.match(xml,/Books/); assert.match(xml,/example.org\/rss/)
 		if (mobile) {
+			await go('articles')
+			await page.locator('.stories button').waitFor()
 			await activate(button('Subscriptions'))
+			await button('Settings').waitFor()
+			await page.keyboard.press('j')
 		} else {
 			await activate(button('Collapse sidebar'))
 			await page.reload()
@@ -137,12 +177,62 @@ async function journey(browser, mobile) {
 		await page.locator('.sidebar-logo').waitFor()
 		await activate(button('Settings'))
 		const dialog = page.getByRole('dialog', {name:'Settings'})
+		await dialog.waitFor()
+		const previousWrites = writes
+		await page.keyboard.press('s')
+		await page.keyboard.press('m')
+		await dialog.getByText('Compact').click()
 		await dialog.getByText('Dark', {exact:true}).click()
 		await dialog.getByText('21 px').click()
 		await activate(button('Done'))
 		if (!mobile) await activate(button('Expand sidebar'))
 		await page.getByRole('heading',{name:'Syndicator'}).waitFor()
 		assert.equal(await page.locator('.ant-layout').first().evaluate(el => getComputedStyle(el).colorScheme), 'dark')
+		assert.equal(writes,previousWrites)
+		if (mobile) {
+			await dialog.waitFor({state:'hidden'})
+			await page.keyboard.press('Escape')
+			await button('Settings').waitFor({state:'hidden'})
+		}
+		await page.locator('.stories.compact button').waitFor()
+		assert.equal(await page.locator('.stories .excerpt').count(),0)
+		await go('unread')
+		await page.getByText('You’re all caught up!').waitFor()
+		item.starred = false
+		await go('starred')
+		await page.getByText(/No starred articles/).waitFor()
+		feeds[0].status = {status:false, error:'Publisher offline', syncTime:'2026-01-01'}
+		await go('feed/1')
+		await page.getByText(/Sync failed: Publisher offline/).waitFor()
+		await activate(button('Retry sync'))
+		await page.getByText(/Sync failed: Publisher offline/).waitFor({state:'hidden'})
+		await button('Sync').waitFor()
+		paging = true
+		item.unread = true
+		await go('articles')
+		await button('Load more').waitFor()
+		if (mobile) {
+			await activate(button('Load more'))
+			await page.locator('.stories button').filter({hasText:'Second story'}).tap()
+		} else {
+			await page.keyboard.press('j')
+		}
+		await page.getByRole('heading',{name:'Second story'}).waitFor()
+		assert.equal(pageRequests,1)
+		if (!mobile) {
+			await page.reload()
+			await button('Load more').waitFor()
+			failPage = true
+			await page.keyboard.press('t')
+			await button('Retry next page').waitFor()
+			assert.equal(item.unread,true)
+			await page.getByRole('heading',{name:'Winter dispatch'}).waitFor()
+			failPage = false
+			await page.keyboard.press('t')
+			await page.getByRole('heading',{name:'Second story'}).waitFor()
+			await page.getByText('Mark 1 loaded as read').waitFor()
+			assert.equal(item.unread,false)
+		}
 		assert.deepEqual(pageErrors,[])
 		console.log(mobile ? 'Touch passed' : 'Keyboard passed')
 	} catch(e) { console.error((await page.locator('body').innerText()).slice(0,800)); throw e }

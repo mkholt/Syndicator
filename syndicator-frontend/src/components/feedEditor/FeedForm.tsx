@@ -1,6 +1,7 @@
 import React from "react"
 import { Feed, FeedCreate, type BaseTag } from "models"
-import { FeedDeleteButton, FeedIcon, FeedSyncButton, SyncStatus } from "components"
+import { FeedDeleteButton } from "./FeedDeleteButton"
+import { FeedIcon, FeedSyncButton, SyncStatus } from "components"
 import { Button, Form, type FormInstance, FormProps, Input, Select, type SelectProps, Space, Tag } from "antd"
 import { useTags } from "hooks"
 import { SaveOutlined, UndoOutlined } from "@ant-design/icons"
