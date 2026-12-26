@@ -33,7 +33,16 @@ From the repository root:
 git status --short            # empty after a clean checkout
 ```
 
-CI runs these checks and tests the deployment on a disposable runner. After the checks, Linux x86-64 contributors can reproduce packaging and the application smoke test with `./scripts/package.sh && ./scripts/test-deployment.sh`. The systemd installation test is for disposable GitHub runners only. The SQLite test uses a real in-memory relational database, migrations, two owners, the background worker and a local RSS fixture. No tenant, external feeds, global EF CLI or TypeGen installation is needed. The Visual Studio solution retains the JavaScript `.esproj`; building the full `.sln` is **not supported on Linux**. Use the scripts or these commands:
+CI runs these checks and tests the deployment on a disposable runner. After the checks, Linux x86-64 contributors can reproduce packaging and the application smoke test with `./scripts/package.sh && ./scripts/test-deployment.sh`. The systemd installation test is for disposable GitHub runners only. The SQLite test uses a real in-memory relational database, migrations, two owners, the background worker and a local RSS fixture. No tenant, external feeds, global EF CLI or TypeGen installation is needed.
+
+To build the full solution on Linux, install the frontend dependencies first. The JavaScript project runs `yarn build` as part of the solution build.
+
+```bash
+(cd syndicator-frontend && yarn install --frozen-lockfile)
+dotnet build syndicator.sln
+```
+
+To build and verify each part separately:
 
 ```bash
 dotnet restore Syndicator.Tests -warnaserror
