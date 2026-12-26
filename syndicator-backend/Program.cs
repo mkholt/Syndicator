@@ -8,7 +8,8 @@ using Syndicator.Services.Security;
 using System.Reflection;
 using System.Text.Json.Serialization;
 
-var builder = WebApplication.CreateBuilder(args);
+var migrate = args is ["--migrate"];
+var builder = WebApplication.CreateBuilder(migrate ? [] : args);
 
 // Add services to the container.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -68,18 +69,42 @@ if (builder.Configuration.GetValue("FeedSync:Enabled", true))
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// The installer runs this command with the service stopped, before switching releases.
+// Do not start the web server or scheduled feed refreshes in migration mode.
+if (migrate)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<SyndicatorContext>();
+    await db.Database.MigrateAsync();
+    return;
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
-
+// Production listens on loopback behind a TLS-terminating reverse proxy.
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapGet("/healthz", async (SyndicatorContext db, CancellationToken token) =>
+{
+    // Also verify the view and the database path configured for the running service.
+    await db.FeedStatuses.Select(f => f.FeedId).Take(1).ToListAsync(token);
+    return Results.Text("ready");
+});
+app.MapGet("/api/client-config", (IConfiguration config) => new
+{
+    tenantId = config["AzureAd:TenantId"],
+    clientId = config["Spa:ClientId"],
+    scope = $"api://{config["AzureAd:ClientId"]}/{config["AzureAd:Scopes"]}"
+});
+app.MapFallback("/api/{**path}", () => Results.NotFound());
+app.MapFallbackToFile("index.html");
 
 app.Run();

@@ -2,6 +2,10 @@
 
 A small, per-user RSS/Atom reader. The ASP.NET Core API hosts the feed refresh worker. React/Vite builds a separate browser client. Data lives in a **SQLite** file on the API host. No database server is required.
 
+## Deploy on Linux
+
+Merges to `main` or `master` automatically build and test a self-contained Linux x86-64 release. Download **`syndicator.sh`** from the successful GitHub Actions run, use `setup` once, then `update` to pull subsequent releases. The script backs up SQLite, applies migrations and checks the systemd service. See the [deployment guide](docs/systemd.md) and [standalone script](scripts/syndicator.sh).
+
 ## Build and verify
 
 Use Bash (Linux, macOS or WSL), Git, .NET SDK **10.0.401** (`global.json`), Node **26.13.1** (`syndicator-frontend/.nvmrc`) and Yarn Classic **1.22.22**. With that Node version installed, use `npm install --global yarn@1.22.22` if Yarn is missing or enable your existing Corepack shim. Use Yarn only in the frontend. Package restores need registry access, not cloud credentials.
@@ -15,7 +19,7 @@ From the repository root:
 git status --short            # empty after a clean checkout
 ```
 
-CI runs the same checks without deploying. The SQLite test uses a real in-memory relational database, migrations, two owners, the background worker and a local RSS fixture. No tenant, external feeds, global EF CLI or TypeGen installation is needed. The Visual Studio solution retains the JavaScript `.esproj`; building the full `.sln` is **not supported on Linux**. Use the scripts or these commands:
+CI runs these checks and tests the deployment on a disposable runner. After the checks, Linux x86-64 contributors can reproduce packaging and the application smoke test with `./scripts/package.sh && ./scripts/test-deployment.sh`. The systemd installation test is for disposable GitHub runners only. The SQLite test uses a real in-memory relational database, migrations, two owners, the background worker and a local RSS fixture. No tenant, external feeds, global EF CLI or TypeGen installation is needed. The Visual Studio solution retains the JavaScript `.esproj`; building the full `.sln` is **not supported on Linux**. Use the scripts or these commands:
 
 ```bash
 dotnet restore Syndicator.Tests -warnaserror
@@ -74,7 +78,7 @@ export AzureAd__ClientId=22222222-2222-2222-2222-222222222222
 export AzureAd__Scopes=access_as_user
 ```
 
-In `syndicator-frontend/.env.local` (public build-time values only), then restart Vite:
+In `syndicator-frontend/.env.local` (public values for the Vite development server; packaged releases use the host configuration), then restart Vite:
 
 ```dotenv
 VITE_TENANT_ID=11111111-1111-1111-1111-111111111111
