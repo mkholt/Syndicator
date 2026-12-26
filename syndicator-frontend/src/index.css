@@ -38,7 +38,7 @@ code {
 .sidebar nav { flex: 1; overflow: auto; }
 .sidebar nav .ant-menu-root { border-inline-end: 0; }
 .sidebar nav .ant-menu-inline-collapsed { width: 100%; }
-.sidebar-footer { border-top: 1px solid #8883; }
+.sidebar-footer { flex-direction: column; border-top: 1px solid #8883; }
 .sidebar-footer .ant-btn { min-height: 40px; }
 .sidebar-footer .ant-btn:not(.ant-btn-icon-only) { justify-content: start; }
 .sidebar-logo { border-radius: 50%; background: white; padding: 3px; flex-shrink: 0; }
@@ -60,3 +60,9 @@ code {
   .article-actions > :first-child { margin-right: auto; }
   .article-actions .ant-btn { min-width: 44px; min-height: 44px; }
 }
+.shortcut-group { margin-top: 1rem; }
+.shortcut-group > span { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.shortcut-group dl { margin: .25rem 0 0; border-top: 1px solid #8884; }
+.shortcut-group dl > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .35rem 0; }
+.shortcut-group dd { margin: 0; display: flex; align-items: center; gap: .25rem; white-space: nowrap; }
+.shortcut-group kbd { display: inline-block; min-width: 2em; text-align: center; font-weight: 600; }

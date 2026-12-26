@@ -1,10 +1,12 @@
 import logo from "assets/logo.svg"
 import React from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import { useHotkeys } from 'react-hotkeys-hook'
+import { KeyboardShortcuts } from './KeyboardShortcuts'
 import { AccountSettings } from './AccountSettings'
 import { Navigation } from 'components'
 import { Button, ConfigProvider, Divider, Drawer, Grid, Layout as AntLayout, Modal, Segmented, Tooltip, Typography, theme } from 'antd'
-import { MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons'
+import { MenuFoldOutlined, MenuUnfoldOutlined, QuestionCircleOutlined, SettingOutlined } from '@ant-design/icons'
 import useLocalStorageState from 'use-local-storage-state'
 
 export const Layout = () => {
@@ -12,10 +14,17 @@ export const Layout = () => {
 	const [size, setSize] = useLocalStorageState('textSize', {defaultValue: 18})
 	const [density, setDensity] = useLocalStorageState('listDensity', {defaultValue: 'comfortable'})
 	const [open, setOpen] = React.useState(false)
+	const [help, setHelp] = React.useState(false)
 	const [settings, setSettings] = React.useState(false)
 	const [collapsed, setCollapsed] = useLocalStorageState('sidebarCollapsed', {defaultValue: false})
 	const location = useLocation()
 	const wide = Grid.useBreakpoint().lg
+	const shortcutsEnabled = !settings && !help && !(open && !wide)
+	// Match the typed character, not the physical slash key, across keyboard layouts.
+	useHotkeys('*', () => setHelp(true), {
+		enabled: shortcutsEnabled,
+		ignoreEventWhen: e => e.key !== '?' || e.repeat || e.ctrlKey || e.metaKey || e.altKey,
+	})
 	const media = React.useMemo(() => matchMedia('(prefers-color-scheme: dark)'), [])
 	const [dark, setDark] = React.useState(media.matches)
 	React.useEffect(() => {
@@ -39,6 +48,10 @@ export const Layout = () => {
 		</div>
 		<nav aria-label="Subscriptions"><Navigation /></nav>
 		<div className="sidebar-footer">
+			<Tooltip title={compact ? 'Keyboard shortcuts (?)' : null} placement="right">
+				<Button block type="text" icon={<QuestionCircleOutlined />} aria-label="Keyboard shortcuts"
+					onClick={() => setHelp(true)}>{!compact && 'Keyboard shortcuts'}</Button>
+			</Tooltip>
 			<Tooltip title={compact ? 'Settings' : null} placement="right">
 				<Button block type="text" icon={<SettingOutlined />} aria-label="Settings"
 					onClick={() => setSettings(true)}>{!compact && 'Settings'}</Button>
@@ -51,8 +64,9 @@ export const Layout = () => {
 				<Button className="subscriptions" onClick={() => setOpen(true)}>Subscriptions</Button>
 				<Drawer styles={{body: {padding: 0}}} open={open} placement="left" onClose={() => setOpen(false)}>{nav}</Drawer>
 			</>}
-			<Outlet context={{shortcutsEnabled: !settings && !(open && !wide)}} />
+			<Outlet context={{shortcutsEnabled}} />
 		</AntLayout>
+		<KeyboardShortcuts open={help} onClose={() => setHelp(false)} />
 		<Modal destroyOnHidden title="Settings" width={420} open={settings} onCancel={() => setSettings(false)}
 			footer={<Button type="primary" onClick={() => setSettings(false)}>Done</Button>}>
 			<Typography.Title level={5}>Theme</Typography.Title>
