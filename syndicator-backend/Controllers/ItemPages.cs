@@ -28,6 +28,7 @@ internal static class ItemPages
         // All three sets retain the context's current-owner query filters.
         var query = db.Items.Filter(filter);
         if (feedId.HasValue) query = query.Where(i => i.FeedId == feedId);
+        else query = query.Where(i => db.Feeds.Any(f => f.FeedId == i.FeedId && !f.Disabled));
         if (tagId.HasValue)
             query = query.Where(i => db.Feeds.Any(f => f.FeedId == i.FeedId && f.Tags.Any(t => t.Id == tagId)));
         if (!string.IsNullOrWhiteSpace(search))

@@ -16,7 +16,7 @@ test('recent dates are relative, older dates retain a local calendar date', () =
 
 test('comfortable stories show a plain text preview and omit missing bylines', () => {
 	const item = {
-		itemId: 1, feedId: 2, title: 'Snow', datetime, updateTime: datetime, author: null, link: null,
+		itemId: 1, feedId: 2, title: 'Snow', datetime, updateTime: datetime, metadata: null, author: null, link: null,
 		unread: true, starred: false, content: '<p>Oslo &amp; Bergen</p><p>Weather</p><script>alert(1)</script>'
 	}
 	const render = (compact: boolean) => renderToStaticMarkup(<Story item={item} now={now} compact={compact}

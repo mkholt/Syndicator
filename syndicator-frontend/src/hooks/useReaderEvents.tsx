@@ -50,8 +50,15 @@ export function watchReader(reader: string, client: QueryClient, notify: (arriva
 		pending.add(keys.items)
 		timer ??= setTimeout(refresh, 250)
 	}
-	// EventSource reconnects automatically. Reconcile even if updates happened while disconnected.
-	source.onopen = schedule
+	// Reconcile the first connection immediately, sharing the initial page request instead
+	// of scheduling a second fetch that can race the reader loading the next page.
+	source.onopen = () => {
+		source.onopen = schedule
+		if (client.isMutating({mutationKey: keys.marks})) return schedule()
+		for (const queryKey of [keys.feeds, keys.items]) {
+			void client.invalidateQueries({queryKey}, {cancelRefetch: false})
+		}
+	}
 	source.onmessage = event => {
 		schedule()
 		// Only committed arrivals carry IDs. Reconnects, flag changes and deletions are silent.

@@ -36,3 +36,7 @@ async function start() {
 
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload() })
 start().catch(() => root.render(<p role="alert">Could not load sign-in settings. <button onClick={() => location.reload()}>Retry</button></p>))
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+	navigator.serviceWorker.register('/sw.js').catch(error => console.warn('Service worker unavailable', error))
+}

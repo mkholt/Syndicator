@@ -22,10 +22,10 @@ export function ItemActions({feed, item, mark, move, enabled, back}: {
 	useHotkeys('t', throwArticle, {enabled}, [throwArticle])
 	useHotkeys('shift+t', () => move(-1, true), {enabled}, [move])
 	return <>
-		<div className="article-actions">
+		<div key={back ? item.itemId : undefined} className="article-actions">
 			{back && <Button type="text" aria-label="Back to articles" icon={<ArrowLeftOutlined />} onClick={back}>Articles</Button>}
 			<Button aria-label="Throw (T)" title="Throw (T): Mark read and move to the next article" onClick={throwArticle} icon={back && <ArrowRightOutlined />}>{!back && 'Throw (T)'}</Button>
-			<Button aria-label={readLabel} title={readLabel} onClick={read} icon={back && (item.unread ? <CheckOutlined /> : <MailOutlined />)}>{!back && readLabel}</Button>
+			<Button key={back ? readLabel : undefined} aria-label={readLabel} title={readLabel} onClick={read} icon={back && (item.unread ? <CheckOutlined /> : <MailOutlined />)}>{!back && readLabel}</Button>
 			<Button aria-label={starLabel} title={starLabel} onClick={star} icon={back && (item.starred ? <StarFilled /> : <StarOutlined />)}>{!back && starLabel}</Button>
 			{link && <Button aria-label="Open (V)" title="Open (V)" icon={back && <ExportOutlined />} href={link} target="_blank" rel="noopener noreferrer">{!back && 'Open (V)'}</Button>}
 		</div>

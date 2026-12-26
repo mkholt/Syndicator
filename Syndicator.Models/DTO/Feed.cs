@@ -16,9 +16,19 @@
         public List<string> Tags { get; set; } = [];
     }
 
+    public class FeedUpdate
+    {
+        public string? Name { get; set; }
+        public string? Url { get; set; }
+        public List<string>? Tags { get; set; }
+        public bool? Disabled { get; set; }
+    }
+
     public class Feed : TagFeed
     {
         public string? Url { get; set; }
+
+        public bool Disabled { get; set; }
 
         public bool HasIcon { get; set; }
 

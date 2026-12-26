@@ -196,6 +196,9 @@ public sealed class AuthenticationTests : IDisposable
         var path = $"/api/webhooks/{id}";
         var url = $"{path}/{key}";
         var message = new { text = "Alert" };
+        (await owner.PatchAsJsonAsync($"/api/feeds/{id}", new { disabled = true })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sender.PostAsJsonAsync(url, message)).StatusCode);
+        (await owner.PatchAsJsonAsync($"/api/feeds/{id}", new { disabled = false })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NoContent, (await sender.PostAsJsonAsync(url, message)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await sender.PostAsJsonAsync(path + "/" + new string('0', 64), message)).StatusCode);
         Assert.DoesNotContain(key, await owner.GetStringAsync("/api/feeds"));

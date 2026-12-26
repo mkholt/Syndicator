@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import useLocalStorageState from 'use-local-storage-state'
 import { useHotkeys } from 'react-hotkeys-hook'
-import { Mark, useItemAction } from 'hooks'
+import { applyMarks, Mark, useItemAction } from 'hooks'
 import type { Feed, Item } from 'models'
 import { ItemOperation } from 'models/enums'
 import { FeedItem, ItemActions } from 'components'
@@ -13,11 +13,20 @@ import { Story } from './Story'
 
 type Props = {
 	openArticle?: boolean
-	items: Item[], marks: Mark[], feeds?: Feed[], empty: React.ReactNode, footer: React.ReactNode,
+	unreadOnly: boolean, items: Item[], marks: Mark[], feeds?: Feed[], empty: React.ReactNode, footer: React.ReactNode,
 	nextPage?: () => Promise<number | undefined>
 }
 
-export function ItemList({openArticle, items, marks, feeds, empty, footer, nextPage}: Props) {
+export function ItemList({openArticle, items: results, unreadOnly, marks, feeds, empty, footer, nextPage}: Props) {
+	// A manual read toggle must not eject the open article from the mobile unread view.
+	const [held, hold] = React.useState<{item: Item, index: number}>()
+	const wide = Grid.useBreakpoint().lg
+	const items = React.useMemo(() => {
+		if (wide || !held || results.some(i => i.itemId === held.item.itemId)) return results
+		const list = results.slice()
+		list.splice(held.index, 0, applyMarks(held.item, marks))
+		return list
+	}, [results, held, marks, wide])
 	const [chosen, choose] = React.useState(items[0]?.itemId)
 	const [reading, setReading] = React.useState(!!openArticle)
 	const {shortcutsEnabled: enabled} = useOutletContext<{shortcutsEnabled: boolean}>()
@@ -28,7 +37,6 @@ export function ItemList({openArticle, items, marks, feeds, empty, footer, nextP
 		const timer = setInterval(() => setNow(Date.now()), 60000)
 		return () => clearInterval(timer)
 	}, [])
-	const wide = Grid.useBreakpoint().lg
 	const {token} = theme.useToken()
 	const client = useQueryClient()
 	const action = useItemAction()
@@ -52,7 +60,8 @@ export function ItemList({openArticle, items, marks, feeds, empty, footer, nextP
 	}, [current?.itemId])
 	function select(id: number, {scroll = false, read = false} = {}) {
 		function update() {
-			if (read) mark(ItemOperation.Read)
+			hold(undefined)
+			if (read && current.unread) mark(ItemOperation.Read, true)
 			choose(id)
 			setReading(true)
 			if (!wide) requestAnimationFrame(() => article.current?.focus())
@@ -71,8 +80,14 @@ export function ItemList({openArticle, items, marks, feeds, empty, footer, nextP
 			await Promise.race([image.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 120))])
 		})
 	}
-	function mark(operation: ItemOperation) {
-		action.mutateAsync({item: current, operation}).catch(() => notice.error('Could not save change. Try again.'))
+	function mark(operation: ItemOperation, moving = false) {
+		if (!moving && !wide && unreadOnly && operation === ItemOperation.Read) {
+			hold({item: current, index: items.indexOf(current)})
+		}
+		const change = {item: current, operation}
+		action.mutateAsync(change).then(() => {
+			hold(old => old?.item.itemId === current.itemId ? {...old, item: applyMarks(old.item, [change])} : old)
+		}).catch(() => notice.error('Could not save change. Try again.'))
 	}
 	async function move(step: number, read = false) {
 		if (!current) return
@@ -95,6 +110,7 @@ export function ItemList({openArticle, items, marks, feeds, empty, footer, nextP
 	useHotkeys(['k','left'], () => { void move(-1) }, {enabled}, [move])
 	useHotkeys('r', () => { void client.invalidateQueries() }, {enabled})
 	function back() {
+		hold(undefined)
 		setReading(false)
 		requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>('[aria-current=true]')?.focus({preventScroll: true}))
 	}
@@ -110,7 +126,7 @@ export function ItemList({openArticle, items, marks, feeds, empty, footer, nextP
 			<ItemActions feed={byId.get(current.feedId)} item={current} move={move} enabled={enabled && (!!wide || reading)} mark={mark} back={wide ? undefined : back} />
 			<h2>{current.title}</h2>
 			<p>{current.author && `${current.author} · `}{current.datetime.toLocaleString()}</p>
-			<FeedItem item={current} />
+			{(wide || reading) && <FeedItem item={current} />}
 		</article>}
 	</div>
 }

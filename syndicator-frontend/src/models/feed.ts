@@ -8,6 +8,7 @@ import { SyncStatus } from "./sync-status";
 
 export interface Feed extends TagFeed {
 	url: string | null;
+	disabled: boolean;
 	hasIcon: boolean;
 	itemCount: number;
 	unreadCount: number;

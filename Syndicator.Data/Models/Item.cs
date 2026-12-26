@@ -22,6 +22,8 @@ namespace Syndicator.Data.Models
 
         public string? Author { get; set; }
 
+        public Syndicator.Models.DTO.ArticleMetadata? Metadata { get; set; }
+
         public bool Unread { get; set; }
 
         public bool Starred { get; set; }

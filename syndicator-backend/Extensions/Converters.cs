@@ -5,7 +5,7 @@ namespace Syndicator.Backend.Extensions
 {
     internal static class Converters
     {
-        public static Models.DTO.Feed ToDto(this FeedStatus f, IEnumerable<Item>? items = null) => new()
+        public static Models.DTO.Feed ToDto(this FeedStatus f, bool disabled, List<string> tags) => new()
         {
             Id = f.FeedId,
             Name = f.Name,
@@ -14,15 +14,15 @@ namespace Syndicator.Backend.Extensions
             ItemCount = f.ItemCount,
             StarredCount = f.Starred,
             UnreadCount = f.Unread,
-            Tags = f.Tags?.Split(",", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList() ?? [],
+            Disabled = disabled,
+            Tags = tags,
             Status = f.SyncStatus != null ? new Models.DTO.SyncStatus(f.FeedId, f.Name)
             {
                 Error = f.SyncError,
                 ItemCount = f.SyncItemCount,
                 Status = f.SyncStatus.Value,
                 SyncTime = f.SyncTime ?? DateTime.MinValue
-            } : null,
-            Items = items?.Select(i => i.ToDto()).ToList() ?? []
+            } : null
         };
 
         public static Expression<Func<Item, Models.DTO.Item>> ItemToDto() => (i) => new()
@@ -30,6 +30,7 @@ namespace Syndicator.Backend.Extensions
             ItemId = i.ItemId,
             FeedId = i.FeedId,
             Author = i.Author,
+            Metadata = i.Metadata,
             Content = i.Content,
             Datetime = i.Datetime,
             Link = i.Link,
@@ -44,6 +45,7 @@ namespace Syndicator.Backend.Extensions
             ItemId = item.ItemId,
             FeedId = item.FeedId,
             Author = item.Author,
+            Metadata = item.Metadata,
             Content = item.Content,
             Datetime = item.Datetime,
             Link = item.Link,
@@ -72,7 +74,7 @@ namespace Syndicator.Backend.Extensions
             Id = t.Id,
             Name = t.Name,
             Color = t.Color,
-            Feeds = t.Feeds.Select(f => new Models.DTO.TagFeed
+            Feeds = t.Feeds.Where(f => !f.Disabled).Select(f => new Models.DTO.TagFeed
             {
                 Id = f.FeedId,
                 Name = f.Name

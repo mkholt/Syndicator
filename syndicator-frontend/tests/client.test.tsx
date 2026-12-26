@@ -32,7 +32,7 @@ test.each([null, undefined, "", "  "])("failed sync still reports an error for %
 test("article keeps formatting without active markup", () => {
 	const content = '<p>Hello <strong>reader</strong></p><script>alert(1)</script><img onerror="alert(2)">'
 	const html = renderToStaticMarkup(<FeedItem item={{
-		content, title: "Sample", author: null, link: null, itemId: 1, feedId: 1,
+		content, title: "Sample", metadata: null, author: null, link: null, itemId: 1, feedId: 1,
 		datetime: new Date(), updateTime: new Date(), unread: true, starred: false
 	}} />)
 	expect(html).toContain("<p>Hello <strong>reader</strong></p>")
@@ -79,4 +79,22 @@ test('article notifications link to the exact article and grouped arrivals also 
 	expect(matchRoutes(routes, '/articles/172')?.at(-1)?.params.itemId).toBe('172')
 	expect(render(20)).toContain('href="/articles/172"')
 	expect(render(20)).toContain('href="/unread"')
+})
+
+test("publisher categories and safe enclosures render without exposing non-web links", () => {
+	const file = { title: "Episode", mimeType: "audio/mpeg", size: 80, durationSeconds: 120 }
+	const html = renderToStaticMarkup(<FeedItem item={{
+		content: null, title: "Sample", author: null, link: null, itemId: 1, feedId: 1,
+		datetime: new Date(), updateTime: new Date(), unread: true, starred: false,
+		metadata: {
+			episode: 3, season: 1, explicit: true, episodeType: "full",
+			authors: [], categories: ["Tech", "News"], thumbnail: null, rights: null, comments: "javascript:alert()",
+			attachments: [{ ...file, url: "https://example.org/show.mp3" }, { ...file, url: "javascript:alert()" }]
+		}
+	}} />)
+	expect(html).toContain("Tech · News")
+	expect(html).toContain("Season 1 · Episode 3 · Explicit")
+	expect(html).toContain("2:00")
+	expect(html).toContain('href="https://example.org/show.mp3"')
+	expect(html).not.toMatch(/javascript|alert|empty/)
 })

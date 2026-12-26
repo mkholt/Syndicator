@@ -97,7 +97,7 @@ public sealed class WebhooksController(SyndicatorContext db, IServiceScopeFactor
             hash = Hash(header[Prefix.Length..]);
         }
         // Discover only the owner, then recheck the key and account in an owner-scoped transaction.
-        var owner = await db.Feeds.IgnoreQueryFilters().Where(f => f.FeedId == id && f.WebhookKeyHash == hash)
+        var owner = await db.Feeds.IgnoreQueryFilters().Where(f => f.FeedId == id && !f.Disabled && f.WebhookKeyHash == hash)
             .Select(f => f.OwnedBy).SingleOrDefaultAsync(token);
         if (owner == null) return Unauthorized();
         var message = WebhookMessage.Parse(payload);
@@ -107,7 +107,7 @@ public sealed class WebhooksController(SyndicatorContext db, IServiceScopeFactor
         scope.ServiceProvider.GetRequiredService<WorkerOwner>().UserId = owner;
         var writer = scope.ServiceProvider.GetRequiredService<SyndicatorContext>();
         await using var transaction = await writer.Database.BeginTransactionAsync(token);
-        if (!await writer.Feeds.AnyAsync(f => f.FeedId == id && f.WebhookKeyHash == hash &&
+        if (!await writer.Feeds.AnyAsync(f => f.FeedId == id && !f.Disabled && f.WebhookKeyHash == hash &&
             writer.Accounts.Any(a => a.Id == f.OwnedBy && a.Status == AccountStatus.Active), token))
             return Unauthorized();
         var now = clock.GetUtcNow().UtcDateTime;

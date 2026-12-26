@@ -3,11 +3,14 @@
  * Any changes made to this file can be lost when this file is regenerated.
  */
 
+export * from './article-metadata';
+export * from './attachment';
 export * from './base-feed';
 export * from './base-tag';
 export * from './bulk-item-marker';
 export * from './feed';
 export * from './feed-create';
+export * from './feed-update';
 export * from './item';
 export * from './item-marker';
 export * from './sync-status';
