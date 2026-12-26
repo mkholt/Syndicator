@@ -4,7 +4,7 @@ import { Space, Typography } from "antd"
 import { Success, Error, Warning } from "components"
 
 export type SyncStatusProps = {
-	status: SyncStatusType|null
+	status: SyncStatusType | null
 	compact?: boolean
 }
 
@@ -14,9 +14,7 @@ export const SyncStatus: React.FC<SyncStatusProps> = ({ status, compact }) => (
 			{compact ? (
 				<Space>
 					<Typography.Text italic>{status?.syncTime.toLocaleDateString("en-GB") ?? "Unsynced"}</Typography.Text>
-					{status ? (
-						status.status ? <Success /> : <Error message={status.error} tooltip />
-					) : <Warning />}
+					{status ? status.status ? <Success /> : <Error message={status.error} tooltip /> : <Warning />}
 				</Space>
 			) : (
 				<pre>
@@ -33,7 +31,8 @@ export const SyncStatus: React.FC<SyncStatusProps> = ({ status, compact }) => (
 									{" "}
 									<Error message="failed" />
 								</>
-							)}.
+							)}
+							.
 						</>
 					) : (
 						<>
@@ -43,6 +42,6 @@ export const SyncStatus: React.FC<SyncStatusProps> = ({ status, compact }) => (
 				</pre>
 			)}
 		</Typography>
-		{!compact && status?.error ? (<Typography>{status.error}</Typography>) : (<></>)}
+		{!compact && status?.error ? <Typography>{status.error}</Typography> : <></>}
 	</>
 )

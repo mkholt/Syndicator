@@ -1,10 +1,18 @@
-import React from 'react'
-import { Drawer } from 'antd'
+import React from "react"
+import { Drawer } from "antd"
 
 const width = 340
 
-export function MobileDrawer({open, setOpen, disabled, children}: {
-	open: boolean, setOpen: (open: boolean) => void, disabled: boolean, children: React.ReactNode
+export function MobileDrawer({
+	open,
+	setOpen,
+	disabled,
+	children
+}: {
+	open: boolean
+	setOpen: (open: boolean) => void
+	disabled: boolean
+	children: React.ReactNode
 }) {
 	const [progress, setProgress] = React.useState<number>()
 	React.useEffect(() => {
@@ -20,8 +28,11 @@ export function MobileDrawer({open, setOpen, disabled, children}: {
 			if (e.touches.length !== 1) return cancel()
 			const touch = e.touches[0]
 			const target = e.target as Element
-			if (open ? target.closest('.subscriptions-drawer') :
-				touch.clientX <= 32 && target.closest('.app-shell') && !target.closest('input, textarea, select')) {
+			if (
+				open
+					? target.closest(".subscriptions-drawer")
+					: touch.clientX <= 32 && target.closest(".app-shell") && !target.closest("input, textarea, select")
+			) {
 				start = touch
 			}
 		}
@@ -35,36 +46,46 @@ export function MobileDrawer({open, setOpen, disabled, children}: {
 			}
 			if (!e.cancelable) return cancel()
 			e.preventDefault()
-			const distance = Math.min(width, window.innerWidth * .86)
+			const distance = Math.min(width, window.innerWidth * 0.86)
 			fraction = Math.max(0, Math.min(1, Number(open) + dx / distance))
 			setProgress(fraction)
 		}
 		function end() {
-			if (fraction !== undefined) setOpen(fraction >= .5)
+			if (fraction !== undefined) setOpen(fraction >= 0.5)
 			cancel()
 		}
-		document.addEventListener('touchstart', begin, {passive: true})
-		document.addEventListener('touchmove', move, {passive: false})
-		document.addEventListener('touchend', end)
-		document.addEventListener('touchcancel', cancel)
+		document.addEventListener("touchstart", begin, { passive: true })
+		document.addEventListener("touchmove", move, { passive: false })
+		document.addEventListener("touchend", end)
+		document.addEventListener("touchcancel", cancel)
 		return () => {
-			document.removeEventListener('touchstart', begin)
-			document.removeEventListener('touchmove', move)
-			document.removeEventListener('touchend', end)
-			document.removeEventListener('touchcancel', cancel)
+			document.removeEventListener("touchstart", begin)
+			document.removeEventListener("touchmove", move)
+			document.removeEventListener("touchend", end)
+			document.removeEventListener("touchcancel", cancel)
 			cancel()
 		}
 	}, [open, disabled, setOpen])
 
 	// Override the default leave motion: it always starts from fully open.
 	const dragging = progress !== undefined
-	const transition = dragging ? 'none' : '180ms ease-out'
+	const transition = dragging ? "none" : "180ms ease-out"
 	const visible = progress ?? Number(open)
-	return <Drawer rootClassName="subscriptions-drawer" aria-label="Subscriptions" placement="left"
-		size={`min(${width}px, 86vw)`} open={open || dragging} onClose={() => setOpen(false)}
-		styles={{
-			body: {padding: 0, overflow: 'hidden'},
-			wrapper: dragging || !open ? {transform: `translateX(${(visible - 1) * 100}%)`, opacity: 1, transition} : {},
-			mask: dragging || !open ? {opacity: visible, transition} : {}
-		}}>{children}</Drawer>
+	return (
+		<Drawer
+			rootClassName="subscriptions-drawer"
+			aria-label="Subscriptions"
+			placement="left"
+			size={`min(${width}px, 86vw)`}
+			open={open || dragging}
+			onClose={() => setOpen(false)}
+			styles={{
+				body: { padding: 0, overflow: "hidden" },
+				wrapper: dragging || !open ? { transform: `translateX(${(visible - 1) * 100}%)`, opacity: 1, transition } : {},
+				mask: dragging || !open ? { opacity: visible, transition } : {}
+			}}
+		>
+			{children}
+		</Drawer>
+	)
 }

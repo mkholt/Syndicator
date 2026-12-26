@@ -13,13 +13,9 @@ export type PageLayoutProps = {
 export const PageLayout = ({ header, children }: PageLayoutProps) => {
 	return (
 		<Layout>
-			<Header className={styles.header}>
-				{header ?? <PageHeader />}
-			</Header>
+			<Header className={styles.header}>{header ?? <PageHeader />}</Header>
 			<Content className={styles.content}>
-				<div className={styles.body}>
-					{children}
-				</div>
+				<div className={styles.body}>{children}</div>
 			</Content>
 		</Layout>
 	)

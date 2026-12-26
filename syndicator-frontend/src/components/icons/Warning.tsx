@@ -11,9 +11,7 @@ export type WarningProps = {
 export const Warning: React.FC<WarningProps> = ({ message, tooltip }) => {
 	const onRenderIcon = (t: GlobalToken) => <WarningTwoTone twoToneColor={t.colorWarning} />
 
-	const messageProps = message
-		? { message, messageType: "warning", tooltip }
-		: {}
+	const messageProps = message ? { message, messageType: "warning", tooltip } : {}
 
 	return <BaseIcon {...messageProps} onRenderIcon={onRenderIcon} />
 }

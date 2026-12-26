@@ -13,10 +13,13 @@ export default defineConfig(({ mode }) => {
 			port: 3000,
 			strictPort: true,
 			proxy: { "/api": { target: "https://localhost:5001", secure: false } },
-			https: env.SSL_CRT_FILE && env.SSL_KEY_FILE ? {
-				cert: readFileSync(env.SSL_CRT_FILE),
-				key: readFileSync(env.SSL_KEY_FILE)
-			} : undefined
+			https:
+				env.SSL_CRT_FILE && env.SSL_KEY_FILE
+					? {
+							cert: readFileSync(env.SSL_CRT_FILE),
+							key: readFileSync(env.SSL_KEY_FILE)
+						}
+					: undefined
 		}
 	}
 })

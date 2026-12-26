@@ -1,16 +1,16 @@
-import {createContext} from 'react'
+import { createContext } from "react"
 
 export interface Session {
 	csrf: string
 	userId?: string
 	name?: string
 	administrator: boolean
-	registrationMode?: 'InviteOnly' | 'Open' | 'Disabled' | 'ApprovalRequired'
+	registrationMode?: "InviteOnly" | "Open" | "Disabled" | "ApprovalRequired"
 	providers: Provider[]
-	identities: {id: string, provider: string}[]
+	identities: { id: string; provider: string }[]
 }
 
-export const SessionContext = createContext<Session>({csrf: '', administrator: false, providers: [], identities: []})
+export const SessionContext = createContext<Session>({ csrf: "", administrator: false, providers: [], identities: [] })
 
 export interface Provider {
 	id: string
@@ -18,7 +18,7 @@ export interface Provider {
 }
 
 export interface ProviderProps {
-	settings: Provider['settings']
+	settings: Provider["settings"]
 	nonce: string
 	link: boolean
 	complete: (credentials: Record<string, string>) => void

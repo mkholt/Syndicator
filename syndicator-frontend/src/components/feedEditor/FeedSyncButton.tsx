@@ -16,25 +16,28 @@ export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }
 	const [action, contextHolder] = useAction()
 	const queryClient = useQueryClient()
 
-	const startSync = React.useCallback(async (e: React.MouseEvent) => {
-		e.stopPropagation()
-		setSyncing(true)
-		
-		await action({
-			path: `sync/feed/${feed.id}`,
-			method: "PUT",
-			messages: {
-				success: "Feed synchronized",
-				error: "An error occurred synchronizing",
-				loading: "Syncing feed"
-			},
-			onResult: onSyncResult
-		})
+	const startSync = React.useCallback(
+		async (e: React.MouseEvent) => {
+			e.stopPropagation()
+			setSyncing(true)
 
-		queryClient.invalidateQueries()
+			await action({
+				path: `sync/feed/${feed.id}`,
+				method: "PUT",
+				messages: {
+					success: "Feed synchronized",
+					error: "An error occurred synchronizing",
+					loading: "Syncing feed"
+				},
+				onResult: onSyncResult
+			})
 
-		setSyncing(false)
-	}, [feed, action, queryClient])
+			queryClient.invalidateQueries()
+
+			setSyncing(false)
+		},
+		[feed, action, queryClient]
+	)
 
 	if (feed.url === null) return null
 	return (
@@ -44,7 +47,13 @@ export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }
 				{iconOnly ? (
 					<SyncOutlined spin={syncing} onClick={startSync} />
 				) : (
-					<Button aria-label={label} htmlType="button" onClick={startSync} icon={<SyncOutlined spin={syncing} />} disabled={syncing}>
+					<Button
+						aria-label={label}
+						htmlType="button"
+						onClick={startSync}
+						icon={<SyncOutlined spin={syncing} />}
+						disabled={syncing}
+					>
 						{label}
 					</Button>
 				)}
@@ -56,9 +65,12 @@ export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }
 type SyncResult = Pick<SyncStatus, "feedId" | "status"> & { error?: string | null }
 
 export const isSyncStatus = (r: unknown): r is SyncResult =>
-	typeof r === "object" && r !== null &&
-	"feedId" in r && typeof r.feedId === "number" &&
-	"status" in r && typeof r.status === "boolean" &&
+	typeof r === "object" &&
+	r !== null &&
+	"feedId" in r &&
+	typeof r.feedId === "number" &&
+	"status" in r &&
+	typeof r.status === "boolean" &&
 	(!("error" in r) || r.error == null || typeof r.error === "string")
 
 export const onSyncResult = (result: unknown): string | undefined => {

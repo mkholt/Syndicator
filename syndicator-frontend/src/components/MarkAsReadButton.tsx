@@ -10,38 +10,43 @@ export type MarkAsReadButtonProps = {
 }
 
 const MarkAsReadButton = ({ itemIds, onMarked }: MarkAsReadButtonProps) => {
-	const [ working, setWorking ] = React.useState(false)
+	const [working, setWorking] = React.useState(false)
 	const [action, contextHolder] = useAction()
 
-	const startAction = React.useCallback(async (e: React.MouseEvent) => {
-		e.stopPropagation()
-		setWorking(true)
+	const startAction = React.useCallback(
+		async (e: React.MouseEvent) => {
+			e.stopPropagation()
+			setWorking(true)
 
-		const props: ActionProps = {
-			method: "PATCH",
-			path: "items/mark",
-			body: {
-				operation: ItemOperation.Read,
-				itemIds
-			},
-			messages: {
-				success: `All ${itemIds.length} item(s) were marked as read`,
-				error: "An error occurred marking some of the items",
-				loading: "Marking loaded items as read"
+			const props: ActionProps = {
+				method: "PATCH",
+				path: "items/mark",
+				body: {
+					operation: ItemOperation.Read,
+					itemIds
+				},
+				messages: {
+					success: `All ${itemIds.length} item(s) were marked as read`,
+					error: "An error occurred marking some of the items",
+					loading: "Marking loaded items as read"
+				}
 			}
-		}
 
-		if (await action(props)) {
-			onMarked?.()
-		}
+			if (await action(props)) {
+				onMarked?.()
+			}
 
-		setWorking(false)
-	}, [itemIds, onMarked, action])
+			setWorking(false)
+		},
+		[itemIds, onMarked, action]
+	)
 
 	return (
 		<>
 			{contextHolder}
-			<Button icon={<ReadOutlined />} disabled={!itemIds.length || working} onClick={startAction}>Mark {itemIds.length} loaded as read</Button>
+			<Button icon={<ReadOutlined />} disabled={!itemIds.length || working} onClick={startAction}>
+				Mark {itemIds.length} loaded as read
+			</Button>
 		</>
 	)
 }

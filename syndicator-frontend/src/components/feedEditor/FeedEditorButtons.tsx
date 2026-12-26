@@ -8,8 +8,8 @@ import { useQueryClient } from "@tanstack/react-query"
 
 export const FeedEditorButtons: React.FC = () => {
 	const wide = Grid.useBreakpoint().lg
-	const [ open, setOpen ] = React.useState(false)
-	const [ action, contextHolder ] = useAction()
+	const [open, setOpen] = React.useState(false)
+	const [action, contextHolder] = useAction()
 	const queryClient = useQueryClient()
 
 	const onAdd = () => setOpen(true)
@@ -34,13 +34,21 @@ export const FeedEditorButtons: React.FC = () => {
 		<>
 			{contextHolder}
 			<NewFeedForm open={open} onClose={onClose} />
-			{wide ? <FloatButton.Group>
-				<FloatButton icon={<PlusOutlined />} type="primary" onClick={onAdd} tooltip="Add feed" />
-				<FloatButton icon={<SyncOutlined />} onClick={onSync} tooltip="Sync all feeds" />
-			</FloatButton.Group> : <Flex wrap gap="small" style={{ marginBottom: 12 }}>
-				<Button icon={<PlusOutlined />} type="primary" onClick={onAdd}>Add feed</Button>
-				<Button icon={<SyncOutlined />} onClick={onSync}>Sync all feeds</Button>
-			</Flex>}
+			{wide ? (
+				<FloatButton.Group>
+					<FloatButton icon={<PlusOutlined />} type="primary" onClick={onAdd} tooltip="Add feed" />
+					<FloatButton icon={<SyncOutlined />} onClick={onSync} tooltip="Sync all feeds" />
+				</FloatButton.Group>
+			) : (
+				<Flex wrap gap="small" style={{ marginBottom: 12 }}>
+					<Button icon={<PlusOutlined />} type="primary" onClick={onAdd}>
+						Add feed
+					</Button>
+					<Button icon={<SyncOutlined />} onClick={onSync}>
+						Sync all feeds
+					</Button>
+				</Flex>
+			)}
 		</>
 	)
 }
@@ -52,7 +60,7 @@ const onSyncResult = (results: unknown) => {
 		return "Unexpected value: Result was not an array"
 	}
 
-	const failed = results.reduce<number>((p, r) => !isSyncStatus(r) || !r.status ? p+1 : p, 0)
+	const failed = results.reduce<number>((p, r) => (!isSyncStatus(r) || !r.status ? p + 1 : p), 0)
 	if (failed) {
 		return `${failed} of ${results.length} feeds failed`
 	}
