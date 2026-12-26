@@ -55,7 +55,7 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
         var added = 0;
         if (!response.Unchanged)
         {
-            var (source, items) = parser.Parse(id, response.Body, token);
+            var (source, items) = parser.Parse(id, response.Body, token, response.FinalUri);
             if (feed.Icon == null || options?.RefreshImage == true)
                 feed.Icon = await images.FindIcon(source, token) ?? feed.Icon;
             added = await StageNewItems(id, items, token);

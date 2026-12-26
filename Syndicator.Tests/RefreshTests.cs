@@ -107,6 +107,27 @@ public sealed class RefreshTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RelativeArticleLinkUsesFinalFeedLocation()
+    {
+        handler.Reply = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/feed" => new HttpResponseMessage(HttpStatusCode.Redirect)
+            {
+                Headers = { Location = new Uri("https://publisher.example/news/feed.xml") }
+            },
+            "/news/feed.xml" => Xml("""
+                <feed xmlns="http://www.w3.org/2005/Atom">
+                  <entry><id>article</id><link rel="self" href="api/1"/>
+                    <link rel="alternate" type="text/html" href="story"/></entry>
+                </feed>
+                """),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        });
+        Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        Assert.Equal("https://publisher.example/news/story", (await db.Items.SingleAsync()).Link);
+    }
+
+    [Fact]
     public async Task HostedWorkerChecksTwiceAnd304DoesNotParse()
     {
         var calls = 0;
