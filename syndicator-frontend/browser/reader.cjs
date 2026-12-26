@@ -265,20 +265,24 @@ async function journey(browser, mobile) {
 		}
 		await page.getByRole('heading',{name:'Second story'}).waitFor()
 		assert.equal(pageRequests,1)
-		if (!mobile) {
-			await page.reload()
-			await button('Load more').waitFor()
+		await page.reload()
+		await button('Load more').waitFor()
+		if (mobile) {
+			await page.locator('.stories button').filter({hasText:'Winter dispatch'}).tap()
+			await activate(button('Throw (T)'))
+		} else {
 			failPage = true
-			await page.keyboard.press('t')
+			await activate(button('Throw (T)'))
 			await button('Retry next page').waitFor()
 			assert.equal(item.unread,true)
 			await page.getByRole('heading',{name:'Winter dispatch'}).waitFor()
 			failPage = false
 			await page.keyboard.press('t')
-			await page.getByRole('heading',{name:'Second story'}).waitFor()
-			await page.getByText('Mark 1 loaded as read').waitFor()
-			assert.equal(item.unread,false)
 		}
+		await page.getByRole('heading',{name:'Second story'}).waitFor()
+		if (mobile) await activate(button('Back to articles'))
+		await page.getByText('Mark 1 loaded as read').waitFor()
+		assert.equal(item.unread,false)
 		assert.deepEqual(pageErrors,[])
 		console.log(mobile ? 'Touch passed' : 'Keyboard passed')
 	} catch(e) { console.error((await page.locator('body').innerText()).slice(0,800)); throw e }
