@@ -4,8 +4,9 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { KeyboardShortcuts } from './KeyboardShortcuts'
 import { AccountSettings } from './AccountSettings'
+import { MobileDrawer } from './MobileDrawer'
 import { Navigation } from 'components'
-import { Button, ConfigProvider, Divider, Drawer, Grid, Layout as AntLayout, Modal, Segmented, Tooltip, Typography, theme } from 'antd'
+import { Button, ConfigProvider, Divider, Grid, Layout as AntLayout, Modal, Segmented, Tooltip, Typography, theme } from 'antd'
 import { MenuFoldOutlined, MenuUnfoldOutlined, QuestionCircleOutlined, SettingOutlined } from '@ant-design/icons'
 import useLocalStorageState from 'use-local-storage-state'
 
@@ -32,7 +33,7 @@ export const Layout = () => {
 		media.addEventListener('change', update)
 		return () => media.removeEventListener('change', update)
 	}, [media])
-	React.useEffect(() => setOpen(false), [location])
+	React.useEffect(() => setOpen(false), [location, wide])
 	const night = mode === 'dark' || (mode === 'system' && dark)
 	const compact = wide && collapsed
 	const toggleLabel = compact ? 'Expand sidebar' : 'Collapse sidebar'
@@ -62,7 +63,7 @@ export const Layout = () => {
 		<AntLayout className="app-shell" hasSider={!!wide} style={{height:'100dvh', colorScheme: night ? 'dark' : 'light', '--text-size': `${size}px`} as React.CSSProperties}>
 			{wide ? <AntLayout.Sider theme="light" width={230} collapsible trigger={null} collapsed={collapsed} collapsedWidth={64}>{nav}</AntLayout.Sider> : <>
 				<Button className="subscriptions" onClick={() => setOpen(true)}>Subscriptions</Button>
-				<Drawer styles={{body: {padding: 0}}} open={open} placement="left" onClose={() => setOpen(false)}>{nav}</Drawer>
+				<MobileDrawer open={open} setOpen={setOpen} disabled={settings || help}>{nav}</MobileDrawer>
 			</>}
 			<Outlet context={{shortcutsEnabled}} />
 		</AntLayout>

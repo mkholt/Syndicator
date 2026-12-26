@@ -273,6 +273,41 @@ public sealed class RefreshTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DisablingHidesFeedAndPausesWorkerWithoutLosingSavedArticles()
+    {
+        var feeds = new FeedsController(db, new TagService(db), null!);
+        await feeds.AddTag(1, ["News"]);
+        var tagId = (await db.Tags.SingleAsync()).Id;
+        db.Items.Add(new Item { FeedId = 1, UniqueId = "saved", Starred = true, Content = "Saved article" });
+        await db.SaveChangesAsync();
+        await using var bob = Database("bob");
+        var other = new FeedsController(bob, new TagService(bob), null!);
+        Assert.IsType<NotFoundResult>(await other.UpdateFeed(1, new() { Disabled = true }));
+        Assert.False(Assert.Single(await feeds.GetFeeds()).Disabled);
+
+        await feeds.UpdateFeed(1, new() { Disabled = true });
+        await feeds.UpdateFeed(1, new() { Name = "Archived" });
+        db.ChangeTracker.Clear();
+        await Worker.RunOnce(default);
+        Assert.Empty(await db.SyncStatuses.ToListAsync());
+        Assert.Empty(await feeds.GetFeeds());
+        Assert.True(Assert.Single(await feeds.GetFeeds(includeDisabled: true)).Disabled);
+        Assert.True((await feeds.GetFeed(1)).Value!.Disabled);
+        var items = new ItemsController(db);
+        Assert.Empty((await items.GetItems()).Value!.Items);
+        Assert.Empty((await items.GetItems(tagId: tagId)).Value!.Items);
+        var saved = Assert.Single((await feeds.GetItems(1)).Value!.Items);
+        Assert.Equal("Saved article", saved.Content);
+        Assert.True(saved.Starred);
+
+        await feeds.UpdateFeed(1, new() { Disabled = false });
+        Assert.Equal(["News"], Assert.Single(await feeds.GetFeeds()).Tags);
+        Assert.Equal(saved.ItemId, Assert.Single((await items.GetItems(tagId: tagId)).Value!.Items).ItemId);
+        await Worker.RunOnce(default);
+        Assert.Single(await db.SyncStatuses.ToListAsync());
+    }
+
+    [Fact]
     public async Task DisabledSchedulingStillAllowsOwnerOnlyManualReplayAndFailedIcon()
     {
         Assert.Empty(provider.GetServices<IHostedService>());

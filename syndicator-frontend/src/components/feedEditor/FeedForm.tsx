@@ -2,32 +2,35 @@ import React from "react"
 import { Feed, FeedCreate, type BaseTag } from "models"
 import { FeedDeleteButton } from "./FeedDeleteButton"
 import { FeedIcon, FeedSyncButton, SyncStatus } from "components"
-import { Button, Form, type FormInstance, FormProps, Input, Select, type SelectProps, Space, Tag } from "antd"
+import { Button, Checkbox, Form, Grid, type FormInstance, FormProps, Input, Select, type SelectProps, Space, Tag } from "antd"
 import { useTags } from "hooks"
 import { SaveOutlined, UndoOutlined } from "@ant-design/icons"
+
+export type FeedFormValues = FeedCreate & Partial<Pick<Feed, "disabled">>
 
 type CustomTagProps = Parameters<NonNullable<SelectProps["tagRender"]>>[0]
 
 type FullProps = {
 	feed: Feed
-	onFinish: (feedId: number, values: FeedCreate) => void
+	onFinish: (feedId: number, values: FeedFormValues) => void
 }
 
 export type FeedFormProps = 
-	| { mode: "compact", form: FormInstance<FeedCreate> }
+	| { mode: "compact", form: FormInstance<FeedFormValues> }
 	| { mode: "full" } & FullProps
 
 export const FeedForm = (props: FeedFormProps) => {
 	const { data: tags } = useTags()
 
-	const [ form ] = Form.useForm<FeedCreate>()
+	const [ form ] = Form.useForm<FeedFormValues>()
 
 	const feed = props.mode == "full" ? props.feed : undefined
 
 	const values = React.useMemo(() => feed ? ({
 		"name": feed.name,
 		"url": feed.url,
-		"tags": feed.tags
+		"tags": feed.tags,
+		"disabled": feed.disabled
 	}) : ({}), [feed])
 
 	const tagOptions = React.useMemo(() => tags?.map(t => ({
@@ -35,9 +38,12 @@ export const FeedForm = (props: FeedFormProps) => {
 		label: t.name
 	})), [tags])
 
-	const formProps: FormProps<FeedCreate> = props.mode == "full" ? {
-		labelCol: { span: 3 },
-		wrapperCol: { span: 16 },
+	const wide = Grid.useBreakpoint().lg
+	const offset = wide ? { offset: 3, span: 16 } : undefined
+	const formProps: FormProps<FeedFormValues> = props.mode == "full" ? {
+		layout: wide ? "horizontal" : "vertical",
+		labelCol: wide ? { span: 3 } : undefined,
+		wrapperCol: wide ? { span: 16 } : undefined,
 		onFinish: v => props.onFinish(props.feed.id, v)
 	} : { layout: "vertical" }
 
@@ -56,6 +62,13 @@ export const FeedForm = (props: FeedFormProps) => {
 					<Select mode="tags" options={tagOptions} tagRender={onRenderTag(tags ?? [])} />
 				</Form.Item>
 
+				{props.mode === "full" && (
+					<Form.Item name="disabled" valuePropName="checked" wrapperCol={offset}
+						extra="Hide this feed and stop automatic updates. Saved articles and tags are kept.">
+						<Checkbox>Disable feed</Checkbox>
+					</Form.Item>
+				)}
+
 				{props.mode === "full" ? (
 					<Form.Item label="Icon">
 						<FeedIcon feed={props.feed} iconSize={32} />
@@ -63,14 +76,14 @@ export const FeedForm = (props: FeedFormProps) => {
 				) : (<></>)}
 
 				{props.mode === "full" ? (
-					<Form.Item wrapperCol={{ offset: 3, span: 16 }}>
+					<Form.Item wrapperCol={offset}>
 						<SyncStatus status={props.feed.status} />
 					</Form.Item>
 				) : (<></>)}
 
 				{props.mode === "full" ? (
-					<Form.Item wrapperCol={{ offset: 3, span: 16 }}>
-						<Space>
+					<Form.Item wrapperCol={offset}>
+						<Space wrap>
 							<Button type="primary" htmlType="submit" icon={<SaveOutlined />}>
 								Update
 							</Button>

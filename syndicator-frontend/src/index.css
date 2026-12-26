@@ -21,8 +21,13 @@ code {
   cursor: pointer; padding: 1rem; min-height: 48px;
 }
 .stories small { display: block; margin-top: .5em; opacity: .8; }
-.stories > button:is([aria-current=true], :hover) { background: #438aff30; box-shadow: inset 4px 0 #438aff; }
-.reader > article { flex: 1; max-width: 70ch; font-size: var(--text-size); line-height: 1.65; padding: 0 1rem 3rem; }
+@media (min-width: 992px) {
+  .stories > button[aria-current=true] { background: #438aff30; box-shadow: inset 4px 0 #438aff; }
+}
+@media (hover: hover) {
+  .stories > button:not(.ant-btn):hover { background: #438aff30; box-shadow: inset 4px 0 #438aff; }
+}
+.reader > article { flex: 1; font-size: var(--text-size); line-height: 1.65; padding: 0 1rem 3rem; }
 /* Leave the list and app chrome live while the article crossfades. */
 :root:has(.reader) { view-transition-name: none; }
 .reader > article { view-transition-name: reader-article; }
@@ -39,7 +44,7 @@ code {
 .sidebar-heading, .sidebar-footer { display: flex; align-items: center; justify-content: center; padding: 12px; }
 .sidebar-heading { min-height: 64px; }
 .sidebar-heading h4 { flex: 1; padding-inline-start: 8px; }
-.sidebar nav { flex: 1; overflow: auto; }
+.sidebar nav { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sidebar nav .ant-menu-root { border-inline-end: 0; }
 .sidebar nav .ant-menu-inline-collapsed { width: 100%; }
 .sidebar-footer { flex-direction: column; border-top: 1px solid #8883; }
@@ -81,3 +86,15 @@ code {
 .players :is(audio, video) { display: block; width: 100%; }
 .players video { max-height: 65vh; border-radius: .5rem; background: black; }
 .players figcaption { margin-top: .35em; font-size: .9em; }
+html:has(.subscriptions-drawer.ant-drawer-open) { overflow: hidden; overscroll-behavior: none; }
+.subscriptions-drawer.ant-drawer { height: 100dvh; }
+.subscriptions-drawer .ant-drawer-section { overflow: hidden; }
+.subscriptions-drawer .sidebar-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.feed-editor .ant-collapse-title { min-width: 0; }
+.feed-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.feed-name { min-width: 0; flex: 1 1 8rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.feed-editor .ant-typography { overflow-wrap: anywhere; }
+@media (max-width: 991px) {
+  .feed-editor .ant-collapse-extra { margin-inline-start: 8px; }
+  .feed-name { flex-basis: calc(100% - 24px); }
+}
