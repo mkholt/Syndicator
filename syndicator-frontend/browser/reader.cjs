@@ -1,4 +1,4 @@
-// With Vite running, execute yarn test:browser. No live account or feed downloads.
+// With Vite running, execute yarn test:browser. Append --auth-only to test just sign-in and linking. No live account or feed downloads.
 const {chromium} = require('playwright')
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
@@ -17,16 +17,38 @@ async function journey(browser, mobile) {
 	const imports = []
 	let signedIn = false
 	const provider = mobile ? 'Microsoft' : 'Google'
+	await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({contentType:'text/javascript',body:`
+		window.google = {accounts:{id:{
+			initialize(options) { this.options = options },
+			renderButton(parent) {
+				const button = document.createElement('button')
+				button.textContent = 'Sign in with Google'
+				button.onclick = () => this.options.callback({credential:this.options.nonce + '-id'})
+				parent.append(button)
+			}
+		}}}` }))
+	await page.route('**/@azure_msal-browser.js*', route => route.fulfill({contentType:'text/javascript',body:`
+		export class PublicClientApplication {
+			async initialize() {}
+			async loginPopup({nonce,scopes}) {return {idToken:nonce + '-id',accessToken:scopes[0]}}
+		}` }))
 	await page.route('**/api/**', async route => {
 		const request = route.request(), url = new URL(request.url()), path = url.pathname.slice(5)
-		if (path === 'auth/session') return route.fulfill({json:{userId:signedIn ? 'fixture' : null, csrf:'test', identities:[], providers:[{id: provider, name:provider}]}})
-		if (path === `auth/login/${provider}`) {
+		if (path === 'auth/session') return route.fulfill({json:{userId:signedIn ? 'fixture' : null, csrf:'test', identities:[], providers:[{id:provider, settings:{clientId:'client',scope:'api-scope'}}]}})
+		if (path === `auth/challenge/${provider}`) {
+			assert.equal(request.headers()['x-csrf'], 'test')
+			return route.fulfill({json:{nonce:'challenge'}})
+		}
+		if (path === `auth/${signedIn ? 'link' : 'login'}/${provider}`) {
 			assert.equal(request.method(), 'POST')
-			const fields = new URLSearchParams(request.postData())
-			assert.equal(fields.get('__RequestVerificationToken'), 'test')
-			assert.equal(fields.get('code'), 'ticket')
+			assert.equal(request.headers()['x-csrf'], 'test')
+			const fields = request.postDataJSON()
+			assert.equal(fields.code, signedIn ? '' : 'ticket')
+			assert.equal(fields.credentials.idToken, 'challenge-id')
+			assert.equal(fields.nonce, 'challenge')
+			assert.equal(fields.credentials.accessToken, mobile ? 'api-scope' : undefined)
 			signedIn = true
-			return route.fulfill({status:303, headers:{Location:'/tag/edit'}})
+			return route.fulfill({json:{error:null}})
 		}
 		assert.equal(request.headers()['x-reader'], 'fixture')
 		assert.equal(request.headers()['x-csrf'], 'test')
@@ -90,6 +112,18 @@ async function journey(browser, mobile) {
 		await go('')
 		await page.getByLabel('Invitation or setup code').fill('ticket')
 		await activate(button('Sign in with ' + provider))
+		await page.waitForURL('**/unread')
+		if (mobile) await activate(button('Subscriptions'))
+		await activate(button('Settings'))
+		const linked = page.waitForResponse(response => response.url().endsWith(`auth/link/${provider}`))
+		await activate(button(mobile ? 'Link Microsoft' : 'Sign in with Google'))
+		assert.equal((await linked).status(), 200)
+		await page.getByRole('dialog',{name:'Settings'}).waitFor({state:'hidden'})
+		await page.waitForURL('**/unread')
+		assert.deepEqual(pageErrors,[])
+		console.log(provider + ' sign-in and linking passed')
+		if (process.argv.includes('--auth-only')) return
+		await go('tag/edit')
 		for (let i=0; i<2; i++) await activate(button('Add tag'))
 		const names = page.getByLabel('Tag name')
 		await names.first().fill('News'); await names.last().fill('Books')

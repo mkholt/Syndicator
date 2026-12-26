@@ -86,7 +86,7 @@ setup() {
     cat > "$etc/environment" <<CONFIG
 Authentication__PublicOrigin=$1
 Authentication__KeyDirectory=$data/keys
-# Configure Authentication__Providers and Authentication__SetupCode before sign-in.
+# Configure Google or Microsoft and Authentication__SetupCode before sign-in.
 FeedSync__Enabled=true
 CONFIG
     chmod 0600 "$etc/environment"
@@ -204,7 +204,12 @@ cleanup() {
             cp -a "$snapshot/state/." "$data/"
             if [[ -n $previous ]]; then activate "$previous"; else rm -f "$base/current"; fi
         fi
-        if (( running )); then systemctl start "$unit"; fi
+        if (( running )); then
+            # Rapid deployments or a crash-looping upgrade can exhaust the start limit.
+            # Give the restored service a fresh start budget without changing its policy.
+            systemctl reset-failed "$unit"
+            systemctl start "$unit"
+        fi
     fi
     if (( result != 0 && staged )); then
         rm -rf -- "$release"

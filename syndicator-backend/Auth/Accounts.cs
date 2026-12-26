@@ -10,7 +10,7 @@ public enum RegistrationMode { InviteOnly, ApprovalRequired, Open, Disabled }
 public record Profile(string Provider, string Issuer, string Subject, string? Name, string? Email);
 public record Admission(Account? Account, string? Error = null);
 
-public sealed class Accounts(SyndicatorContext db, LoginSettings settings)
+public sealed class Accounts(SyndicatorContext db, LoginSettings settings, ProviderRegistry providers)
 {
     public static string Digest(string code) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
 
@@ -80,7 +80,7 @@ public sealed class Accounts(SyndicatorContext db, LoginSettings settings)
         await using var transaction = await db.Database.BeginTransactionAsync();
         var identities = await db.ExternalIdentities.Include(i => i.Account).Where(i => i.Account.Id == owner).ToListAsync();
         var target = identities.SingleOrDefault(i => i.Id == id);
-        if (target == null || !identities.Any(i => i.Id != id && settings.Providers.ContainsKey(i.Provider))) return false;
+        if (target == null || !identities.Any(i => i.Id != id && providers.ById.ContainsKey(i.Provider))) return false;
         target.Account.SessionVersion = Guid.NewGuid();
         db.Remove(target);
         await db.SaveAccountsAsync();

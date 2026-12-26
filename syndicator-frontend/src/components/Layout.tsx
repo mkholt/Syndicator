@@ -53,7 +53,7 @@ export const Layout = () => {
 			</>}
 			<Outlet context={{shortcutsEnabled: !settings && !(open && !wide)}} />
 		</AntLayout>
-		<Modal title="Settings" width={420} open={settings} onCancel={() => setSettings(false)}
+		<Modal destroyOnHidden title="Settings" width={420} open={settings} onCancel={() => setSettings(false)}
 			footer={<Button type="primary" onClick={() => setSettings(false)}>Done</Button>}>
 			<Typography.Title level={5}>Theme</Typography.Title>
 			<Segmented block aria-label="Theme" value={mode} onChange={setMode} options={[

@@ -8,10 +8,14 @@ using Syndicator.Services.Security;
 
 namespace Syndicator.Backend;
 
+public record LoginRequest(string Nonce, Dictionary<string, string> Credentials, string? Code);
+
 public static class AuthEndpoints
 {
     public static void MapReaderAuthentication(this WebApplication app, LoginSettings settings)
     {
+        var providers = app.Services.GetRequiredService<ProviderRegistry>().ById;
+        var challenges = app.Services.GetRequiredService<LoginChallenges>();
         var auth = app.MapGroup("/api/auth");
         auth.MapGet("/session", async (HttpContext http, IAntiforgery csrf, SyndicatorContext db) =>
         {
@@ -23,12 +27,34 @@ public static class AuthEndpoints
                 name = http.User.FindFirstValue("name"),
                 registrationMode = settings.RegistrationMode,
                 administrator = http.User.IsInRole(AppRole.Administrators),
-                providers = settings.Providers.Select(p => new { id = p.Key, name = p.Value.DisplayName ?? p.Key }),
+                providers = providers.Values.Select(p => new { id = p.Id, settings = p.BrowserSettings }),
                 identities = await db.ExternalIdentities.Where(i => i.Account.Id == id).Select(i => new { i.Id, i.Provider }).ToListAsync()
             };
         });
-        auth.MapPost("/login/{provider}", (string provider, HttpContext http) => StartAsync(http, settings, provider, false));
-        auth.MapPost("/link/{provider}", (string provider, HttpContext http) => StartAsync(http, settings, provider, true)).RequireAuthorization();
+        auth.MapPost("/challenge/{provider}", (string provider, HttpContext http) =>
+        {
+            if (!providers.ContainsKey(provider)) return Results.NotFound();
+            if (string.IsNullOrEmpty(http.Request.Headers["X-CSRF"])) return Results.BadRequest();
+            return Results.Ok(new { nonce = challenges.Start(http, provider) });
+        });
+
+        async Task<IResult> CompleteAsync(string provider, LoginRequest request, HttpContext http, Accounts accounts, bool link)
+        {
+            if (!providers.TryGetValue(provider, out var handler)) return Results.NotFound();
+            if (request.Credentials == null || link != http.User.Identity!.IsAuthenticated || !challenges.Consume(http, provider, request.Nonce))
+                return Results.BadRequest();
+            var profile = await handler.ValidateAsync(new(request.Nonce, request.Credentials), http.RequestAborted);
+            if (profile == null) return Results.Unauthorized();
+            var digest = !link && request.Code?.Trim() is { Length: > 0 } code ? Accounts.Digest(code) : null;
+            var admission = await accounts.AdmitAsync(profile, digest, http.User.FindFirstValue(ClaimTypes.NameIdentifier));
+            if (admission.Account != null) await ReaderAuthentication.IssueSessionAsync(http, admission.Account);
+            return Results.Ok(new { admission.Error });
+        }
+
+        auth.MapPost("/login/{provider}", (string provider, LoginRequest request, HttpContext http, Accounts accounts) =>
+            CompleteAsync(provider, request, http, accounts, false));
+        auth.MapPost("/link/{provider}", (string provider, LoginRequest request, HttpContext http, Accounts accounts) =>
+            CompleteAsync(provider, request, http, accounts, true)).RequireAuthorization();
         auth.MapDelete("/identities/{id:guid}", async (Guid id, HttpContext http, Accounts accounts) =>
         {
             if (!await accounts.UnlinkAsync(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!, id)) return Results.Conflict();
@@ -68,16 +94,5 @@ public static class AuthEndpoints
     {
         await http.SignOutAsync(ReaderAuthentication.Cookie);
         return Results.NoContent();
-    }
-
-    private static async Task<IResult> StartAsync(HttpContext http, LoginSettings settings, string provider, bool link)
-    {
-        if (!settings.Providers.ContainsKey(provider)) return Results.NotFound();
-        if (!http.Request.HasFormContentType || link != http.User.Identity!.IsAuthenticated) return Results.BadRequest();
-        var form = await http.Request.ReadFormAsync();
-        var properties = new AuthenticationProperties { RedirectUri = "/" };
-        if (link) properties.Items["link"] = http.User.FindFirstValue(ReaderAuthentication.SessionId);
-        else if (form["code"].ToString().Trim() is { Length: > 0 } code) properties.Items["invite"] = Accounts.Digest(code);
-        return Results.Challenge(properties, ["oidc-" + provider]);
     }
 }
