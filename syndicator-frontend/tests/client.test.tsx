@@ -50,12 +50,12 @@ test("sign-in and editor routes render with CSS modules", () => {
 })
 
 
-test('configured providers submit protected forms to the backend', () => {
+test('configured providers prepare sign-in without exposing the csrf token in markup', () => {
 	const html = renderToStaticMarkup(<SessionContext.Provider value={{
 		csrf: 'fixture-token', administrator: false, identities: [],
-		providers: [{id: 'Google', name: 'Google'}, {id: 'Microsoft', name: 'Microsoft'}]
+		providers: [{id: 'Google', settings: {clientId:'google'}}, {id: 'Microsoft', settings: {clientId:'microsoft'}}]
 	}}><SignInPage /></SessionContext.Provider>)
-	expect(html).toContain('fixture-token')
-	expect(html).toContain('/api/auth/login/Google')
-	expect(html).toContain('/api/auth/login/Microsoft')
+	expect(html).not.toContain('fixture-token')
+	expect(html).toContain('Preparing Google')
+	expect(html).toContain('Preparing Microsoft')
 })

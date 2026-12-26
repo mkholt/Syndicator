@@ -1,8 +1,6 @@
 using System.Security.Claims;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Syndicator.Data;
@@ -11,22 +9,12 @@ using Syndicator.Services.Security;
 
 namespace Syndicator.Backend;
 
-public sealed class ProviderSettings
-{
-    public string? DisplayName { get; set; }
-    public string Authority { get; set; } = "";
-    public string ClientId { get; set; } = "";
-    public string ClientSecret { get; set; } = "";
-    public string[] Scopes { get; set; } = ["openid", "profile", "email"];
-}
-
 public sealed class LoginSettings
 {
     public Uri? PublicOrigin { get; set; }
     public string? KeyDirectory { get; set; }
     public string? SetupCode { get; set; }
     public RegistrationMode RegistrationMode { get; set; } = RegistrationMode.InviteOnly;
-    public Dictionary<string, ProviderSettings> Providers { get; set; } = new();
 }
 
 public static class ReaderAuthentication
@@ -53,7 +41,7 @@ public static class ReaderAuthentication
             o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
             o.Cookie.Path = "/";
         });
-        var auth = services.AddAuthentication(Cookie).AddCookie(Cookie, options =>
+        services.AddAuthentication(Cookie).AddCookie(Cookie, options =>
         {
             options.Cookie.Name = "__Host-Syndicator";
             options.Cookie.Path = "/";
@@ -66,36 +54,12 @@ public static class ReaderAuthentication
             options.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
             options.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
         });
-        foreach (var (id, provider) in settings.Providers)
-        {
-            if (!Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{1,64}\z") || !Uri.TryCreate(provider.Authority, UriKind.Absolute, out var uri)
-                || uri.Scheme != "https" || string.IsNullOrWhiteSpace(provider.ClientId) || string.IsNullOrWhiteSpace(provider.ClientSecret))
-                throw new InvalidOperationException($"Invalid OIDC provider {id}: supply HTTPS Authority, ClientId and ClientSecret.");
-            auth.AddOpenIdConnect("oidc-" + id, options =>
-            {
-                options.Authority = provider.Authority;
-                options.ClientId = provider.ClientId;
-                options.ClientSecret = provider.ClientSecret;
-                options.SignInScheme = Cookie;
-                options.CallbackPath = "/api/auth/callback/" + id;
-                options.RemoteSignOutPath = PathString.Empty;
-                options.ResponseType = "code";
-                options.ResponseMode = "query";
-                options.UsePkce = true;
-                options.MapInboundClaims = false;
-                options.ClaimActions.Clear(); // Keep validated iss and sub for the local identity key.
-                options.Scope.Clear();
-                options.Scope.Add("openid");
-                foreach (var scope in provider.Scopes) options.Scope.Add(scope);
-                options.Events.OnTicketReceived = context => CompleteAsync(context, id);
-                options.Events.OnRemoteFailure = context =>
-                {
-                    context.HandleResponse();
-                    context.Response.Redirect("/?auth=failed");
-                    return Task.CompletedTask;
-                };
-            });
-        }
+        services.AddSingleton<LoginChallenges>();
+        services.AddSingleton<ProviderRegistry>();
+        services.AddSingleton<ISigningKeys, DiscoveryKeys>();
+        var auth = config.GetSection("Authentication");
+        GoogleProvider.Register(services, auth.GetSection("Google"));
+        MicrosoftProvider.Register(services, auth.GetSection("Microsoft"));
         return settings;
     }
 
@@ -112,30 +76,8 @@ public static class ReaderAuthentication
             context.RejectPrincipal();
     }
 
-    private static async Task CompleteAsync(TicketReceivedContext context, string provider)
+    internal static Task IssueSessionAsync(HttpContext http, Account account)
     {
-        // Only after the OIDC handler has validated the entire response, including nonce.
-        var external = context.Principal!;
-        var issuer = external.FindFirstValue("iss");
-        var subject = external.FindFirstValue("sub");
-        var current = (await context.HttpContext.AuthenticateAsync(Cookie)).Principal;
-        var state = context.Properties!;
-        if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(subject) ||
-            state.GetString("link") != current?.FindFirstValue(SessionId))
-        {
-            context.HandleResponse();
-            context.Response.Redirect("/?auth=failed");
-            return;
-        }
-        var accounts = context.HttpContext.RequestServices.GetRequiredService<Accounts>();
-        var admission = await accounts.AdmitAsync(new(provider, issuer, subject, external.FindFirstValue("name"),
-            external.FindFirstValue("email")), state.GetString("invite"), current?.FindFirstValue(ClaimTypes.NameIdentifier));
-        if (admission.Account is not { } account)
-        {
-            context.HandleResponse();
-            context.Response.Redirect("/?auth=" + admission.Error);
-            return;
-        }
         var identity = new ClaimsIdentity(Cookie);
         identity.AddClaim(new(ClaimTypes.NameIdentifier, account.Id));
         identity.AddClaim(new("name", account.DisplayName));
@@ -144,8 +86,6 @@ public static class ReaderAuthentication
         if (account.Administrator) identity.AddClaim(new(ClaimTypes.Role, AppRole.Administrators));
         identity.AddClaim(new(Version, account.SessionVersion.ToString()));
         identity.AddClaim(new(SessionId, Guid.NewGuid().ToString()));
-        context.Principal = new ClaimsPrincipal(identity);
-        context.Properties = new AuthenticationProperties();
-        context.ReturnUri = "/";
+        return http.SignInAsync(Cookie, new ClaimsPrincipal(identity));
     }
 }

@@ -1,6 +1,6 @@
 # Deploy Syndicator with systemd
 
-This is a **pull deployment** for one always-on Linux x86-64 host. Merging into `main` (or `master`) builds the release automatically. The server only changes when an administrator runs `setup` or `update`. GitHub does not need access to your host, database or OIDC credentials.
+This is a **pull deployment** for one always-on Linux x86-64 host. Merging into `main` (or `master`) builds the release automatically. The server only changes when an administrator runs `setup` or `update`. GitHub does not need access to your host, database or provider credentials.
 
 ## What GitHub builds
 
@@ -30,7 +30,7 @@ Both channels verify the download against GitHub's SHA-256 digest before stoppin
    ```
 
 2. The administrator's GitHub CLI must already have read access to repository contents and to Actions artifacts (`snapshot`) or release assets (`nightly`) for the repository on GitHub.com. Run the installer through `sudo` as that user; it runs `gh` as the invoking administrator. The `syndicator` service account needs no GitHub credentials.
-3. Choose a stable public HTTPS origin and register [one or more OIDC providers](authentication.md). No credentials are passed to the installer.
+3. Choose a stable public HTTPS origin and register [Google or Microsoft](authentication.md). No credentials are passed to the installer.
 4. Download **`syndicator.sh`** directly from the repository, without downloading any build artifacts:
 
    ```bash
@@ -79,7 +79,7 @@ sudo /usr/local/sbin/syndicator restart   # after editing /etc/syndicator/enviro
 
 | Path | Purpose |
 | --- | --- |
-| `/etc/syndicator/environment` | Root-only OIDC settings and `FeedSync__Enabled`. Keep the database path and listener fixed in the unit, not here. |
+| `/etc/syndicator/environment` | Root-only sign-in settings and `FeedSync__Enabled`. Keep the database path and listener fixed in the unit, not here. |
 | `/etc/systemd/system/syndicator.service` | Unit running the API and background worker as `syndicator`. |
 | `/var/lib/syndicator/syndicator.db` | Persistent SQLite database, outside releases. |
 | `/var/backups/syndicator/` | Root-only snapshots with `state/` and the previous release path in `release`. |

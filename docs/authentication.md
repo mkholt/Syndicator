@@ -4,30 +4,35 @@ Use a fresh database. The initial SQLite schema includes accounts, external iden
 
 ## Configure the API
 
-Choose one or both providers. Use **web application** registrations (confidential clients), not SPA registrations. Use a separate client for development. For each provider, register the exact redirect URI below, substituting your public origin. For local development replace `https://reader.example.org` with `https://localhost:3000` and [enable Vite HTTPS](../README.md#start-locally).
+Choose either provider or both. **No client secret or certificate is required.** Use separate registrations for development. Substitute your HTTPS origin for `https://reader.example.org`; locally use `https://localhost:3000` with [Vite HTTPS](../README.md#start-locally).
 
-| Provider | Configuration | Redirect URI |
-| --- | --- | --- |
-| Google | In Google Cloud configure the OAuth consent audience and test users if applicable. Create a Web application OAuth client. | `https://reader.example.org/api/auth/callback/Google` |
-| Microsoft | In Entra App registrations create a single-tenant app. Add a Web redirect URI and create a client secret. Use the secret **value**, application ID and directory tenant GUID. No app roles or custom API scopes. | `https://reader.example.org/api/auth/callback/Microsoft` |
+### Google
 
-Use API environment variables, .NET user secrets (`:` instead of `__`), or the root-only [systemd environment file](systemd.md). Replace placeholders; omit unused provider blocks entirely. Do not put credentials in Vite, the repository or installer arguments.
+In Google Cloud configure the consent audience and test users if needed. Create a **Web application** OAuth client. Add `https://reader.example.org` as an **Authorized JavaScript origin** (no path). Copy only the client ID. Google Identity Services renders the sign-in button and returns a signed ID token through a popup; no redirect URI or Google API permission is needed.
+
+### Microsoft Entra
+
+Create two **single-tenant** app registrations in the same directory. This integration targets work or school accounts in that tenant, not personal Microsoft accounts.
+
+1. **API:** Under Expose an API, set the application ID URI to `api://<API_APPLICATION_ID>` and add the delegated scope `access_as_user`. In the manifest set `api.requestedAccessTokenVersion` to `2`. The API needs no redirect URI.
+2. **SPA:** Under Authentication add the **Single-page application** platform with the exact redirect `https://reader.example.org/microsoft.html`. Leave implicit grants off. Under API permissions add the delegated `access_as_user` permission from the API registration. Grant consent as required by your tenant. No Graph permission is needed.
+3. Copy the directory ID and both application (client) IDs, not object IDs. MSAL uses a popup with authorization code + PKCE. Serve the bundled `microsoft.html` callback as a static file, not the SPA fallback.
+
+### Server configuration
+
+Use API environment variables, .NET user secrets (`:` in place of `__`), or the root-only [systemd environment file](systemd.md). Omit unused providers entirely. The client IDs and tenant ID are public; the setup code is private. Restart the API after configuration changes.
 
 ```dotenv
 Authentication__PublicOrigin=https://reader.example.org
 Authentication__SetupCode=REPLACE_WITH_RANDOM_CODE
 Authentication__RegistrationMode=InviteOnly
-Authentication__Providers__Google__Authority=https://accounts.google.com
-Authentication__Providers__Google__ClientId=GOOGLE_CLIENT_ID
-Authentication__Providers__Google__ClientSecret=GOOGLE_CLIENT_SECRET
-Authentication__Providers__Microsoft__Authority=https://login.microsoftonline.com/TENANT_GUID/v2.0
-Authentication__Providers__Microsoft__ClientId=APPLICATION_ID
-Authentication__Providers__Microsoft__ClientSecret=SECRET_VALUE
+Authentication__Google__ClientId=GOOGLE_CLIENT_ID
+Authentication__Microsoft__TenantId=DIRECTORY_GUID
+Authentication__Microsoft__ClientId=SPA_APPLICATION_ID
+Authentication__Microsoft__ApiClientId=API_APPLICATION_ID
 ```
 
-For personal Microsoft accounts use a registration allowing personal accounts and `https://login.microsoftonline.com/consumers/v2.0` instead. For both audiences use separate provider keys and callbacks. The implementation expects a concrete issuer, not the `common` or `organizations` multi-tenant issuer template. Keep issuer validation enabled.
-
-For other OIDC providers, substitute a stable provider key (letters, digits, `_`, `-`) throughout, including the matching callback path. Supply an HTTPS discovery authority, client ID and secret. Optional `DisplayName` controls the button. Default scopes are `openid profile email`; additional scopes can be supplied via `Scopes__0`, etc. The provider must support authorization code with PKCE and query callbacks. Profile claims come from the ID token; name and email may be missing. Restart the API after configuration changes. Do not reuse keys for unrelated registrations. Changing issuer or client ID may change the subject; link a backup login before switching.
+Changing a registration may change the user's subject. Link and verify a backup login before switching.
 
 ## First administrator and access
 
@@ -50,4 +55,10 @@ Sign in, add a feed, then choose **Settings → Account → Link** for a second 
 
 Test a second user in a private window: check invitation redemption, separate subscriptions, approval and suspension. Automated tests use simulated OIDC responses, not live registrations.
 
-The browser receives a secure HttpOnly local session cookie (12 hours, non-sliding), not provider tokens. `/api/auth/session` supplies sign-in choices and an antiforgery token; writes require `X-CSRF` or the protected login form. Serve UI and API at one HTTPS origin. Keep the HTTP listener private behind the TLS proxy, restrict accepted hosts there, and avoid logging callback query strings. Persist the ASP.NET data protection key ring across releases (`Authentication__KeyDirectory`); restrict access to the service account. Losing keys invalidates cookies and in-progress sign-ins.
+## Security and provider extensions
+
+The browser posts the provider proof to the API once. The API validates signatures using discovery keys, issuer, audience, lifetime and a single-use ID-token nonce. Microsoft also requires a v2 delegated access token for the API, issued to the configured SPA with the expected scope, tenant and matching user object ID. Tokens aren't saved in the database or session cookie. The local session uses a secure HttpOnly cookie (12 hours, non-sliding).
+
+`/api/auth/session` returns public provider settings and an antiforgery token. Writes require `X-CSRF`. Challenges are bound to that token, provider and local session. They expire after 15 minutes or a server restart; reload to retry. Run one API instance. Serve UI and API at one HTTPS origin. Keep the HTTP listener private behind the TLS proxy, restrict accepted hosts and avoid logging authentication bodies. Persist the ASP.NET data protection key ring across releases (`Authentication__KeyDirectory`); restrict access to the service account. Losing keys invalidates cookies.
+
+To add a provider, implement `IIdentityProvider` in `syndicator-backend/Auth/Providers` and register it in `ReaderAuthentication`. Expose only public browser settings. Return a `Profile` only after validating the proof and binding it to the challenge. Add a `ProviderProps` component under `syndicator-frontend/src/auth` and register the same stable ID in `SignInButton`. Test signed proofs and failure cases in `AuthenticationTests` and mock the browser SDK in `browser/reader.cjs`. Admission, linking, roles and cookie issuance stay in the shared backend.

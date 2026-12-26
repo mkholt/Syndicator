@@ -28,7 +28,7 @@ namespace Syndicator.Data
             UserId = userData.UserId;
         }
 
-        // OIDC callbacks run before a reader principal exists. Never allow reader writes here.
+        // Sign-in can run before a reader principal exists. Never allow reader writes here.
         public Task<int> SaveAccountsAsync()
         {
             if (ChangeTracker.Entries().Any(e => e.State is not EntityState.Unchanged

@@ -106,6 +106,18 @@
   resolved "https://registry.npmjs.org/@asamuzakjp/nwsapi/-/nwsapi-2.3.9.tgz#ad5549322dfe9d153d4b4dd6f7ff2ae234b06e24"
   integrity sha512-n8GuYSrI9bF7FFZ/SjhwevlHc8xaVlb/7HmHelnc/PZXBD2ZR49NnN9sMMuDdEGPeeRQ5d0hqlSlEpgCX3Wl0Q==
 
+"@azure/msal-browser@5.32.0":
+  version "5.32.0"
+  resolved "https://registry.npmjs.org/@azure/msal-browser/-/msal-browser-5.32.0.tgz#93b48df99fbaaa258238a04259fb34327eb042fc"
+  integrity sha512-y1d1a7pmVUU9Wm3QrZA5Ci0eO2wcdFsp3kpOb7qOTBeM2VdMJqWXdFKAvZep+CqyNecuZn854aKLIS9W8efkhw==
+  dependencies:
+    "@azure/msal-common" "16.18.1"
+
+"@azure/msal-common@16.18.1":
+  version "16.18.1"
+  resolved "https://registry.npmjs.org/@azure/msal-common/-/msal-common-16.18.1.tgz#4e2bb20e2a3033d64b9d8d0a225e86406c1bf076"
+  integrity sha512-TIVEKteNU/wwaGYhdxr399oRfE/J9XR4tJVW5SSrh5q97sSrjT/FMuJtZx1YrXaRO1zd1vEFreZWEStiL29Hcg==
+
 "@babel/runtime@^7.11.1", "@babel/runtime@^7.18.0", "@babel/runtime@^7.23.2", "@babel/runtime@^7.24.7", "@babel/runtime@^7.28.4", "@babel/runtime@^7.29.2":
   version "7.29.20"
   resolved "https://registry.npmjs.org/@babel/runtime/-/runtime-7.29.20.tgz#76c66c3663ede8bdd57081980007a5938f78331c"

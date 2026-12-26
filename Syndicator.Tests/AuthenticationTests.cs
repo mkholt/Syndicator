@@ -2,10 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.IdentityModel.Protocols;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -16,13 +15,19 @@ using Syndicator.Data;
 
 namespace Syndicator.Tests;
 
-// Exercise the real code flow, nonce, state, cookies and local policies without network access.
+// Exercise signed login proofs, challenges, cookies and local policies without network access.
 public sealed class AuthenticationTests : IDisposable
 {
     private const string Setup = "only-for-local-integration-tests-1234";
     private readonly string file = Path.GetTempFileName();
     private readonly WebApplicationFactory<Program> factory;
-    private readonly TokenEndpoint tokens = new();
+    private const string Tenant = "11111111-1111-1111-1111-111111111111";
+    private const string Spa = "22222222-2222-2222-2222-222222222222";
+    private const string Api = "33333333-3333-3333-3333-333333333333";
+    private const string ObjectId = "44444444-4444-4444-4444-444444444444";
+    private const string Entra = "https://login.microsoftonline.com/" + Tenant + "/v2.0";
+    private const string Google = "https://accounts.google.com";
+    private readonly RSA rsa = RSA.Create(2048);
 
     public AuthenticationTests()
     {
@@ -31,23 +36,11 @@ public sealed class AuthenticationTests : IDisposable
             builder.UseSetting("ConnectionStrings:Sqlite", $"Data Source={file};Pooling=False");
             builder.UseSetting("FeedSync:Enabled", "false");
             builder.UseSetting("Authentication:SetupCode", Setup);
-            foreach (var provider in new[] { "Microsoft", "Google" })
-            {
-                var prefix = "Authentication:Providers:" + provider;
-                var issuer = "https://" + provider.ToLowerInvariant() + ".example";
-                builder.UseSetting(prefix + ":Authority", issuer);
-                builder.UseSetting(prefix + ":ClientId", "fixture");
-                builder.UseSetting(prefix + ":ClientSecret", "not-a-real-secret");
-                builder.ConfigureServices(s => s.Configure<OpenIdConnectOptions>("oidc-" + provider, o =>
-                {
-                    o.Configuration = new OpenIdConnectConfiguration
-                    {
-                        Issuer = issuer, AuthorizationEndpoint = issuer + "/authorize", TokenEndpoint = issuer + "/token",
-                        SigningKeys = { tokens.Key }
-                    };
-                    o.Backchannel = new HttpClient(tokens, false);
-                }));
-            }
+            builder.UseSetting("Authentication:Google:ClientId", "fixture");
+            builder.UseSetting("Authentication:Microsoft:ClientId", Spa);
+            builder.UseSetting("Authentication:Microsoft:ApiClientId", Api);
+            builder.UseSetting("Authentication:Microsoft:TenantId", Tenant);
+            builder.ConfigureServices(s => s.AddSingleton<ISigningKeys>(new FixtureKeys(rsa)));
         });
         using var scope = factory.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<SyndicatorContext>().Database.Migrate();
@@ -66,25 +59,116 @@ public sealed class AuthenticationTests : IDisposable
         return session;
     }
 
+    private static async Task<string> Challenge(HttpClient client, string provider)
+    {
+        var response = await client.PostAsync("/api/auth/challenge/" + provider, null);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("nonce").GetString()!;
+    }
+
+    private string Token(string issuer, string audience, string subject, string nonce, string scope = "access_as_user",
+        string party = Spa, string oid = ObjectId, string tenant = Tenant, bool expired = false, RSA? signingKey = null)
+    {
+        var claims = new Dictionary<string, object> { ["sub"] = subject, ["email"] = "same@example.org" };
+        if (audience != Api) claims["nonce"] = nonce;
+        if (issuer == Entra)
+        {
+            claims["tid"] = tenant;
+            claims["oid"] = oid;
+            claims["ver"] = "2.0";
+            if (audience == Api)
+            {
+                claims["scp"] = scope;
+                claims["azp"] = party;
+            }
+        }
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = issuer, Audience = audience, Claims = claims,
+            NotBefore = DateTime.UtcNow.AddHours(-2), Expires = DateTime.UtcNow.AddHours(expired ? -1 : 1),
+            SigningCredentials = new SigningCredentials(new RsaSecurityKey(signingKey ?? rsa), SecurityAlgorithms.RsaSha256)
+        });
+    }
+
+    private static LoginRequest Proof(string nonce, string idToken, string? accessToken, string? code)
+    {
+        var credentials = new Dictionary<string, string> { ["idToken"] = idToken };
+        if (accessToken != null) credentials["accessToken"] = accessToken;
+        return new(nonce, credentials, code);
+    }
+
     private async Task<string> Login(HttpClient client, string provider, string subject, string code = "", bool link = false)
     {
-        var session = await Session(client);
-        client.DefaultRequestHeaders.Remove("X-CSRF");
-        var path = link ? "link" : "login";
-        var start = await client.PostAsync($"/api/auth/{path}/{provider}", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["code"] = code, ["__RequestVerificationToken"] = session.GetProperty("csrf").GetString()!
-        }));
-        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
-        var query = QueryHelpers.ParseQuery(start.Headers.Location!.Query);
-        Assert.True(query.ContainsKey("code_challenge"));
-        tokens.Nonce = query["nonce"].ToString();
-        tokens.Subject = subject;
-        var callback = QueryHelpers.AddQueryString(query["redirect_uri"].ToString(), "state", query["state"].ToString());
-        var response = await client.GetAsync(callback + "&code=fixture");
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         await Session(client);
-        return response.Headers.Location!.ToString();
+        var nonce = await Challenge(client, provider);
+        var path = link ? "link" : "login";
+        var proof = provider == "Google"
+            ? Proof(nonce, Token(Google, "fixture", subject, nonce), null, code)
+            : Proof(nonce, Token(Entra, Spa, subject, nonce), Token(Entra, Api, "api-sub", nonce), code);
+        var response = await client.PostAsJsonAsync($"/api/auth/{path}/{provider}", proof);
+        response.EnsureSuccessStatusCode();
+        var error = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString();
+        await Session(client);
+        return error == null ? "/" : "/?auth=" + error;
+    }
+
+    [Fact]
+    public async Task ChallengesAreBrowserAndProviderBoundAndSingleUse()
+    {
+        using var client = Client();
+        using var other = Client();
+        await Session(client);
+        await Session(other);
+        var nonce = await Challenge(client, "Google");
+        var proof = Proof(nonce, Token(Google, "fixture", "user", nonce), null, null);
+        const string login = "/api/auth/login/Google";
+        Assert.Equal(HttpStatusCode.BadRequest, (await other.PostAsJsonAsync(login, proof)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/auth/login/Microsoft", proof)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(login, proof)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(login, proof with { Code = Setup })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(login, proof with { Nonce = await Challenge(client, "Google") })).StatusCode);
+    }
+
+    [Fact]
+    public async Task LinkChallengeCannotSurviveSessionReplacementForTheSameAccount()
+    {
+        using var client = Client();
+        Assert.Equal("/", await Login(client, "Google", "one", Setup));
+        var csrf = client.DefaultRequestHeaders.GetValues("X-CSRF").Single();
+        var nonce = await Challenge(client, "Google");
+        var proof = Proof(nonce, Token(Google, "fixture", "two", nonce), null, null);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/auth/logout", null)).StatusCode);
+        Assert.Equal("/", await Login(client, "Google", "one"));
+        client.DefaultRequestHeaders.Remove("X-CSRF");
+        client.DefaultRequestHeaders.Add("X-CSRF", csrf);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/auth/link/Google", proof)).StatusCode);
+        Assert.Single((await Session(client)).GetProperty("identities").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task RejectsInvalidSignaturesClaimsAndMixedMicrosoftProofs()
+    {
+        using var client = Client();
+        using var other = RSA.Create(2048);
+        await Session(client);
+        async Task Reject(string provider, Func<string, string> id, Func<string, string>? access = null)
+        {
+            var nonce = await Challenge(client, provider);
+            var proof = Proof(nonce, id(nonce), access?.Invoke(nonce), Setup);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/login/" + provider, proof)).StatusCode);
+        }
+        await Reject("Google", n => Token(Google, "fixture", "one", n, signingKey: other));
+        await Reject("Google", n => Token(Google, "wrong", "one", n));
+        await Reject("Google", n => Token(Entra, "fixture", "one", n));
+        await Reject("Google", n => Token(Google, "fixture", "one", n, expired: true));
+        string Id(string n) => Token(Entra, Spa, "one", n);
+        await Reject("Microsoft", Id);
+        await Reject("Microsoft", Id, Id);
+        await Reject("Microsoft", Id, n => Token(Entra, Api, "two", n, scope: "other"));
+        await Reject("Microsoft", Id, n => Token(Entra, Api, "two", n, party: Api));
+        await Reject("Microsoft", Id, n => Token(Entra, Api, "two", n, tenant: Api));
+        await Reject("Microsoft", Id, n => Token(Entra, Api, "two", n, oid: Api));
+        await Reject("Microsoft", _ => Id("wrong"), n => Token(Entra, Api, "two", n));
     }
 
     [Fact]
@@ -166,27 +250,16 @@ public sealed class AuthenticationTests : IDisposable
     public void Dispose()
     {
         factory.Dispose();
-        tokens.Dispose();
+        rsa.Dispose();
         File.Delete(file);
     }
 
-    private sealed class TokenEndpoint : HttpMessageHandler
+    private sealed class FixtureKeys(RSA key) : ISigningKeys
     {
-        public SymmetricSecurityKey Key { get; } = new(RandomNumberGenerator.GetBytes(32));
-        public string? Nonce { get; set; }
-        public string? Subject { get; set; }
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        public IConfigurationManager<OpenIdConnectConfiguration> For(string issuer) =>
+            new StaticConfigurationManager<OpenIdConnectConfiguration>(new OpenIdConnectConfiguration
             {
-                Issuer = request.RequestUri!.GetLeftPart(UriPartial.Authority), Audience = "fixture",
-                SigningCredentials = new SigningCredentials(Key, SecurityAlgorithms.HmacSha256),
-                Claims = new Dictionary<string, object> { ["nonce"] = Nonce!, ["sub"] = Subject!, ["email"] = "same@example.org" }
+                Issuer = issuer, SigningKeys = { new RsaSecurityKey(key.ExportParameters(false)) }
             });
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(new { id_token = token, access_token = "fixture", token_type = "Bearer" })
-            });
-        }
     }
 }

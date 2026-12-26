@@ -1,6 +1,6 @@
 # Syndicator
 
-A small, per-user RSS/Atom reader. The ASP.NET Core API hosts the feed refresh worker. React/Vite builds a separate browser client. Data lives in a **SQLite** file on the API host. No database server is required. Sign in with [Google, Microsoft or another OpenID Connect provider](docs/authentication.md). [Local passkeys](docs/roadmap/05-passkeys.md) are planned, not implemented.
+A small, per-user RSS/Atom reader. The ASP.NET Core API hosts the feed refresh worker. React/Vite builds a separate browser client. Data lives in a **SQLite** file on the API host. No database server is required. Sign in with [Google or Microsoft (no client secrets)](docs/authentication.md). [Local passkeys](docs/roadmap/05-passkeys.md) are planned, not implemented.
 
 ## Deploy on Linux
 
@@ -81,7 +81,7 @@ Keep the unencrypted development key private. If your browser uses its own trust
 
 ### Live sign-in smoke test (not CI)
 
-Follow the [OIDC setup and verification guide](docs/authentication.md). Sign in, verify `/` routes to `/unread`, and open `/feed/edit`. Add a public HTTP(S) feed and click Sync. Check tag editing at `/tag/edit`. For offline verification run `dotnet test Syndicator.Tests`: the named client uses a test handler with `fixtures/article.xml` and `fixtures/atom.xml`, not a local web server. The production client blocks loopback and private network destinations, including redirects and icon requests. It does not use system proxies, cookies or URL credentials. Apply network-level egress controls as well.
+Follow the [sign-in setup and verification guide](docs/authentication.md). Sign in, verify `/` routes to `/unread`, and open `/feed/edit`. Add a public HTTP(S) feed and click Sync. Check tag editing at `/tag/edit`. For offline verification run `dotnet test Syndicator.Tests`: the named client uses a test handler with `fixtures/article.xml` and `fixtures/atom.xml`, not a local web server. The production client blocks loopback and private network destinations, including redirects and icon requests. It does not use system proxies, cookies or URL credentials. Apply network-level egress controls as well.
 
 ### Scheduling
 

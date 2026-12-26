@@ -86,7 +86,7 @@ setup() {
     cat > "$etc/environment" <<CONFIG
 Authentication__PublicOrigin=$1
 Authentication__KeyDirectory=$data/keys
-# Configure Authentication__Providers and Authentication__SetupCode before sign-in.
+# Configure Google or Microsoft and Authentication__SetupCode before sign-in.
 FeedSync__Enabled=true
 CONFIG
     chmod 0600 "$etc/environment"

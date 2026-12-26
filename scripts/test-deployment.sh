@@ -15,9 +15,7 @@ tar -xzf "$archive" -C "$work"
 url=http://127.0.0.1:15080
 export ConnectionStrings__Sqlite="Data Source=$work/test.db"
 export Authentication__PublicOrigin=https://reader.example.org
-export Authentication__Providers__Google__Authority=https://accounts.google.com
-export Authentication__Providers__Google__ClientId=fixture
-export Authentication__Providers__Google__ClientSecret=fixture-secret
+export Authentication__Google__ClientId=fixture
 (
     cd "$work"
     ./Syndicator.Backend --migrate
@@ -32,7 +30,8 @@ for ((i=0; i<30; i++)); do
 done
 curl -fsS "$url/healthz" >/dev/null || { cat "$work/server.log"; exit 1; }
 curl -fsS "$url/feed/edit" | cmp - "$work/wwwroot/index.html"
+curl -fsS "$url/microsoft.html" | cmp - "$work/wwwroot/microsoft.html"
 session=$(curl -fsS "$url/api/auth/session")
-[[ $session == *Google* && $session != *fixture* ]]
+[[ $session == *Google* && $session == *fixture* ]]
 [[ $(curl -s -o /dev/null -w '%{http_code}' "$url/api/feeds") == 401 ]]
 [[ $(curl -s -o /dev/null -w '%{http_code}' "$url/api/missing") == 404 ]]
