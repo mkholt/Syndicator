@@ -13,8 +13,7 @@ namespace Syndicator.Data.Auth
 
         public GetClaimsFromUser(IHttpContextAccessor accessor)
         {
-            UserId = accessor.HttpContext?.User.Claims.SingleOrDefault(x => x.Type == "http://schemas.microsoft.com/identity/claims/objectidentifier")?.Value
-                ?? accessor.HttpContext?.User.FindFirst("oid")?.Value;
+            UserId = accessor.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             Name = accessor.HttpContext?.User?.Name() ?? string.Empty;
             Username = accessor.HttpContext?.User.Username() ?? string.Empty;
         }

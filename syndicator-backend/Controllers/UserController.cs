@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Identity.Web.Resource;
 using Syndicator.Data.Auth;
 using Syndicator.Models.DTO;
 
@@ -12,7 +11,6 @@ namespace Syndicator.Backend.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    [RequiredScope(RequiredScopesConfigurationKey = "AzureAd:Scopes")]
     [Produces("application/json")]
     public class UserController : ControllerBase
     {

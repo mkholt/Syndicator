@@ -15,11 +15,21 @@ async function journey(browser, mobile) {
 	let releaseItems, delayItems = false
 	const loading = new Promise(resolve => {releaseItems = resolve})
 	const imports = []
-	await page.route('**/@azure_msal-react.js*', route => route.fulfill({contentType:'text/javascript',body:`
-		const session = {accounts:[{homeAccountId:'fixture'}],instance:{getActiveAccount:()=>null,acquireTokenSilent:async()=>({accessToken:'fixture'})}}
-		export const useMsal=()=>session, useIsAuthenticated=()=>true, MsalProvider=({children})=>children`}))
+	let signedIn = false
+	const provider = mobile ? 'Microsoft' : 'Google'
 	await page.route('**/api/**', async route => {
 		const request = route.request(), url = new URL(request.url()), path = url.pathname.slice(5)
+		if (path === 'auth/session') return route.fulfill({json:{userId:signedIn ? 'fixture' : null, csrf:'test', identities:[], providers:[{id: provider, name:provider}]}})
+		if (path === `auth/login/${provider}`) {
+			assert.equal(request.method(), 'POST')
+			const fields = new URLSearchParams(request.postData())
+			assert.equal(fields.get('__RequestVerificationToken'), 'test')
+			assert.equal(fields.get('code'), 'ticket')
+			signedIn = true
+			return route.fulfill({status:303, headers:{Location:'/tag/edit'}})
+		}
+		assert.equal(request.headers()['x-reader'], 'fixture')
+		assert.equal(request.headers()['x-csrf'], 'test')
 		const body = request.postDataJSON(), params = url.searchParams
 		if (request.method() !== 'GET') writes++
 		if (path === 'feeds/import') {
@@ -77,7 +87,9 @@ async function journey(browser, mobile) {
 		await locator.waitFor(); await locator.focus(); await page.keyboard.press('Enter')
 	}
 	try {
-		await go('tag/edit')
+		await go('')
+		await page.getByLabel('Invitation or setup code').fill('ticket')
+		await activate(button('Sign in with ' + provider))
 		for (let i=0; i<2; i++) await activate(button('Add tag'))
 		const names = page.getByLabel('Tag name')
 		await names.first().fill('News'); await names.last().fill('Books')

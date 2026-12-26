@@ -1,37 +1,38 @@
-import "./index.css"
-import React from "react"
-import ReactDOM from "react-dom/client"
-import { PublicClientApplication } from "@azure/msal-browser"
-import { MsalProvider, useMsal } from "@azure/msal-react"
-import { msalConfig } from "lib/auth"
-import { createBrowserRouter, RouterProvider } from "react-router-dom"
-import { routes } from "./router"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import './index.css'
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import { Session, SessionContext } from 'lib/auth'
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { routes } from './router'
+import { SignInPage } from 'components'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-const rootElm = document.getElementById("root")
-if (!rootElm) throw Error("Could not find root element")
-
-const msalInstance = new PublicClientApplication(msalConfig)
-
-const router = createBrowserRouter(routes)
-
-function AccountCache() {
-	const [client] = React.useState(() => new QueryClient({defaultOptions: {queries: {retry: 1, networkMode: "always"}, mutations: {networkMode: "always"}}}))
-	React.useEffect(() => () => client.clear(), [client])
-	return <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>
+const root = ReactDOM.createRoot(document.getElementById('root')!)
+const errors: Record<string, string> = {
+	invite: 'Enter a valid, unused invitation code.',
+	setup: 'The first administrator needs the server setup code.',
+	closed: 'Registration is closed.',
+	pending: 'Awaiting administrator approval. Sign in again after approval.',
+	denied: 'This account is suspended.',
+	linked: 'That identity already belongs to a different reader.'
 }
 
-function Session() {
-	const { accounts, instance } = useMsal()
-	const account = accounts.length ? instance.getActiveAccount() ?? accounts[0] : undefined
-	return <AccountCache key={`${account?.homeAccountId}:${account?.tenantId}`} />
+async function start() {
+	const response = await fetch('/api/auth/session', {cache: 'no-store'})
+	if (!response.ok) throw Error('Session unavailable')
+	const session: Session = await response.json()
+	const error = new URLSearchParams(location.search).get('auth')
+	if (error) history.replaceState(null, '', location.pathname)
+	const client = new QueryClient({defaultOptions: {queries: {retry: 1, networkMode: 'always'}, mutations: {networkMode: 'always'}}})
+	root.render(<React.StrictMode>
+		<SessionContext.Provider value={session}>
+			{error && <div role="alert">{Object.hasOwn(errors, error) ? errors[error] : 'Sign-in failed. Please try again.'}</div>}
+			{session.userId ? <QueryClientProvider client={client}>
+				<RouterProvider router={createBrowserRouter(routes)} />
+			</QueryClientProvider> : <SignInPage />}
+		</SessionContext.Provider>
+	</React.StrictMode>)
 }
 
-const root = ReactDOM.createRoot(rootElm)
-root.render(
-	<React.StrictMode>
-		<MsalProvider instance={msalInstance}>
-			<Session />
-		</MsalProvider>
-	</React.StrictMode>
-)
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload() })
+start().catch(() => root.render(<p role="alert">Could not load sign-in settings. <button onClick={() => location.reload()}>Retry</button></p>))

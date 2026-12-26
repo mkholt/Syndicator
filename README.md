@@ -1,6 +1,6 @@
 # Syndicator
 
-A small, per-user RSS/Atom reader. The ASP.NET Core API hosts the feed refresh worker. React/Vite builds a separate browser client. Data lives in a **SQLite** file on the API host. No database server is required.
+A small, per-user RSS/Atom reader. The ASP.NET Core API hosts the feed refresh worker. React/Vite builds a separate browser client. Data lives in a **SQLite** file on the API host. No database server is required. Sign in with [Google, Microsoft or another OpenID Connect provider](docs/authentication.md). [Local passkeys](docs/roadmap/05-passkeys.md) are planned, not implemented.
 
 ## Deploy on Linux
 
@@ -35,7 +35,7 @@ Run **`./scripts/models.sh`** to restore the pinned local tools, build `Syndicat
 
 ## Start locally
 
-Build first. From the root, create the SQLite database and start the API:
+Build first. For real sign-in, [configure a provider and setup code](docs/authentication.md) in the API environment first. From the root, create the SQLite database and start the API:
 
 ```bash
 dotnet tool restore
@@ -53,7 +53,7 @@ cd syndicator-frontend
 yarn start
 ```
 
-Open `http://localhost:3000`. Vite proxies `/api` to the HTTPS API. The sign-in page can load without credentials; protected operations require Entra. To run the client over **HTTPS** as well, export the trusted development certificate outside the checkout and set both paths before `yarn start`:
+Vite proxies `/api` to the HTTPS API. Use `https://localhost:3000` for real sign-in. Export the trusted development certificate outside the checkout and set both paths before starting Vite (stop the HTTP server first):
 
 ```bash
 mkdir -p "$HOME/.aspnet/https"
@@ -65,28 +65,9 @@ yarn start
 
 Keep the unencrypted development key private. If your browser uses its own trust store, trust the local development certificate there too.
 
-### Live Entra smoke test (not CI)
+### Live sign-in smoke test (not CI)
 
-Use two single-tenant registrations. Expose the delegated `access_as_user` scope on the API, define and assign its `User` app role, and grant the SPA permission to that scope. Register `https://localhost:3000/redirect.html` as a SPA redirect URI (or the matching HTTP localhost URI). Serve the built `redirect.html` directly, not via an SPA fallback. No client secret belongs in the SPA or is needed to validate API tokens.
-
-Set API environment variables before starting `dotnet run` (or equivalent user secrets with `:` instead of `__`). Replace these example IDs:
-
-```bash
-export AzureAd__Instance=https://login.microsoftonline.com/
-export AzureAd__TenantId=11111111-1111-1111-1111-111111111111
-export AzureAd__ClientId=22222222-2222-2222-2222-222222222222
-export AzureAd__Scopes=access_as_user
-```
-
-In `syndicator-frontend/.env.local` (public values for the Vite development server; packaged releases use the host configuration), then restart Vite:
-
-```dotenv
-VITE_TENANT_ID=11111111-1111-1111-1111-111111111111
-VITE_CLIENT_ID=33333333-3333-3333-3333-333333333333
-VITE_API_SCOPE=api://22222222-2222-2222-2222-222222222222/access_as_user
-```
-
-Sign in, verify `/` routes to `/unread`, and open `/feed/edit`. Add a public HTTP(S) feed and click Sync. Check tag editing at `/tag/edit`. For offline verification run `dotnet test Syndicator.Tests`: the named client uses a test handler with `fixtures/article.xml` and `fixtures/atom.xml`, not a local web server. The production client blocks loopback and private network destinations, including redirects and icon requests. It does not use system proxies, cookies or URL credentials. Apply network-level egress controls as well.
+Follow the [OIDC setup and verification guide](docs/authentication.md). Sign in, verify `/` routes to `/unread`, and open `/feed/edit`. Add a public HTTP(S) feed and click Sync. Check tag editing at `/tag/edit`. For offline verification run `dotnet test Syndicator.Tests`: the named client uses a test handler with `fixtures/article.xml` and `fixtures/atom.xml`, not a local web server. The production client blocks loopback and private network destinations, including redirects and icon requests. It does not use system proxies, cookies or URL credentials. Apply network-level egress controls as well.
 
 ### Scheduling
 
@@ -109,7 +90,7 @@ The initial SQLite schema includes the scheduling fields, a unique `(FeedId, Uni
 
 - **Missing SDK or tool:** check `dotnet --list-sdks`, run `dotnet tool restore` at the root and use `dotnet ef`, not a global executable.
 - **No such table/view:** verify the SQLite path and working directory, then apply its migrations. Startup does not modify schema.
-- **401/403 or popup failure:** check API audience, tenant, role assignment, scope consent and exact redirect URI including protocol, port and `/redirect.html`. The Vite proxy expects port 5001.
+- **Sign-in failure:** check the HTTPS origin, callback path, client credentials, registration policy and local account status. The Vite proxy expects port 5001.
 - **Install/build drift:** check `node -v` and `yarn -v`, keep only `yarn.lock`, and reinstall with `yarn install --frozen-lockfile`. Yarn Classic may report Node deprecation and third-party pnpm/workspace metadata notices. Vite reports a large main chunk; these do not indicate failed builds. Do not replace the pinned local generator with a newer major.
 
 See the [roadmap](docs/roadmap/README.md) for verification records and reader work.
@@ -132,4 +113,4 @@ Order is oldest first by `(Datetime, ItemId)`. Pass `nextCursor` unchanged as `c
 
 ### Reader browser checks
 
-From `syndicator-frontend`, install the locked dependencies and run `yarn playwright install chromium` (or set `CHROMIUM` to a local Chromium executable). Start `yarn start` without HTTPS, then run `yarn test:browser` in a second terminal. The journey uses local Vite at `http://localhost:3000`, a fixture MSAL module and mocked API responses. The separate `./scripts/check.sh` exercises real EF Core queries and persistence with disposable SQLite databases.
+From `syndicator-frontend`, install the locked dependencies and run `yarn playwright install chromium` (or set `CHROMIUM` to a local Chromium executable). Start `yarn start` without HTTPS, then run `yarn test:browser` in a second terminal. The journey uses local Vite at `http://localhost:3000`, a fixture session and mocked API responses. The separate `./scripts/check.sh` exercises real EF Core queries and persistence with disposable SQLite databases.

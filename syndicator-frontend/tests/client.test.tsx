@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from "react"
+import { SessionContext } from "../src/lib/auth"
 import { expect, test, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { matchRoutes } from "react-router-dom"
@@ -14,7 +15,6 @@ vi.mock("hooks", () => ({
 	useToken: () => [undefined],
 	useTags: () => ({ data: [{ id: 1, name: "News", color: "#fff" }] })
 }))
-vi.mock("@azure/msal-react", () => ({ useMsal: () => ({ instance: {} }) }))
 
 const result = { feedId: 1, syncTime: "2026-01-01", status: false }
 test("successful sync has no error", () => {
@@ -47,4 +47,15 @@ test("sign-in and editor routes render with CSS modules", () => {
 		return <FeedForm mode="compact" form={form} />
 	}
 	expect(renderToStaticMarkup(<Editor />)).toContain("Tags")
+})
+
+
+test('configured providers submit protected forms to the backend', () => {
+	const html = renderToStaticMarkup(<SessionContext.Provider value={{
+		csrf: 'fixture-token', administrator: false, identities: [],
+		providers: [{id: 'Google', name: 'Google'}, {id: 'Microsoft', name: 'Microsoft'}]
+	}}><SignInPage /></SessionContext.Provider>)
+	expect(html).toContain('fixture-token')
+	expect(html).toContain('/api/auth/login/Google')
+	expect(html).toContain('/api/auth/login/Microsoft')
 })

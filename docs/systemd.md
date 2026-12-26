@@ -1,6 +1,6 @@
 # Deploy Syndicator with systemd
 
-This is a **pull deployment** for one always-on Linux x86-64 host. Merging into `main` (or `master`) builds the release automatically. The server only changes when an administrator runs `setup` or `update`. GitHub does not need access to your host, database or Entra tenant.
+This is a **pull deployment** for one always-on Linux x86-64 host. Merging into `main` (or `master`) builds the release automatically. The server only changes when an administrator runs `setup` or `update`. GitHub does not need access to your host, database or OIDC credentials.
 
 ## What GitHub builds
 
@@ -23,27 +23,26 @@ Protect your delivery branch and review changes before merging: this is the code
    ```
 
 2. The administrator's GitHub CLI must already have read access to Actions artifacts for the repository on GitHub.com. Verify with `gh api repos/mkholt/Syndicator/actions/workflows/ci-cd.yml`. Run the installer through `sudo` as that user; it runs `gh` as the invoking administrator. The `syndicator` service account needs no GitHub credentials.
-3. Follow the [Entra registration instructions](../README.md#live-entra-smoke-test-not-ci) for two single-tenant registrations. Register `https://reader.example.org/redirect.html` on the SPA, replacing the hostname with yours. The app expects `api://API_CLIENT_ID/access_as_user` and the `User` app role. The IDs below are examples, not secrets.
+3. Choose a stable public HTTPS origin and register [one or more OIDC providers](authentication.md). No credentials are passed to the installer.
 4. Download **`syndicator.sh`** from the successful run under **Actions → Syndicator CI and CD → Artifacts**. Review it, then run from the download directory:
 
    ```bash
    sudo install -m 0755 syndicator.sh /usr/local/sbin/syndicator
-   # Arguments: tenant ID, API application ID, SPA application ID
-   sudo /usr/local/sbin/syndicator setup \
-     11111111-1111-1111-1111-111111111111 \
-     22222222-2222-2222-2222-222222222222 \
-     33333333-3333-3333-3333-333333333333
+   sudo /usr/local/sbin/syndicator setup https://reader.example.org
    curl -fsS http://127.0.0.1:5080/healthz
    ```
 
    `setup` creates the service account, configuration and systemd unit, installs the latest build, creates and migrates SQLite, checks readiness and enables startup at boot. If the download fails after setup has written the configuration, correct the issue and run `update` instead of repeating setup.
-5. Terminate HTTPS on a reverse proxy on the same host. Proxy **all** paths at the site root to `127.0.0.1:5080`; the API serves the client, its deep links, `/redirect.html`, and `/api/client-config` (public IDs and scope only). Do not expose the HTTP listener directly. Example Caddy site:
+5. Run `sudoedit /etc/syndicator/environment` and add the [provider settings and random setup code](authentication.md). Leave `Authentication__PublicOrigin` and `Authentication__KeyDirectory` in place. Run `sudo /usr/local/sbin/syndicator restart`. Without providers the service is ready but sign-in is disabled. Protect the key directory and backups like credentials; key files are not encrypted at rest by the installer.
+6. Terminate HTTPS on a reverse proxy on the same host. Proxy **all** paths at the site root to `127.0.0.1:5080`; the API serves the client, its deep links, and `/api/auth/*`. Do not expose the HTTP listener directly. Example Caddy site:
 
    ```caddyfile
    reader.example.org {
        reverse_proxy 127.0.0.1:5080
    }
    ```
+
+7. Sign in with the setup code, confirm **Settings → Manage access** is available, then remove `Authentication__SetupCode` and restart.
 
 ## Update and maintain
 
@@ -59,7 +58,7 @@ sudo /usr/local/sbin/syndicator restart   # after editing /etc/syndicator/enviro
 
 | Path | Purpose |
 | --- | --- |
-| `/etc/syndicator/environment` | Host-specific Entra IDs and `FeedSync__Enabled`. Keep the database path and listener fixed in the unit, not here. |
+| `/etc/syndicator/environment` | Root-only OIDC settings and `FeedSync__Enabled`. Keep the database path and listener fixed in the unit, not here. |
 | `/etc/systemd/system/syndicator.service` | Unit running the API and background worker as `syndicator`. |
 | `/var/lib/syndicator/syndicator.db` | Persistent SQLite database, outside releases. |
 | `/var/backups/syndicator/` | Root-only snapshots with `state/` and the previous release path in `release`. |

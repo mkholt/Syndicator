@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Identity.Web.Resource;
 using Syndicator.Backend.Extensions;
 using Syndicator.Data;
 using Syndicator.Models.DTO;
@@ -13,7 +12,6 @@ namespace Syndicator.Backend.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    [RequiredScope(RequiredScopesConfigurationKey = "AzureAd:Scopes")]
     [Produces("application/json")]
     public class TagsController : ControllerBase
     {
