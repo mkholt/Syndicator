@@ -1,3 +1,4 @@
+import { bar } from "./PageLayout.module.css"
 import { Flex, Space, Typography } from "antd"
 import React from "react"
 
@@ -10,7 +11,7 @@ export type PageHeaderProps = {
 const { Title } = Typography
 
 export const PageHeader = ({ icon, children, extras }: PageHeaderProps) => (
-	<Flex wrap gap="middle" align="center" justify="space-between" style={{ padding: "1em" }}>
+	<Flex wrap gap="middle" align="center" justify="space-between" className={bar}>
 		<Typography>
 			<Flex align="end" gap="small">
 				{children && typeof children !== "string" ? (
@@ -19,7 +20,7 @@ export const PageHeader = ({ icon, children, extras }: PageHeaderProps) => (
 						{children}
 					</Space>
 				) : (
-					<Title level={3} style={{ margin: 0 }}>
+					<Title level={3}>
 						<Space wrap>
 							{icon}
 							{children ?? "Syndicator"}

@@ -1,3 +1,4 @@
+import { group } from "./KeyboardShortcuts.module.css"
 import React from "react"
 import { Modal, Typography } from "antd"
 
@@ -24,7 +25,7 @@ export function KeyboardShortcuts({ open, onClose }: { open: boolean; onClose: (
 	return (
 		<Modal title="Keyboard shortcuts" open={open} onCancel={onClose} footer={null} centered>
 			{Object.entries(groups).map(([title, bindings]) => (
-				<section className="shortcut-group" key={title}>
+				<section className={group} key={title}>
 					<Typography.Text type="secondary" strong>
 						{title}
 					</Typography.Text>

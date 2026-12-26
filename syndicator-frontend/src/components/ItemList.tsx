@@ -1,6 +1,7 @@
+import { reader, stories } from "./Reader.module.css"
 import React from "react"
 import { flushSync } from "react-dom"
-import { Empty, Grid, message, theme } from "antd"
+import { Empty, Grid, message } from "antd"
 import { useQueryClient } from "@tanstack/react-query"
 import { useOutletContext } from "react-router-dom"
 import useLocalStorageState from "use-local-storage-state"
@@ -42,7 +43,7 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 		const timer = setInterval(() => setNow(Date.now()), 60000)
 		return () => clearInterval(timer)
 	}, [])
-	const { token } = theme.useToken()
+
 	const client = useQueryClient()
 	const action = useItemAction()
 	const [notice, holder] = message.useMessage()
@@ -158,9 +159,9 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 		)
 	}
 	return (
-		<div className="reader">
+		<div className={reader}>
 			{holder}
-			<div className={`stories ${density}`} ref={list} hidden={!wide && reading && !!current}>
+			<div className={stories} data-density={density} ref={list} hidden={!wide && reading && !!current}>
 				{!current && <Empty description={empty} />}
 				{items.map((item) => (
 					<Story
@@ -176,7 +177,7 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 				{footer}
 			</div>
 			{current && (
-				<article style={{ background: token.colorBgContainer }} ref={article} tabIndex={-1} hidden={!wide && !reading}>
+				<article ref={article} tabIndex={-1} hidden={!wide && !reading}>
 					<ItemActions
 						feed={byId.get(current.feedId)}
 						item={current}

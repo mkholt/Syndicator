@@ -1,3 +1,4 @@
+import { actions } from "./Reader.module.css"
 import React from "react"
 import { Button, Space, Tag } from "antd"
 import {
@@ -50,7 +51,7 @@ export function ItemActions({
 	useHotkeys("shift+t", () => move(-1, true), { enabled }, [move])
 	return (
 		<>
-			<div key={back ? item.itemId : undefined} className="article-actions">
+			<div key={back ? item.itemId : undefined} className={actions}>
 				{back && (
 					<Button type="text" aria-label="Back to articles" icon={<ArrowLeftOutlined />} onClick={back}>
 						Articles

@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ArticleNotice } from "../src/hooks/useReaderEvents"
 import { FeedForm } from "../src/components/feedEditor/FeedForm"
 import { FeedItem, SignInPage, onSyncResult } from "../src/components"
-import styles from "../src/components/editableTable/index.module.css"
+import { signIn } from "../src/components/SignInPage.module.css"
 import type { FeedCreate } from "../src/models"
 
 vi.mock("hooks", () => ({
@@ -56,7 +56,7 @@ test("sign-in and editor routes render with CSS modules", () => {
 	expect(renderToStaticMarkup(<SignInPage />)).toContain("Sign in")
 	expect(matchRoutes(routes, "/feed/edit")?.at(-1)?.route.path).toBe("feed/edit")
 	expect(matchRoutes(routes, "/feed/42")?.at(-1)?.params.id).toBe("42")
-	expect(styles.editableCellValueWrap).toBeTruthy()
+	expect(renderToStaticMarkup(<SignInPage />)).toContain(signIn)
 	function Editor() {
 		const [form] = Form.useForm<FeedCreate>()
 		return <FeedForm mode="compact" form={form} />

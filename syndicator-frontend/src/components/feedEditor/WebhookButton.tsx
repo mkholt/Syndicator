@@ -1,3 +1,4 @@
+import { credentials } from "./FeedEditor.module.css"
 import React from "react"
 import { Button, Input, Modal, Radio, Space, Typography } from "antd"
 import { useQueryClient } from "@tanstack/react-query"
@@ -59,7 +60,7 @@ export function WebhookButton({ feedId }: { feedId?: number }) {
 				cancelButtonProps={{ disabled: busy, hidden: !!issued }}
 			>
 				{issued ? (
-					<Space direction="vertical" style={{ overflowWrap: "anywhere" }}>
+					<Space direction="vertical" className={credentials}>
 						{issued.secretUrl
 							? "Copy this secret URL now. No authorization header is needed."
 							: "Copy the endpoint and authorization header now."}

@@ -1,0 +1,23 @@
+.notice {
+	display: inline-block;
+	max-width: var(--notice-width);
+	text-align: start;
+	vertical-align: middle;
+
+	& strong {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+	}
+
+	& small {
+		display: block;
+		margin-top: var(--notice-gap);
+		color: var(--ant-color-text-secondary, var(--muted));
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}

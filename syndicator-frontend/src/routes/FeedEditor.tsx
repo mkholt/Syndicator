@@ -1,3 +1,4 @@
+import { editor, toolbar } from "../components/feedEditor/FeedEditor.module.css"
 import { WebhookButton } from "components/feedEditor/WebhookButton"
 import React from "react"
 import { Collapse, CollapseProps, Empty, Button, Checkbox, Flex } from "antd"
@@ -36,7 +37,7 @@ export const FeedEditor: React.FC = () => {
 			}
 		>
 			<FeedEditorButtons />
-			<Flex role="group" aria-label="Latest sync result" gap="small" wrap style={{ marginBottom: 12 }}>
+			<Flex role="group" aria-label="Latest sync result" gap="small" wrap className={toolbar}>
 				{filters.map((option) => (
 					<Button
 						key={option}
@@ -51,7 +52,7 @@ export const FeedEditor: React.FC = () => {
 					Show disabled feeds ({data.filter((f) => f.disabled).length})
 				</Checkbox>
 			</Flex>
-			{items.length ? <Collapse className="feed-editor" items={items} /> : <Empty description="No matching feeds" />}
+			{items.length ? <Collapse className={editor} items={items} /> : <Empty description="No matching feeds" />}
 		</PageLayout>
 	)
 }

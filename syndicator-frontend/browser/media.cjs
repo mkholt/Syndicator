@@ -60,13 +60,13 @@ module.exports = async function media(browser) {
 	const player = page.locator("article audio")
 	try {
 		await page.goto("http://localhost:3000/unread")
-		await page.locator('.stories [aria-label="Audio"]').waitFor()
+		await page.locator('[data-density] [aria-label="Audio"]').waitFor()
 		await player.evaluate(async (el) => {
 			await el.play()
 			el.currentTime = 7
 			window.previousPlayer = el
 		})
-		await page.locator('.stories [aria-label="Video"]').click()
+		await page.locator('[data-density] [aria-label="Video"]').click()
 		await page.locator("video[controls]").waitFor()
 		assert.equal(await page.evaluate(() => window.previousPlayer.paused), true)
 		await page.reload()

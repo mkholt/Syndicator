@@ -1,3 +1,4 @@
+import { tools, syncError } from "./Reader.module.css"
 import React from "react"
 import { Button, Input, Space, Spin } from "antd"
 import { useQueryClient } from "@tanstack/react-query"
@@ -70,7 +71,7 @@ export function ItemView({ filters, header }: { filters: ItemFilters; header: Re
 	return (
 		<PageLayout header={header}>
 			{!filters.startAt && (
-				<Space wrap className="tools">
+				<Space wrap className={tools} data-testid="tools">
 					<Input.Search
 						aria-label="Search title or author"
 						placeholder="Title or author"
@@ -86,7 +87,7 @@ export function ItemView({ filters, header }: { filters: ItemFilters; header: Re
 				</Space>
 			)}
 			{feed?.status?.status === false && (
-				<div role="alert" className="sync-error">
+				<div role="alert" className={syncError}>
 					Sync failed: {feed.status.error || "Could not refresh this feed."}
 				</div>
 			)}

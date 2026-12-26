@@ -1,3 +1,4 @@
+import { notice } from "./ArticleNotice.module.css"
 import React, { useContext, useEffect } from "react"
 import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query"
 import { message } from "antd"
@@ -19,7 +20,7 @@ export function ArticleNotice({ itemId, count, dismiss }: Arrivals & { dismiss: 
 	})
 	if (count === 1)
 		return (
-			<Link className="article-notice" to={`/articles/${itemId}`} onClick={dismiss}>
+			<Link className={notice} to={`/articles/${itemId}`} onClick={dismiss}>
 				<strong>{data?.title.trim() || "Open new article"}</strong>
 				{data?.feedName.trim() && <small>{data.feedName}</small>}
 			</Link>

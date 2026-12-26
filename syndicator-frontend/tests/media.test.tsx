@@ -59,7 +59,7 @@ test("native players appear before notes with fallback links, no autoplay or dup
 test("audio-only artwork is displayed alongside the player", () => {
 	const metadata = { ...item.metadata!, attachments: [item.metadata!.attachments[1]] }
 	const body = render(<FeedItem item={{ ...item, metadata }} />)
-	expect(body.querySelector(".podcast img")?.getAttribute("src")).toBe(metadata.thumbnail)
+	expect(body.querySelector("[data-podcast=true] img")?.getAttribute("src")).toBe(metadata.thumbnail)
 	expect(body.querySelector("audio")).not.toBeNull()
 })
 
@@ -72,4 +72,11 @@ test.each([true, false])("list indicates media without mounting players, compact
 
 test("scales file sizes at binary boundaries", () => {
 	expect([0, 1, 1024, 1024 ** 3].map(fileSize)).toEqual(["0 bytes", "1 byte", "1 KB", "1 GB"])
+})
+
+test("publisher markup cannot introduce inline styles or style sheets", () => {
+	const content = '<p style="font-size:1px">Readable</p><style>body{display:none}</style>'
+	const body = render(<FeedItem item={{ ...item, metadata: null, content }} />)
+	expect(body.querySelector("p")?.textContent).toBe("Readable")
+	expect(body.querySelector("style, [style]")).toBeNull()
 })

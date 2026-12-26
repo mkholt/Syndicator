@@ -1,3 +1,4 @@
+import { selection } from "./FeedEditor.module.css"
 import { WebhookButton } from "./WebhookButton"
 import React from "react"
 import { Feed, FeedCreate, type BaseTag } from "models"
@@ -110,7 +111,7 @@ export const FeedForm = (props: FeedFormProps) => {
 				{props.mode === "full" && props.feed.url !== null && (
 					<>
 						<Form.Item label="Icon">
-							<FeedIcon feed={props.feed} iconSize={32} />
+							<FeedIcon feed={props.feed} large />
 						</Form.Item>
 						<Form.Item wrapperCol={offset}>
 							<SyncStatus status={props.feed.status} />
@@ -150,13 +151,7 @@ const onRenderTag =
 		const color = tags?.find((t) => t.name === value)?.color
 
 		return (
-			<Tag
-				onMouseDown={onPreventMouseDown}
-				closable={closable}
-				onClose={onClose}
-				style={{ marginRight: 3 }}
-				color={color}
-			>
+			<Tag onMouseDown={onPreventMouseDown} closable={closable} onClose={onClose} className={selection} color={color}>
 				{label}
 			</Tag>
 		)

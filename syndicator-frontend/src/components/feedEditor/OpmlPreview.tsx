@@ -1,6 +1,7 @@
+import { preview, hidden, filters, empty, row as rowClass, details, tags } from "./OpmlPreview.module.css"
 import React from "react"
 import { FileTextOutlined, SearchOutlined } from "@ant-design/icons"
-import { Button, Flex, Input, Modal, Pagination, Progress, Tag, Typography, theme } from "antd"
+import { Button, Flex, Input, Modal, Pagination, Progress, Tag, Typography } from "antd"
 import type { Entry } from "lib/opml"
 
 const statuses = {
@@ -24,7 +25,6 @@ type Props = {
 const pageSize = 25
 
 export function OpmlPreview({ filename, entries, skipped, saving, progress, onImport, onClose }: Props) {
-	const { token } = theme.useToken()
 	const [filter, setFilter] = React.useState<Status | "all">("all")
 	const [query, setQuery] = React.useState("")
 	const [page, setPage] = React.useState(1)
@@ -53,7 +53,7 @@ export function OpmlPreview({ filename, entries, skipped, saving, progress, onIm
 		<Modal
 			open
 			centered
-			width={720}
+			width="var(--preview-width)"
 			title={title}
 			closable={!saving}
 			onCancel={() => !saving && onClose()}
@@ -61,7 +61,7 @@ export function OpmlPreview({ filename, entries, skipped, saving, progress, onIm
 			cancelButtonProps={{ disabled: saving }}
 			confirmLoading={saving}
 			okText={counts.failed && !counts.ready ? "Retry failures" : "Confirm import"}
-			okButtonProps={{ style: { display: !saving && !pending.length ? "none" : undefined } }}
+			okButtonProps={{ className: !saving && !pending.length ? hidden : undefined }}
 			onOk={() => {
 				setFilter("all")
 				setQuery("")
@@ -69,7 +69,7 @@ export function OpmlPreview({ filename, entries, skipped, saving, progress, onIm
 				onImport(pending)
 			}}
 		>
-			<Flex vertical gap={12} style={{ overflowWrap: "anywhere" }}>
+			<Flex vertical className={preview}>
 				<Typography.Text type="secondary">
 					<FileTextOutlined /> {filename} · {entries.length} unique {entries.length === 1 ? "feed" : "feeds"}
 				</Typography.Text>
@@ -82,7 +82,7 @@ export function OpmlPreview({ filename, entries, skipped, saving, progress, onIm
 				) : (
 					!entries.length && <div>Check the skipped entries below, then choose another OPML file.</div>
 				)}
-				<Flex wrap gap={6} role="status" aria-label="Import summary">
+				<Flex wrap className={filters} role="status" aria-label="Import summary">
 					{options.map((status) => {
 						const count = status === "all" ? rows.length : counts[status]
 						if (!count) return null
@@ -113,26 +113,10 @@ export function OpmlPreview({ filename, entries, skipped, saving, progress, onIm
 						setPage(1)
 					}}
 				/>
-				<ul
-					key={`${filter}-${query}-${page}`}
-					aria-label="Subscriptions"
-					style={{
-						listStyle: "none",
-						margin: 0,
-						padding: 0,
-						maxHeight: "40dvh",
-						overflow: "auto",
-						borderBlock: `1px solid ${token.colorBorderSecondary}`
-					}}
-				>
-					{!matches.length && (
-						<li style={{ padding: 20, textAlign: "center" }}>No matches. Try another search or filter.</li>
-					)}
+				<ul key={`${filter}-${query}-${page}`} aria-label="Subscriptions">
+					{!matches.length && <li className={empty}>No matches. Try another search or filter.</li>}
 					{matches.slice((page - 1) * pageSize, page * pageSize).map((row, index) => (
-						<li
-							key={row.status === "skipped" ? index : row.url}
-							style={{ paddingBlock: 12, borderTop: index ? `1px solid ${token.colorBorderSecondary}` : undefined }}
-						>
+						<li key={row.status === "skipped" ? index : row.url}>
 							<PreviewRow row={row} />
 						</li>
 					))}
@@ -159,19 +143,17 @@ export function OpmlPreview({ filename, entries, skipped, saving, progress, onIm
 
 function PreviewRow({ row }: { row: Row }) {
 	return (
-		<Flex align="start" justify="space-between" gap={8}>
+		<Flex align="start" justify="space-between" className={rowClass}>
 			{row.status === "skipped" ? (
 				<span>{row.reason}</span>
 			) : (
-				<Flex vertical gap={4}>
+				<Flex vertical className={details}>
 					<strong>{row.name}</strong>
 					{row.name !== row.url && <Typography.Text type="secondary">{row.url}</Typography.Text>}
 					{!!row.tags.length && (
-						<Flex wrap gap={4}>
+						<Flex wrap className={tags}>
 							{row.tags.map((tag) => (
-								<Tag key={tag} style={{ whiteSpace: "normal" }}>
-									{tag}
-								</Tag>
+								<Tag key={tag}>{tag}</Tag>
 							))}
 						</Flex>
 					)}

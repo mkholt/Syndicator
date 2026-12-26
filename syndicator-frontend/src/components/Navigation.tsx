@@ -1,3 +1,4 @@
+import { feedLink } from "./Layout.module.css"
 import React from "react"
 import {
 	ReadOutlined,
@@ -91,8 +92,8 @@ function feedItems(status: QueryStatus, feeds: Feed[] | undefined) {
 			key: `/feed/${f.id}`,
 			icon: <FeedIcon feed={f} />,
 			label: (
-				<Link to={`/feed/${f.id}`} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-					<span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{f.name}</span>
+				<Link to={`/feed/${f.id}`} className={feedLink}>
+					<span>{f.name}</span>
 					<Badge count={f.unreadCount} size="small" />
 				</Link>
 			)

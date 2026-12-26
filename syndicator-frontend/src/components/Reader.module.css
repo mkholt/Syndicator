@@ -1,0 +1,161 @@
+.tools {
+	margin-bottom: var(--space-lg);
+}
+
+.syncError {
+	overflow-wrap: anywhere;
+	margin-bottom: var(--space-lg);
+}
+
+.reader {
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	gap: var(--space-xl);
+
+	& .stories,
+	& > article {
+		overflow: auto;
+		overflow-wrap: anywhere;
+	}
+
+	& .stories {
+		width: var(--list-width);
+
+		@media (width < 992px) {
+			width: 100%;
+		}
+
+		&[data-density="compact"] {
+			--story-padding: var(--compact-padding);
+			--metadata-gap: var(--compact-gap);
+		}
+
+		& .story {
+			display: block;
+			width: 100%;
+			text-align: left;
+			font: inherit;
+			color: inherit;
+			background: transparent;
+			border: none;
+			border-bottom: var(--divider);
+			cursor: pointer;
+			padding: var(--story-padding);
+			min-height: var(--story-height);
+
+			& small {
+				display: block;
+				margin-top: var(--metadata-gap);
+				opacity: var(--secondary-opacity);
+			}
+
+			& .unreadDot {
+				color: var(--accent);
+			}
+
+			& .storyMedia {
+				margin-inline-end: var(--excerpt-gap);
+				vertical-align: middle;
+			}
+
+			& .excerpt {
+				display: block;
+				overflow: hidden;
+				white-space: nowrap;
+				text-overflow: ellipsis;
+				margin-top: var(--excerpt-gap);
+				opacity: var(--excerpt-opacity);
+			}
+
+			@media (width >= 992px) {
+				&[aria-current="true"] {
+					background: var(--highlight);
+					box-shadow: var(--selected-shadow);
+				}
+			}
+
+			@media (hover: hover) {
+				&:hover {
+					background: var(--highlight);
+					box-shadow: var(--selected-shadow);
+				}
+			}
+		}
+	}
+
+	& > article {
+		flex: 1;
+		background: var(--ant-color-bg-container);
+		font-size: var(--text-size);
+		line-height: var(--article-leading);
+		padding: 0 var(--space-lg) var(--space-3xl);
+		view-transition-name: reader-article;
+
+		@media (width < 992px) {
+			padding: 0 var(--space-xs) var(--space-2xl);
+
+			& > h2 {
+				margin: var(--caption-gap) 0;
+				line-height: var(--heading-leading);
+			}
+
+			& > p {
+				margin-top: var(--metadata-gap);
+				font-size: var(--byline-size);
+			}
+		}
+
+		& .actions {
+			display: inline-flex;
+			gap: var(--space-6);
+			flex-wrap: wrap;
+			margin: 0 var(--space-sm) var(--space-sm) 0;
+
+			@media (width < 992px) {
+				display: flex;
+				position: sticky;
+				top: 0;
+				background: inherit;
+				z-index: 1;
+				padding-bottom: var(--space-sm);
+				margin-right: 0;
+
+				& > :first-child {
+					margin-right: auto;
+				}
+
+				& :global(.ant-btn) {
+					min-width: var(--touch-target);
+					min-height: var(--touch-target);
+				}
+			}
+		}
+	}
+
+	& img {
+		max-width: 100%;
+		height: auto;
+	}
+
+	& a:not(:global(.ant-btn)) {
+		color: var(--link);
+		text-decoration: underline;
+	}
+}
+
+/* Leave the list and app chrome live while the article crossfades. */
+:root:has(.reader) {
+	view-transition-name: none;
+}
+
+::view-transition-group(reader-article) {
+	animation-duration: var(--motion-duration);
+}
+
+@media (width < 992px) {
+	:global(.ant-layout):has(.reader > article:not([hidden]))
+		:is([data-subscriptions], :global(.ant-layout-header), .tools, .syncError) {
+		display: none;
+	}
+}

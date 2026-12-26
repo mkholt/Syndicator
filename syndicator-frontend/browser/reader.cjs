@@ -195,7 +195,7 @@ async function journey(browser, mobile) {
 			await touch("touchStart", 8)
 			await touch("touchMove", 100)
 			await page.waitForFunction(() => {
-				const right = document.querySelector(".sidebar")?.getBoundingClientRect().right
+				const right = document.querySelector("[data-testid=sidebar]")?.getBoundingClientRect().right
 				return right > 80 && right < 110
 			})
 			await touch("touchEnd")
@@ -206,7 +206,7 @@ async function journey(browser, mobile) {
 			await button("Settings").waitFor()
 			await page.setViewportSize({ width: 390, height: 420 })
 			await page.waitForFunction(
-				() => document.querySelector(".sidebar-footer").getBoundingClientRect().bottom <= innerHeight
+				() => document.querySelector("[data-testid=sidebar-footer]").getBoundingClientRect().bottom <= innerHeight
 			)
 			await touch("touchStart", 380)
 			await touch("touchMove", 100)
@@ -293,7 +293,7 @@ async function journey(browser, mobile) {
 		const input = page.locator(".ant-select-input, .ant-select-selection-search-input").last()
 		assert.ok(
 			await page
-				.locator(".feed-name")
+				.locator("[data-testid=feed-name]")
 				.last()
 				.evaluate((el) => el.scrollWidth > el.clientWidth)
 		)
@@ -323,13 +323,13 @@ async function journey(browser, mobile) {
 		await go("unread")
 		await page.getByRole("status").filter({ hasText: "Loading articles" }).waitFor()
 		releaseItems()
-		await page.locator(".stories small").filter({ hasText: "Oslo" }).waitFor()
-		await page.locator(".stories .unread-dot").waitFor()
-		await page.locator(".stories .excerpt").waitFor()
+		await page.locator("[data-density] small").filter({ hasText: "Oslo" }).waitFor()
+		await page.locator('[data-density] [aria-label="Unread"]').waitFor()
+		await page.locator("[data-density] [data-testid=excerpt]").waitFor()
 		if (mobile) {
 			assert.ok((await button("Subscriptions").boundingBox()).height >= 44)
-			await page.locator(".stories button").tap()
-			assert.equal(await page.locator(".tools").isVisible(), false)
+			await page.locator("[data-density] button").tap()
+			assert.equal(await page.locator("[data-testid=tools]").isVisible(), false)
 			assert.equal(await button("Subscriptions").isVisible(), false)
 			assert.ok((await button("Back to articles").boundingBox()).height >= 44)
 		}
@@ -352,9 +352,10 @@ async function journey(browser, mobile) {
 		}
 		fail = true
 		await go("articles")
-		if (mobile) await page.locator(".stories button").tap()
+		if (mobile) await page.locator("[data-density] button").tap()
 		await page.getByText("Snow in Oslo", { exact: true }).waitFor()
-		const article = page.locator(".reader article")
+		const article = page.locator("main article")
+		assert.equal(await article.evaluate((el) => getComputedStyle(el).fontSize), "18px")
 		await article.evaluate((el) => {
 			el.focus()
 			el.scrollTop = 180
@@ -399,15 +400,15 @@ async function journey(browser, mobile) {
 		assert.equal(await search.inputValue(), "")
 		await search.fill("Winter")
 		await search.press("Enter")
-		await page.locator(".stories button").waitFor()
-		if (mobile) await page.locator(".stories button").tap()
+		await page.locator("[data-density] button").waitFor()
+		if (mobile) await page.locator("[data-density] button").tap()
 		await page.getByText("Snow in Oslo", { exact: true }).waitFor()
 		offline = true
 		await page.reload()
 		await button("Retry").waitFor()
 		offline = false
 		await activate(button("Retry"))
-		await page.locator(".stories button").waitFor()
+		await page.locator("[data-density] button").waitFor()
 		await go("feed/edit")
 		const pending = page.waitForEvent("download")
 		await activate(button("Export feeds"))
@@ -416,7 +417,7 @@ async function journey(browser, mobile) {
 		assert.match(xml, /example.org\/rss/)
 		if (mobile) {
 			await go("articles")
-			await page.locator(".stories button").waitFor()
+			await page.locator("[data-density] button").waitFor()
 			await activate(button("Subscriptions"))
 			await button("Settings").waitFor()
 			await page.keyboard.press("j")
@@ -427,7 +428,7 @@ async function journey(browser, mobile) {
 			await page.locator("nav .ant-menu-item:has(.anticon-read)").click()
 			await page.waitForURL("**/articles")
 		}
-		await page.locator(".sidebar-logo").waitFor()
+		await page.locator("[data-testid=sidebar-logo]").waitFor()
 		await activate(button("Settings"))
 		const dialog = page.getByRole("dialog", { name: "Settings" })
 		await dialog.waitFor()
@@ -453,8 +454,9 @@ async function journey(browser, mobile) {
 			await page.keyboard.press("Escape")
 			await button("Settings").waitFor({ state: "hidden" })
 		}
-		await page.locator(".stories.compact button").waitFor()
-		assert.equal(await page.locator(".stories .excerpt").count(), 0)
+		await page.locator("[data-density=compact] button").waitFor()
+		assert.equal(await article.evaluate((el) => getComputedStyle(el).fontSize), "21px")
+		assert.equal(await page.locator("[data-density] [data-testid=excerpt]").count(), 0)
 		await go("unread")
 		await page.getByText("You’re all caught up!").waitFor()
 		item.starred = false
@@ -500,7 +502,7 @@ async function journey(browser, mobile) {
 		await button("Load more").waitFor()
 		if (mobile) {
 			await activate(button("Load more"))
-			await page.locator(".stories button").filter({ hasText: "Second story" }).tap()
+			await page.locator("[data-density] button").filter({ hasText: "Second story" }).tap()
 		} else {
 			await page.keyboard.press("j")
 		}
@@ -523,7 +525,7 @@ async function journey(browser, mobile) {
 		await page.reload()
 		await button("Load more").waitFor()
 		if (mobile) {
-			await page.locator(".stories button").filter({ hasText: "Winter dispatch" }).tap()
+			await page.locator("[data-density] button").filter({ hasText: "Winter dispatch" }).tap()
 			await activate(button("Throw (T)"))
 		} else {
 			failPage = true
@@ -538,7 +540,7 @@ async function journey(browser, mobile) {
 		if (mobile) {
 			await activate(button("Back to articles"))
 			assert.equal(
-				await page.locator(".stories [aria-current=true]").evaluate((el) => getComputedStyle(el).boxShadow),
+				await page.locator("[data-density] [aria-current=true]").evaluate((el) => getComputedStyle(el).boxShadow),
 				"none"
 			)
 		}

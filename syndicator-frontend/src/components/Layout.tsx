@@ -1,3 +1,4 @@
+import { shell, sidebar, heading, footer, subscriptions } from "./Layout.module.css"
 import { useReaderEvents } from "hooks/useReaderEvents"
 import logo from "assets/logo.svg"
 import React from "react"
@@ -51,14 +52,10 @@ export const Layout = () => {
 	const compact = wide && collapsed
 	const toggleLabel = compact ? "Expand sidebar" : "Collapse sidebar"
 	const nav = (
-		<div className="sidebar">
-			<div className="sidebar-heading">
-				<img className="sidebar-logo" src={logo} alt={compact ? "Syndicator" : ""} width={34} height={34} />
-				{!compact && (
-					<Typography.Title level={4} style={{ margin: 0 }}>
-						Syndicator
-					</Typography.Title>
-				)}
+		<div className={sidebar} data-testid="sidebar">
+			<div className={heading} data-collapsed={compact}>
+				<img data-testid="sidebar-logo" src={logo} alt={compact ? "Syndicator" : ""} />
+				{!compact && <Typography.Title level={4}>Syndicator</Typography.Title>}
 				{wide && (
 					<Tooltip title={toggleLabel} placement="right">
 						<Button
@@ -74,7 +71,7 @@ export const Layout = () => {
 			<nav aria-label="Subscriptions">
 				<Navigation />
 			</nav>
-			<div className="sidebar-footer">
+			<footer className={footer} data-testid="sidebar-footer">
 				<Tooltip title={compact ? "Keyboard shortcuts (?)" : null} placement="right">
 					<Button
 						block
@@ -91,7 +88,7 @@ export const Layout = () => {
 						{!compact && "Settings"}
 					</Button>
 				</Tooltip>
-			</div>
+			</footer>
 		</div>
 	)
 	return (
@@ -102,27 +99,21 @@ export const Layout = () => {
 			}}
 		>
 			{notifications}
-			<AntLayout
-				className="app-shell"
-				hasSider={!!wide}
-				style={
-					{ height: "100dvh", colorScheme: night ? "dark" : "light", "--text-size": `${size}px` } as React.CSSProperties
-				}
-			>
+			<AntLayout className={shell} hasSider={!!wide} data-night={night} data-size={size}>
 				{wide ? (
 					<AntLayout.Sider
 						theme="light"
-						width={230}
+						width="var(--sidebar-width)"
 						collapsible
 						trigger={null}
 						collapsed={collapsed}
-						collapsedWidth={64}
+						collapsedWidth="var(--sidebar-collapsed-width)"
 					>
 						{nav}
 					</AntLayout.Sider>
 				) : (
 					<>
-						<Button className="subscriptions" onClick={() => setOpen(true)}>
+						<Button className={subscriptions} data-subscriptions onClick={() => setOpen(true)}>
 							Subscriptions
 						</Button>
 						<MobileDrawer open={open} setOpen={setOpen} disabled={settings || help}>
@@ -136,7 +127,7 @@ export const Layout = () => {
 			<Modal
 				destroyOnHidden
 				title="Settings"
-				width={420}
+				width="var(--settings-width)"
 				open={settings}
 				onCancel={() => setSettings(false)}
 				footer={

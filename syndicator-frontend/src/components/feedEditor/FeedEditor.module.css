@@ -1,0 +1,59 @@
+.editor {
+	& :global(.ant-collapse-title) {
+		min-width: 0;
+	}
+
+	& :global(.ant-typography) {
+		overflow-wrap: anywhere;
+	}
+
+	@media (width < 992px) {
+		& :global(.ant-collapse-extra) {
+			margin-inline-start: var(--space-8);
+		}
+	}
+
+	& .summary {
+		display: flex;
+		align-items: center;
+		gap: var(--space-8);
+		flex-wrap: wrap;
+
+		& .name {
+			min-width: 0;
+			flex: 1 1 var(--feed-name-width);
+			overflow: hidden;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+
+			@media (width < 992px) {
+				flex-basis: calc(100% - var(--space-24));
+			}
+		}
+	}
+}
+
+.toolbar {
+	margin-bottom: var(--space-12);
+}
+
+span.selection {
+	margin-right: var(--space-3);
+}
+
+.credentials {
+	overflow-wrap: anywhere;
+}
+
+.feedIcon {
+	&[data-large="true"] {
+		--feed-icon-size: var(--feed-icon-large);
+	}
+
+	& > img,
+	& > :global(.ant-avatar) {
+		width: var(--feed-icon-size);
+		height: var(--feed-icon-size);
+		font-size: var(--text-normal);
+	}
+}

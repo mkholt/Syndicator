@@ -1,0 +1,13 @@
+.signIn {
+	min-height: var(--viewport-height);
+	padding: var(--space-16);
+	box-sizing: border-box;
+
+	& .panel {
+		max-width: 100%;
+
+		& img {
+			width: var(--sign-in-logo-width);
+		}
+	}
+}

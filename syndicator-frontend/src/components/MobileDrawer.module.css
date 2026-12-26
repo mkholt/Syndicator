@@ -1,0 +1,52 @@
+html:has(.drawer:global(.ant-drawer-open)) {
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+
+.host {
+	position: absolute;
+	width: var(--drawer-width);
+
+	--progress: attr(data-progress number, 0);
+	--slide: var(--motion-duration) ease-out;
+
+	&[data-progress] {
+		--slide: none;
+	}
+
+	& .drawer {
+		height: var(--viewport-height);
+
+		& :global(.ant-drawer-section) {
+			overflow: hidden;
+		}
+
+		& .body {
+			padding: 0;
+			overflow: hidden;
+		}
+
+		& footer {
+			padding-bottom: max(var(--space-12), env(safe-area-inset-bottom));
+		}
+	}
+
+	/* Ant's leave motion otherwise restarts from fully open. */
+	& .drawer:not(:global(.ant-drawer-open)),
+	&[data-progress] .drawer {
+		& .wrapper,
+		& .mask {
+			animation: none !important;
+			transition: var(--slide);
+		}
+
+		& .wrapper {
+			transform: translateX(calc((var(--progress) - 1) * 100%));
+			opacity: 1;
+		}
+
+		& .mask {
+			opacity: clamp(0, var(--progress), 1);
+		}
+	}
+}

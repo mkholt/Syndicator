@@ -1,0 +1,37 @@
+.group {
+	margin-top: var(--space-lg);
+
+	& > span {
+		font-size: var(--shortcut-size);
+		text-transform: uppercase;
+		letter-spacing: var(--shortcut-spacing);
+	}
+
+	& dl {
+		margin: var(--space-xs) 0 0;
+		border-top: var(--shortcut-divider);
+
+		& > div {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: var(--space-lg);
+			padding: var(--shortcut-padding) 0;
+		}
+
+		& dd {
+			margin: 0;
+			display: flex;
+			align-items: center;
+			gap: var(--space-xs);
+			white-space: nowrap;
+
+			& kbd {
+				display: inline-block;
+				min-width: var(--key-width);
+				text-align: center;
+				font-weight: var(--key-weight);
+			}
+		}
+	}
+}

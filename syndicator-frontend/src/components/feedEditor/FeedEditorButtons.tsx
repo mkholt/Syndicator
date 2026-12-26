@@ -1,3 +1,4 @@
+import { toolbar } from "./FeedEditor.module.css"
 import React from "react"
 import { Button, Flex, FloatButton, Grid } from "antd"
 import { PlusOutlined, SyncOutlined } from "@ant-design/icons"
@@ -40,7 +41,7 @@ export const FeedEditorButtons: React.FC = () => {
 					<FloatButton icon={<SyncOutlined />} onClick={onSync} tooltip="Sync all feeds" />
 				</FloatButton.Group>
 			) : (
-				<Flex wrap gap="small" style={{ marginBottom: 12 }}>
+				<Flex wrap gap="small" className={toolbar}>
 					<Button icon={<PlusOutlined />} type="primary" onClick={onAdd}>
 						Add feed
 					</Button>

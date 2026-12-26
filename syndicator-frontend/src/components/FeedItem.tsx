@@ -1,3 +1,4 @@
+import { media as mediaClass, players, loaded } from "./FeedItem.module.css"
 import DOMPurify from "dompurify"
 import { LinkOutlined } from "@ant-design/icons"
 import { Empty, Space, Typography } from "antd"
@@ -14,8 +15,8 @@ const { Link } = Typography
 
 // Images that arrive after the article transition should also appear gently.
 function fadeImage({ target }: React.SyntheticEvent) {
-	if (target instanceof HTMLImageElement && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-		target.animate?.([{ opacity: 0 }, { opacity: 1 }], 180)
+	if (target instanceof HTMLImageElement) {
+		target.classList.add(loaded)
 	}
 }
 
@@ -65,10 +66,10 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 					{metadata.categories.length > 0 && <p>{metadata.categories.join(" · ")}</p>}
 				</div>
 			)}
-			<div className={media.length && !hasVideo ? "article-media podcast" : "article-media"}>
+			<div className={mediaClass} data-podcast={media.length > 0 && !hasVideo}>
 				{artwork && !hasVideo && <img src={artwork} alt="" loading="lazy" referrerPolicy="no-referrer" />}
 				{media.length > 0 && (
-					<div className="players">
+					<div className={players}>
 						{media.map(({ file, kind }) => (
 							<figure key={`${item.itemId}:${file.url}`}>
 								<MediaPlayer
@@ -89,7 +90,13 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 			{item.content ? (
 				<div
 					onLoadCapture={fadeImage}
-					dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(item.content, { USE_PROFILES: { html: true } }) }}
+					dangerouslySetInnerHTML={{
+						__html: DOMPurify.sanitize(item.content, {
+							USE_PROFILES: { html: true },
+							FORBID_ATTR: ["style"],
+							FORBID_TAGS: ["style"]
+						})
+					}}
 				/>
 			) : (
 				!attachments.length && (

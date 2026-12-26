@@ -1,3 +1,4 @@
+import { story, unreadDot, storyMedia, excerpt as excerptClass } from "./Reader.module.css"
 import React from "react"
 import DOMPurify from "dompurify"
 import { SoundOutlined, VideoCameraOutlined, PaperClipOutlined } from "@ant-design/icons"
@@ -39,9 +40,9 @@ export function Story({
 		return fragment?.textContent?.replace(/\s+/g, " ").trim().slice(0, 160)
 	}, [compact, item.content])
 	return (
-		<button aria-current={selected} onClick={() => select(item)}>
+		<button className={story} aria-current={selected} onClick={() => select(item)}>
 			{item.unread && (
-				<span className="unread-dot" role="img" aria-label="Unread">
+				<span className={unreadDot} role="img" aria-label="Unread">
 					●{" "}
 				</span>
 			)}
@@ -50,9 +51,9 @@ export function Story({
 					★{" "}
 				</span>
 			)}
-			{kinds.has("audio") && <SoundOutlined className="story-media" aria-label="Audio" title="Audio" />}
-			{kinds.has("video") && <VideoCameraOutlined className="story-media" aria-label="Video" title="Video" />}
-			{kinds.has(null) && <PaperClipOutlined className="story-media" aria-label="Attachment" title="Attachment" />}
+			{kinds.has("audio") && <SoundOutlined className={storyMedia} aria-label="Audio" title="Audio" />}
+			{kinds.has("video") && <VideoCameraOutlined className={storyMedia} aria-label="Video" title="Video" />}
+			{kinds.has(null) && <PaperClipOutlined className={storyMedia} aria-label="Attachment" title="Attachment" />}
 			{item.unread ? <strong>{item.title}</strong> : item.title}
 			<small>
 				{feed && <b>{feed} · </b>}
@@ -60,7 +61,7 @@ export function Story({
 				<time title={item.datetime.toLocaleString()}>{storyDate(item.datetime, now)}</time>
 			</small>
 			{excerpt && (
-				<span className="excerpt" aria-hidden="true">
+				<span className={excerptClass} data-testid="excerpt" aria-hidden="true">
 					{excerpt}
 				</span>
 			)}

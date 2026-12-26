@@ -18,12 +18,12 @@ export const FeedPageHeader = ({ feedId }: FeedPageHeaderProps) => {
 
 	return (
 		<PageHeader extras={extras}>
-			<Title style={{ margin: 0 }}>
+			<Title>
 				{!feed ? (
 					"Loading..."
 				) : (
 					<>
-						<FeedIcon feed={feed} iconSize={32} /> {feed.name}
+						<FeedIcon feed={feed} large /> {feed.name}
 						{feed.disabled && " (disabled)"}
 					</>
 				)}

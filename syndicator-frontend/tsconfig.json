@@ -1,5 +1,13 @@
 {
+  "cmkOptions": {
+    "enabled": true,
+    "namedExports": true,
+    "prioritizeNamedImports": true,
+    "dtsOutDir": ".css-types"
+  },
   "compilerOptions": {
+    "rootDirs": [".", ".css-types"],
+    "plugins": [{ "name": "@css-modules-kit/ts-plugin" }],
     "target": "ESNext", /* Set the JavaScript language version for emitted JavaScript and include compatible library declarations. */
     "jsx": "react", /* Specify what JSX code is generated. */
     "module": "ESNext", /* Specify what module code is generated. */
