@@ -111,9 +111,33 @@ async function journey(browser, mobile) {
 	try {
 		await go('')
 		await page.getByLabel('Invitation or setup code').fill('ticket')
+		if (mobile) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 		await activate(button('Sign in with ' + provider))
 		await page.waitForURL('**/unread')
-		if (mobile) await activate(button('Subscriptions'))
+		if (mobile) {
+			const session = await page.context().newCDPSession(page)
+			const touch = (type, x) => session.send('Input.dispatchTouchEvent', {type, touchPoints: x ? [{x, y: 250}] : []})
+			await touch('touchStart', 8)
+			await touch('touchMove', 100)
+			await page.waitForFunction(() => {
+				const right = document.querySelector('.sidebar')?.getBoundingClientRect().right
+				return right > 80 && right < 110
+			})
+			await touch('touchEnd')
+			await button('Settings').waitFor({state:'hidden'})
+			await touch('touchStart', 8)
+			await touch('touchMove', 240)
+			await touch('touchEnd')
+			await button('Settings').waitFor()
+			await page.setViewportSize({width:390,height:420})
+			await page.waitForFunction(() => document.querySelector('.sidebar-footer').getBoundingClientRect().bottom <= innerHeight)
+			await touch('touchStart', 380)
+			await touch('touchMove', 100)
+			await touch('touchEnd')
+			await button('Settings').waitFor({state:'hidden'})
+			await page.setViewportSize({width:390,height:844})
+			await activate(button('Subscriptions'))
+		}
 		await activate(button('Settings'))
 		const linked = page.waitForResponse(response => response.url().endsWith(`auth/link/${provider}`))
 		await activate(button(mobile ? 'Link Microsoft' : 'Sign in with Google'))
@@ -167,12 +191,18 @@ async function journey(browser, mobile) {
 		await button('Added (2)').waitFor()
 		assert.deepEqual(imports.sort(), ['Bergen','Bergen','Oslo'])
 		await activate(button('Close').last())
+		if (mobile) await page.setViewportSize({width:320,height:640})
+		feeds[1].name = 'Bergen'.repeat(100)
 		await go('feed/edit')
 		await activate(page.getByText('Oslo',{exact:true}).locator('xpath=ancestor::*[@role="button"][1]'))
 		const input = page.locator('.ant-select-input, .ant-select-selection-search-input').last()
+		assert.ok(await page.locator('.feed-name').last().evaluate(el => el.scrollWidth > el.clientWidth))
+		assert.ok(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth))
+		feeds[1].name = 'Bergen'
 		await input.fill('Books'); await input.press('Enter'); await input.press('Escape')
 		await activate(page.locator('button[type=submit]')); await page.getByText('Feed updated').waitFor()
 		assert.deepEqual(feeds[0].tags,['Books'])
+		if (mobile) await page.setViewportSize({width:390,height:844})
 		const disable = page.getByRole('checkbox',{name:'Disable feed'})
 		await disable.check()
 		await activate(page.locator('button[type=submit]'))
@@ -200,9 +230,22 @@ async function journey(browser, mobile) {
 			assert.ok((await button('Back to articles').boundingBox()).height >= 44)
 		}
 		await activate(button('Mark read (M)'))
-		await page.getByText('You’re all caught up!').waitFor()
-		await page.getByText('Snow in Oslo',{exact:true}).waitFor()
-		if (!mobile) await page.locator('.ant-menu-item').filter({hasText:'Unread'}).locator('[title="1"]').waitFor()
+		if (mobile) {
+			await button('Mark unread (M)').waitFor()
+			await button('Mark read (M)').waitFor()
+			const reloaded = page.waitForResponse(r => r.url().includes('/api/items?'))
+			await activate(button('Mark read (M)'))
+			await reloaded
+			await button('Mark unread (M)').waitFor()
+			await page.getByText('Snow in Oslo',{exact:true}).waitFor()
+			await activate(button('Back to articles'))
+			await page.getByText('You’re all caught up!').waitFor()
+			item.unread = true
+		} else {
+			await page.getByText('You’re all caught up!').waitFor()
+			await page.getByText('Snow in Oslo',{exact:true}).waitFor()
+			await page.locator('.ant-menu-item').filter({hasText:'Unread'}).locator('[title="1"]').waitFor()
+		}
 		fail = true
 		await go('articles')
 		if (mobile) await page.locator('.stories button').tap()
@@ -352,7 +395,10 @@ async function journey(browser, mobile) {
 			await page.keyboard.press('t')
 		}
 		await page.getByRole('heading',{name:'Second story'}).waitFor()
-		if (mobile) await activate(button('Back to articles'))
+		if (mobile) {
+			await activate(button('Back to articles'))
+			assert.equal(await page.locator('.stories [aria-current=true]').evaluate(el => getComputedStyle(el).boxShadow), 'none')
+		}
 		await page.getByText('Mark 1 loaded as read').waitFor()
 		assert.equal(item.unread,false)
 		assert.deepEqual(pageErrors,[])

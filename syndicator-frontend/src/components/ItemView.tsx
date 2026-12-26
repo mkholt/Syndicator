@@ -48,7 +48,7 @@ export function ItemView({filters, header}: {filters: ItemFilters, header: React
 		{feeds.isError && !feeds.data && <div role="alert">Could not load subscriptions. <Button onClick={() => feeds.refetch()}>Retry subscriptions</Button></div>}
 		{query.isPending && <div role="status"><Spin /> Loading articles…</div>}
 		{query.isError && !query.isFetchNextPageError && <div role="alert">Could not load articles. <Button onClick={() => query.refetch()}>Retry</Button></div>}
-		{query.data && <ItemList key={JSON.stringify([filter, search])} items={query.items} marks={query.marks} empty={empty}
+		{query.data && <ItemList unreadOnly={filter === 'unread'} key={JSON.stringify([filter, search])} items={query.items} marks={query.marks} empty={empty}
 			feeds={feeds.data} nextPage={query.hasNextPage ? nextPage : undefined}
 			footer={query.hasNextPage && <Button block loading={query.isFetchingNextPage} disabled={query.isFetching} onClick={nextPage}>{more}</Button>} />}
 	</PageLayout>

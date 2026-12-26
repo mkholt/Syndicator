@@ -1,5 +1,5 @@
 import React from "react"
-import { FloatButton } from "antd"
+import { Button, Flex, FloatButton, Grid } from "antd"
 import { PlusOutlined, SyncOutlined } from "@ant-design/icons"
 import { NewFeedForm } from "./NewFeedForm"
 import { isSyncStatus } from "components"
@@ -7,6 +7,7 @@ import { type ActionProps, useAction } from "hooks"
 import { useQueryClient } from "@tanstack/react-query"
 
 export const FeedEditorButtons: React.FC = () => {
+	const wide = Grid.useBreakpoint().lg
 	const [ open, setOpen ] = React.useState(false)
 	const [ action, contextHolder ] = useAction()
 	const queryClient = useQueryClient()
@@ -33,10 +34,13 @@ export const FeedEditorButtons: React.FC = () => {
 		<>
 			{contextHolder}
 			<NewFeedForm open={open} onClose={onClose} />
-			<FloatButton.Group>
+			{wide ? <FloatButton.Group>
 				<FloatButton icon={<PlusOutlined />} type="primary" onClick={onAdd} tooltip="Add feed" />
 				<FloatButton icon={<SyncOutlined />} onClick={onSync} tooltip="Sync all feeds" />
-			</FloatButton.Group>
+			</FloatButton.Group> : <Flex wrap gap="small" style={{ marginBottom: 12 }}>
+				<Button icon={<PlusOutlined />} type="primary" onClick={onAdd}>Add feed</Button>
+				<Button icon={<SyncOutlined />} onClick={onSync}>Sync all feeds</Button>
+			</Flex>}
 		</>
 	)
 }
