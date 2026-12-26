@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react"
 import viteTsconfigPaths from "vite-tsconfig-paths"
 import browserslistToEsbuild from "browserslist-to-esbuild"
 import { nodePolyfills } from "vite-plugin-node-polyfills"
+import { patchCssModules } from "vite-css-modules"
 
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), "")
@@ -10,7 +11,14 @@ export default defineConfig(({ mode }) => {
 	return {
 		// depending on your application, base can also be "/"
 		base: "",
-		plugins: [react(), nodePolyfills(), viteTsconfigPaths()],
+		plugins: [
+			react(),
+			nodePolyfills(),
+			viteTsconfigPaths(),
+			patchCssModules({
+				generateSourceTypes: true
+			})
+		],
 		build: {
 			target: browserslistToEsbuild([
 				"last 1 chrome version",

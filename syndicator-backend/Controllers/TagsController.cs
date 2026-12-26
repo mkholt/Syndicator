@@ -67,7 +67,7 @@ namespace Syndicator.Backend.Controllers
         // PUT: api/Tags/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPatch("{id}")]
-        public async Task<IActionResult> PutTag(int id, Tag tagDiff)
+        public async Task<IActionResult> PutTag(int id, TagCreate tagDiff)
         {
             var tag = await Tags
                 .Where(t => t.Id == id)

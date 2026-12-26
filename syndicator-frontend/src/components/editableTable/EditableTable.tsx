@@ -1,23 +1,30 @@
 import React, { useState } from "react"
 import { Button, Table } from "antd"
 import { EditableRow } from "./EditableRow"
-import { EditableCell } from "./EditableCell"
+import { DataTypes, EditableCell, EditableCellProps } from "./EditableCell"
 import { editableRow } from "./index.module.css"
+import { AnyObject } from "antd/es/_util/type"
 
-type TableProps = Parameters<typeof Table>[0]
-type ColumnTypes = Exclude<TableProps["columns"], undefined>
-export type EditableColumnType<TItem> = (ColumnTypes[number] & { editable?: boolean; dataIndex: keyof TItem })
+type TableProps<TItem extends KeyedItem> = Parameters<typeof Table<TItem>>[0]
+type ColumnTypes<TItem extends KeyedItem> = Exclude<TableProps<TItem>["columns"], undefined>
+export type EditableColumnType<TItem extends KeyedItem> = (ColumnTypes<TItem>[number] & {
+	editable?: boolean
+	dataIndex: keyof TItem
+	dataType?: DataTypes
+})
 
-export type EditableTableProps<TItem> = {
+export type EditableTableProps<TItem extends KeyedItem> = {	
 	columns: EditableColumnType<TItem>[]
 	data: TItem[]
+	empty: () => TItem
+	onSave: (itm: TItem) => void
 }
 
-type KeyedItem = {
+type KeyedItem = AnyObject & {
 	key: React.Key
 }
 
-export const EditableTable = <TItem extends KeyedItem>({ columns: defaultColumns, data }: EditableTableProps<TItem>) => {
+export const EditableTable = <TItem extends KeyedItem>({ columns: defaultColumns, data, empty, onSave }: EditableTableProps<TItem>) => {
 	const [dataSource, setDataSource] = useState<TItem[]>(data)
 
 	// const handleDelete = (key: React.Key) => {
@@ -53,14 +60,7 @@ export const EditableTable = <TItem extends KeyedItem>({ columns: defaultColumns
 	// ]
 
 	const handleAdd = () => {
-		// const newData: TItem = {
-		// 	key: count,
-		// 	name: `Edward King ${count}`,
-		// 	age: '32',
-		// 	address: `London, Park Lane no. ${count}`,
-		// }
-		// setDataSource([...dataSource, newData])
-		// setCount(count + 1)
+		setDataSource([...dataSource, empty()])
 	}
 
 	const handleSave = (row: TItem) => {
@@ -72,6 +72,7 @@ export const EditableTable = <TItem extends KeyedItem>({ columns: defaultColumns
 			...row,
 		})
 		setDataSource(newData)
+		onSave(row)
 	}
 
 	const components = {
@@ -89,11 +90,12 @@ export const EditableTable = <TItem extends KeyedItem>({ columns: defaultColumns
 			...col,
 			onCell: (record: TItem) => ({
 				record,
-				editable: col.editable,
+				editable: col.editable ?? false,
 				dataIndex: col.dataIndex,
 				title: col.title,
+				dataType: col.dataType,
 				handleSave,
-			}),
+			} satisfies EditableCellProps<TItem>),
 		}
 	})
 
@@ -105,9 +107,9 @@ export const EditableTable = <TItem extends KeyedItem>({ columns: defaultColumns
 			<Table
 				components={components}
 				rowClassName={() => editableRow}
-				bordered
 				dataSource={dataSource}
-				columns={columns as ColumnTypes}
+				columns={columns as ColumnTypes<TItem>}
+				bordered
 			/>
 		</div>
 	)
