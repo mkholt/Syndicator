@@ -1,7 +1,9 @@
 import DOMPurify from "dompurify"
 import { LinkOutlined } from "@ant-design/icons"
 import { Empty, Space, Typography } from "antd"
-import { Item } from "models"
+import type { Attachment, Item } from "models"
+import { duration, fileSize, mediaKind, webUrl } from "lib/media"
+import { MediaPlayer } from "./MediaPlayer"
 import React from "react"
 
 export type FeedItemProps = {
@@ -17,20 +19,26 @@ function fadeImage({target}: React.SyntheticEvent) {
 	}
 }
 
-function webUrl(url?: string | null): url is string {
-	return !!url && /^https?:\/\//i.test(url)
-}
-
-function duration(seconds: number) {
-	const hours = Math.floor(seconds / 3600)
-	const minutes = Math.floor(seconds / 60) % 60
-	const pad = (value: number) => String(value).padStart(2, '0')
-	return `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(Math.floor(seconds % 60))}`
+function FileLink({file}: {file: Attachment}) {
+	const kind = mediaKind(file)
+	const label = file.title || (kind ? `Open ${kind}` : file.mimeType || file.url)
+	return <>
+		<Link href={file.url} target="_blank" rel="noopener noreferrer">{label}</Link>
+		{file.size != null && ` · ${fileSize(file.size)}`}
+		{file.durationSeconds != null && ` · ${duration(file.durationSeconds)}`}
+	</>
 }
 
 export const FeedItem = ({ item }: FeedItemProps) => {
 	const metadata = item.metadata
 	const attachments = metadata?.attachments.filter(file => webUrl(file.url)) ?? []
+	const media = attachments.flatMap(file => {
+		const kind = mediaKind(file)
+		return kind ? [{file, kind}] : []
+	})
+	const other = attachments.filter(file => !mediaKind(file))
+	const artwork = webUrl(metadata?.thumbnail) ? metadata.thumbnail : undefined
+	const hasVideo = media.some(entry => entry.kind === "video")
 	const episode = metadata && [
 		metadata.season != null && `Season ${metadata.season}`,
 		metadata.episode != null && `Episode ${metadata.episode}`,
@@ -41,8 +49,16 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 		{metadata && <div>
 			{episode && <p><strong>{episode}</strong></p>}
 			{metadata.categories.length > 0 && <p>{metadata.categories.join(" · ")}</p>}
-			{webUrl(metadata.thumbnail) && <img src={metadata.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" />}
 		</div>}
+		<div className={media.length && !hasVideo ? "article-media podcast" : "article-media"}>
+			{artwork && !hasVideo && <img src={artwork} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+			{media.length > 0 && <div className="players">
+				{media.map(({file, kind}) => <figure key={`${item.itemId}:${file.url}`}>
+					<MediaPlayer kind={kind} itemId={item.itemId} url={file.url} poster={artwork} title={file.title || item.title} />
+					<figcaption><FileLink file={file} /></figcaption>
+				</figure>)}
+			</div>}
+		</div>
 		{item.content ? (
 			<div onLoadCapture={fadeImage} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(item.content, { USE_PROFILES: { html: true } }) }} />
 		) : !attachments.length && (
@@ -51,12 +67,8 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 				{webUrl(item.link) && <Link href={item.link} target="_blank" rel="noopener noreferrer"><LinkOutlined /> Visit page</Link>}
 			</Space>
 		)}
-		{attachments.length > 0 && <ul aria-label="Attachments">
-			{attachments.map(file => <li key={file.url}>
-				<Link href={file.url} target="_blank" rel="noopener noreferrer">{file.title || file.mimeType || file.url}</Link>
-				{file.size != null && ` · ${file.size.toLocaleString()} bytes`}
-				{file.durationSeconds != null && ` · ${duration(file.durationSeconds)}`}
-			</li>)}
+		{other.length > 0 && <ul aria-label="Attachments">
+			{other.map(file => <li key={file.url}><FileLink file={file} /></li>)}
 		</ul>}
 		{webUrl(metadata?.comments) && <Link href={metadata.comments} target="_blank" rel="noopener noreferrer">Comments</Link>}
 		{metadata?.rights && <p><small>{metadata.rights}</small></p>}

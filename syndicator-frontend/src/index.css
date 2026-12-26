@@ -70,3 +70,14 @@ code {
 .shortcut-group dl > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .35rem 0; }
 .shortcut-group dd { margin: 0; display: flex; align-items: center; gap: .25rem; white-space: nowrap; }
 .shortcut-group kbd { display: inline-block; min-width: 2em; text-align: center; font-weight: 600; }
+.story-media { margin-inline-end: .4em; vertical-align: middle; }
+.article-media:not(:empty) { margin-block: 1rem; }
+.article-media > img { display: block; margin-inline: auto; max-height: 55vh; object-fit: contain; border-radius: .5rem; }
+.article-media.podcast { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.article-media.podcast > img { width: min(9rem, 55%); aspect-ratio: 1; }
+.players { flex: 1 1 18rem; min-width: 0; }
+.players figure { margin: 0; }
+.players figure + figure { margin-top: 1rem; }
+.players :is(audio, video) { display: block; width: 100%; }
+.players video { max-height: 65vh; border-radius: .5rem; background: black; }
+.players figcaption { margin-top: .35em; font-size: .9em; }
