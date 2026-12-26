@@ -161,8 +161,11 @@ fetch_release() {
     # Switching back to a channel can select a retained build. Stage a fresh,
     # verified copy without overwriting the directory referenced by old backups.
     if [[ -e $release ]]; then release+=.${tmp##*.}; fi
-    github "${download[@]}" > "$tmp/archive"
+    echo "Downloading $channel package..."
+    github "${download[@]}" | dd of="$tmp/archive" bs=1M status=progress
+    echo 'Verifying SHA-256 checksum...'
     echo "${digest#sha256:}  $tmp/archive" | sha256sum --check --status || fail 'Artifact checksum mismatch.'
+    echo "Extracting package to stage $release..."
     mkdir "$tmp/app"
     if [[ $channel == snapshot ]]; then
         unzip -p "$tmp/archive" "$package.tar.gz" | tar --no-same-owner -xzf - -C "$tmp/app"
@@ -180,7 +183,11 @@ healthy() {
 }
 
 wait_ready() {
+    local i
     for ((i=0; i<30; i++)); do
+        if (( i % 5 == 0 )); then
+            echo "Waiting for $url/healthz (check $((i+1))/30)..."
+        fi
         if healthy; then return 0; fi
         sleep 1
     done
@@ -244,7 +251,7 @@ if [[ $1 == self-update ]]; then self_update "$@"; exit 0; fi
 if [[ $1 == update && ${SYNDICATOR_REFRESHED:-} != 1 ]]; then self_update "$@"; fi
 if [[ $1 == restart ]]; then systemctl restart "$unit"; wait_ready; exit 0; fi
 if [[ $1 != backup ]]; then
-    for tool in gh curl runuser tar unzip sha256sum; do command -v "$tool" >/dev/null || fail "Install $tool first."; done
+    for tool in gh dd curl runuser tar unzip sha256sum; do command -v "$tool" >/dev/null || fail "Install $tool first."; done
 fi
 if [[ $1 == setup ]]; then setup "$2"; fi
 [[ -f $etc/environment && -d $data ]] || fail 'Run setup first.'
@@ -258,10 +265,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 if [[ $1 != backup ]]; then fetch_release; fi
 if systemctl is-active --quiet "$unit"; then running=1; fi
+echo "Stopping $unit..."
 systemctl stop "$unit"
 stopped=1
 snapshot=$(mktemp -d "$backups/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX")
 # Capture WAL and journal files too; no process writes during this snapshot.
+echo "Backing up $data..."
 cp -a "$data" "$snapshot/state"
 printf '%s\n' "$previous" > "$snapshot/release"
 echo "Backup: $snapshot"
@@ -269,13 +278,16 @@ if [[ $1 == backup ]]; then
     if (( running )); then systemctl start "$unit"; fi
     exit 0
 fi
+echo "Applying SQLite migrations..."
 migrating=1
 (
     cd "$release"
     runuser -u syndicator -- env -i HOME="$data" "ConnectionStrings__Sqlite=Data Source=$data/syndicator.db" "./$app" --migrate
 )
+echo "Activating $release and starting $unit..."
 activate "$release"
 systemctl start "$unit"
 wait_ready
+echo "Enabling $unit at boot..."
 systemctl enable "$unit"
 echo "Ready: $release on $url"
