@@ -1,6 +1,7 @@
 import React from "react"
-import { Layout, theme } from "antd"
+import { Layout } from "antd"
 import { PageHeader } from "./PageHeader"
+import styles from "./PageLayout.module.css"
 
 const { Header, Content } = Layout
 
@@ -10,15 +11,13 @@ export type PageLayoutProps = {
 }
 
 export const PageLayout = ({ header, children }: PageLayoutProps) => {
-	const { token: { colorBgContainer } } = theme.useToken()
-
 	return (
 		<Layout>
-			<Header style={{ height: "auto", lineHeight: "normal", padding: 0, background: colorBgContainer }}>
+			<Header className={styles.header}>
 				{header ?? <PageHeader />}
 			</Header>
-			<Content style={{overflow: "auto"}}>
-				<div style={{ padding: "1em", background: colorBgContainer, height: "100%", display:"flex", flexDirection:"column" }}>
+			<Content className={styles.content}>
+				<div className={styles.body}>
 					{children}
 				</div>
 			</Content>
