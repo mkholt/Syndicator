@@ -1,6 +1,6 @@
 # Syndicator implementation roadmap
 
-These plans describe proposed work, not shipped functionality. The starting point is commit `a3a0e8bc`. Use ASP.NET Core, EF Core, SQLite by default (SQL Server for existing databases), React, TypeScript, Vite and TanStack Query. Fix the build and ingestion path before expanding the reader. No rewrite is required.
+These plans describe proposed work, not shipped functionality. The starting point is commit `a3a0e8bc`. Use ASP.NET Core, EF Core, SQLite, React, TypeScript, Vite and TanStack Query. Fix the build and ingestion path before expanding the reader. No rewrite is required.
 
 | Order | Plan | Exit condition |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Treat each numbered section as a candidate change set. Work in order unless a pl
 | Decision | Working assumption | Revisit when |
 | --- | --- | --- |
 | Personal reader or hosted service? | Keep the existing per-user data model and Entra sign-in. Test with two owners even for a personal deployment. | Before sharing feed content or changing identity providers. |
-| Is the API always running? | The hosted worker requires one always-on API instance. Confirm the hosting plan before cutover. | Hosting changes, scale-to-zero, or additional replicas. |
+| Is the API always running? | The hosted worker requires one always-on API instance. Use persistent storage for the SQLite file. | Hosting changes, scale-to-zero, or additional replicas. |
 | How long should articles be kept? | Retain articles by default; never silently discard unread or starred items. | Phase 4 provides evidence of storage pressure and the owner approves a policy. |
 | How are API types shared? | Make TypeGen reproducible first. Evaluate a generated OpenAPI client separately. | A small trial demonstrates contract parity and removes maintenance work. |
 

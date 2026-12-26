@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Syndicator.Data.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialCreate : Migration
+    public partial class SqliteInitial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -15,12 +15,12 @@ namespace Syndicator.Data.Migrations
                 name: "Feeds",
                 columns: table => new
                 {
-                    FeedId = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    URL = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Icon = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    OwnedBy = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: false)
+                    FeedId = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    OwnedBy = table.Column<string>(type: "TEXT", maxLength: 40, nullable: false),
+                    Name = table.Column<string>(type: "TEXT", nullable: false),
+                    URL = table.Column<string>(type: "TEXT", nullable: false),
+                    Icon = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -31,11 +31,11 @@ namespace Syndicator.Data.Migrations
                 name: "Tags",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Color = table.Column<string>(type: "nvarchar(9)", maxLength: 9, nullable: false),
-                    OwnedBy = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: false)
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Name = table.Column<string>(type: "TEXT", nullable: false),
+                    Color = table.Column<string>(type: "TEXT", maxLength: 9, nullable: false),
+                    OwnedBy = table.Column<string>(type: "TEXT", maxLength: 40, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -46,19 +46,19 @@ namespace Syndicator.Data.Migrations
                 name: "Items",
                 columns: table => new
                 {
-                    ItemId = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    UniqueId = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Datetime = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    UpdateTime = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    Title = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Content = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Link = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Author = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Unread = table.Column<bool>(type: "bit", nullable: false),
-                    Starred = table.Column<bool>(type: "bit", nullable: false),
-                    FeedId = table.Column<int>(type: "int", nullable: false),
-                    OwnedBy = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: false)
+                    ItemId = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    FeedId = table.Column<int>(type: "INTEGER", nullable: false),
+                    UniqueId = table.Column<string>(type: "TEXT", nullable: false),
+                    Datetime = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    UpdateTime = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    Title = table.Column<string>(type: "TEXT", nullable: false),
+                    Content = table.Column<string>(type: "TEXT", nullable: true),
+                    Link = table.Column<string>(type: "TEXT", nullable: true),
+                    Author = table.Column<string>(type: "TEXT", nullable: true),
+                    Unread = table.Column<bool>(type: "INTEGER", nullable: false),
+                    Starred = table.Column<bool>(type: "INTEGER", nullable: false),
+                    OwnedBy = table.Column<string>(type: "TEXT", maxLength: 40, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -75,13 +75,13 @@ namespace Syndicator.Data.Migrations
                 name: "SyncStatuses",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    FeedId = table.Column<int>(type: "int", nullable: false),
-                    SyncTime = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
-                    Status = table.Column<bool>(type: "bit", nullable: false),
-                    ItemCount = table.Column<int>(type: "int", nullable: true),
-                    Error = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    FeedId = table.Column<int>(type: "INTEGER", nullable: false),
+                    SyncTime = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
+                    Status = table.Column<bool>(type: "INTEGER", nullable: false),
+                    ItemCount = table.Column<int>(type: "INTEGER", nullable: true),
+                    Error = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -98,8 +98,8 @@ namespace Syndicator.Data.Migrations
                 name: "FeedTag",
                 columns: table => new
                 {
-                    FeedsFeedId = table.Column<int>(type: "int", nullable: false),
-                    TagsId = table.Column<int>(type: "int", nullable: false)
+                    FeedsFeedId = table.Column<int>(type: "INTEGER", nullable: false),
+                    TagsId = table.Column<int>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -132,11 +132,27 @@ namespace Syndicator.Data.Migrations
                 name: "IX_SyncStatuses_FeedId",
                 table: "SyncStatuses",
                 column: "FeedId");
+
+            migrationBuilder.Sql("""
+                CREATE VIEW FeedStatuses AS
+                SELECT f.FeedId, f.Name, f.URL, f.Icon, f.OwnedBy,
+                       (f.Icon IS NOT NULL) AS HasIcon,
+                       (SELECT COUNT(*) FROM Items i WHERE i.FeedId=f.FeedId AND i.OwnedBy=f.OwnedBy) AS ItemCount,
+                       (SELECT COUNT(*) FROM Items i WHERE i.FeedId=f.FeedId AND i.OwnedBy=f.OwnedBy AND i.Starred=1) AS Starred,
+                       (SELECT COUNT(*) FROM Items i WHERE i.FeedId=f.FeedId AND i.OwnedBy=f.OwnedBy AND i.Unread=1) AS Unread,
+                       s.Status AS SyncStatus, s.SyncTime, s.Error AS SyncError, s.ItemCount AS SyncItemCount,
+                       (SELECT group_concat(t.Name, ', ') FROM FeedTag ft JOIN Tags t ON t.Id=ft.TagsId
+                        WHERE ft.FeedsFeedId=f.FeedId AND t.OwnedBy=f.OwnedBy) AS Tags
+                FROM Feeds f
+                LEFT JOIN SyncStatuses s ON s.Id=(
+                    SELECT Id FROM SyncStatuses WHERE FeedId=f.FeedId ORDER BY julianday(SyncTime) DESC, Id DESC LIMIT 1)
+                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("DROP VIEW FeedStatuses");
             migrationBuilder.DropTable(
                 name: "FeedTag");
 

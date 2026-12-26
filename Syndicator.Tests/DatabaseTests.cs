@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Syndicator.Backend;
@@ -14,36 +13,11 @@ namespace Syndicator.Tests;
 public class DatabaseTests
 {
     [Fact]
-    public async Task Sqlite()
+    public async Task WorkerSyncsSanitizedArticlesAndIsolatesOwners()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
-        await Verify(new DbContextOptionsBuilder<SyndicatorContext>()
-            .UseSqlite(connection, db => db.MigrationsAssembly(typeof(FeedSyncWorker).Assembly)).Options);
-    }
-
-    private sealed class SqlServerFactAttribute : FactAttribute
-    {
-        public SqlServerFactAttribute()
-        {
-            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("TEST_SQL_SERVER")))
-                Skip = "Set TEST_SQL_SERVER to exercise legacy migrations on a disposable server.";
-        }
-    }
-
-    [SqlServerFact]
-    public async Task SqlServerWhenConfigured()
-    {
-        var server = Environment.GetEnvironmentVariable("TEST_SQL_SERVER");
-        var connection = new SqlConnectionStringBuilder(server) { InitialCatalog = $"SyndicatorTest_{Guid.NewGuid():N}" };
-        var options = new DbContextOptionsBuilder<SyndicatorContext>().UseSqlServer(connection.ConnectionString).Options;
-        await using var db = new SyndicatorContext(options, new Owner("alice"));
-        try { await Verify(options); }
-        finally { await db.Database.EnsureDeletedAsync(); }
-    }
-
-    private static async Task Verify(DbContextOptions<SyndicatorContext> options)
-    {
+        var options = new DbContextOptionsBuilder<SyndicatorContext>().UseSqlite(connection).Options;
         await using var alice = new SyndicatorContext(options, new Owner("alice"));
         await using var bob = new SyndicatorContext(options, new Owner("bob"));
         Assert.False(alice.Database.HasPendingModelChanges());

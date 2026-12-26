@@ -23,8 +23,8 @@ At baseline, `Syndicator.Models/Syndicator.Models.csproj` invoked `dotnet-typege
 
 ## 3. Upgrade in small, testable groups
 
-- [x] Pin the .NET 10 LTS SDK in `global.json`. Align the API, services, data, models, EF tooling and related packages. Check existing migrations and the `FeedStatuses` view on a disposable SQL Server database. Investigate unexpected schema differences before applying anything.
-- [x] Treat `FeedSync/` separately: the old in-process Functions project cannot be modernized just by changing the target framework. If active, migrate it to an isolated worker or bring the Phase 2 scheduler replacement forward. If unused, explicitly remove it from the supported build and document its retirement. Do not leave a live timer without a replacement.
+- [x] Pin the .NET 10 LTS SDK in `global.json`. Align the API, services, data, models, EF tooling and related packages. Check the initial migration and the `FeedStatuses` view on a disposable SQLite database. Investigate unexpected schema differences before applying anything.
+- [x] Replace the old Functions project with an API-hosted background worker.
 - [x] Resolve the restore warnings involving HtmlSanitizer, AngleSharp and Microsoft.Identity.Web. Add a regression fixture that verifies ordinary article formatting survives sanitization and disallowed markup is removed before display in `FeedItem.tsx`.
 - [ ] Align TanStack Query and its devtools. Upgrade TypeScript, Vite and plugins together where required; update React, Ant Design and MSAL separately. Remove unused Create React App configuration. Check sign-in, routing, CSS modules and editor rendering after each group.
 
@@ -45,9 +45,9 @@ At baseline, `Syndicator.Models/Syndicator.Models.csproj` invoked `dotnet-typege
 
 December 26, 2026 — local implementation `9334af4`, fixture workflow `93e6024`. See [setup and commands](../../README.md).
 
-- A second Linux worktree with empty .NET CLI home and NuGet package cache passed `./scripts/check.sh` with `TEST_SQL_SERVER` set. Both relational tests and eight Vitest cases passed, as did production compilation, lint and model comparison. `git status --short` was empty. Without a server, SQLite passed and the SQL Server test was explicitly skipped.
+- A second Linux worktree with empty .NET CLI home and NuGet package cache passed `./scripts/check.sh`. The SQLite integration test and eight Vitest cases passed, as did production compilation, lint and model comparison. `git status --short` was empty.
 - A temporary new DTO caused `./scripts/models.sh --check` to exit 1, reporting a previously nonexistent output file and changed exports. Explicit regeneration restored a passing comparison. The probe was removed.
-- EF's SQL Server comparison produced no table operations. The snapshot now includes the view mapping and ownership concurrency metadata. A separate view migration corrects inverted starred counts and selects one latest status on ties. Both legacy migrations and the correction ran on a disposable SQL Server 2022 database. SQLite uses its own migration history assembly.
+- SQLite is the only database. The initial migration includes the `FeedStatuses` view, which counts starred items and selects one latest status on ties.
 - `yarn audit` and `dotnet list Syndicator.Tests package --vulnerable --include-transitive` reported no known vulnerabilities. TypeGen 7.0.1 targets .NET 10; the 8.x CLI targets .NET 11. No OpenAPI generation trial was undertaken.
 - Chromium reached `/unread` and displayed Sign in over HTTP and HTTPS. Swagger returned 200 and the unauthenticated feeds endpoint returned 401. The client upgrade was verified as a combined stack, not with a separate live sign-in after each package group. Editor rendering, CSS and routing have automated smoke coverage. **Pending:** sign in against a configured tenant and read the fixture through the browser. No cloud deployment or hosted CI run was performed.
-- The API-hosted worker replaces the Function in the supported build. Confirm the old timer is disabled at deployment. Distributed coordination, due times, retries and other [Phase 2](02-synchronization.md) features remain separate work.
+- The API-hosted worker replaces the Function in the supported build. Distributed coordination, due times, retries and other [Phase 2](02-synchronization.md) features remain separate work.

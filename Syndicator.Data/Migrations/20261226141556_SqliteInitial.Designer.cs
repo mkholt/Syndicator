@@ -8,7 +8,7 @@ using Syndicator.Data;
 
 #nullable disable
 
-namespace Syndicator.Backend.SqliteMigrations
+namespace Syndicator.Data.Migrations
 {
     [DbContext(typeof(SyndicatorContext))]
     [Migration("20261226141556_SqliteInitial")]

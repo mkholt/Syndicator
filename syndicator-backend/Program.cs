@@ -60,16 +60,8 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-var sqlServer = builder.Configuration.GetConnectionString("AZURE_SQL_CONNECTIONSTRING")
-    ?? builder.Configuration["AZURE_SQL_CONNECTIONSTRING"];
 builder.Services.AddDbContext<SyndicatorContext>(options =>
-{
-    if (!string.IsNullOrWhiteSpace(sqlServer))
-        options.UseSqlServer(sqlServer, sql => sql.EnableRetryOnFailure());
-    else
-        options.UseSqlite(builder.Configuration.GetConnectionString("Sqlite") ?? "Data Source=syndicator.db",
-            sqlite => sqlite.MigrationsAssembly(typeof(Program).Assembly));
-});
+    options.UseSqlite(builder.Configuration.GetConnectionString("Sqlite") ?? "Data Source=syndicator.db"));
 builder.Services.AddSyndicatorServices();
 if (builder.Configuration.GetValue("FeedSync:Enabled", true))
     builder.Services.AddHostedService<FeedSyncWorker>();

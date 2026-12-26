@@ -29,7 +29,7 @@ Add scheduling fields through an EF migration. Review `Syndicator.Data/Models/Fe
 
 | Result | Proposed behavior |
 | --- | --- |
-| New subscription | Due immediately; spread the initial migration of existing feeds over one polling window. |
+| New subscription | Due immediately. |
 | New items | Reset failure count and use the configured active interval. |
 | Unchanged or 304 | Record last successful check separately from last new item; gradually extend the interval up to a cap. |
 | Timeout, 429 or transient server error | Respect retry guidance where provided, then use bounded backoff with jitter. |
@@ -38,15 +38,14 @@ Add scheduling fields through an EF migration. Review `Syndicator.Data/Models/Fe
 
 Use UTC timestamps, a controllable clock for tests and configurable interval limits. Manual refresh may bypass the normal due time but not an active claim or publisher rate limit.
 
-## 4. Choose and cut over the scheduler
+## 4. Verify the hosted scheduler
 
-- [ ] **Always-on host:** register a `BackgroundService` in `syndicator-backend/Program.cs` that polls due work and creates scopes. Keep scheduling disabled by default in local test runs.
-- [ ] **Scale-to-zero host:** use an isolated Functions timer or a scheduled worker that runs the same refresh operation. Do not route scheduled work through the hard-coded localhost URL in `FeedSync/Sync.cs`.
-- [ ] Deploy additive schema changes first. Run one controlled test feed, then disable the old timer before enabling the new scheduler. Observe at least two polling windows. If failures rise, disable scheduling and retain manual refresh while investigating. Retire old hosting configuration only after verification.
+- [ ] Update `FeedSyncWorker` to poll only due feeds, keeping per-feed scopes. Use a controlled clock in automated tests.
+- [ ] Run one controlled feed and observe at least two polling windows. Verify that `FeedSync__Enabled=false` stops scheduling without disabling manual refresh.
 
 ## Exit checklist
 
-Use local RSS and Atom fixtures, a controllable HTTP handler and disposable SQL Server. Do not depend on publisher uptime.
+Use local RSS and Atom fixtures, a controllable HTTP handler and a disposable SQLite database. Do not depend on publisher uptime.
 
 - [ ] Two owners subscribe to the same URL. Each gets independent articles and statuses; manual refresh affects only the caller.
 - [ ] Replaying a feed, racing manual and scheduled refresh, and restarting after an expired claim produce one stored item per feed identity. Existing read/starred flags survive.
