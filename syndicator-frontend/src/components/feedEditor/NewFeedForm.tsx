@@ -1,9 +1,8 @@
 import React from "react"
-import { FeedForm } from "./FeedForm"
+import { FeedForm, type FeedFormValues } from "./FeedForm"
 import { Form, Modal } from "antd"
 import { ActionProps, useAction } from "hooks"
 import { useQueryClient } from "@tanstack/react-query"
-import { FeedCreate } from "models"
 
 export type NewFeedFormProps = {
 	open: boolean
@@ -14,7 +13,7 @@ export const NewFeedForm: React.FC<NewFeedFormProps> = ({ open, onClose }) => {
 	const [ action, contextHolder ] = useAction()
 	const queryClient = useQueryClient()
 
-	const [ form ] = Form.useForm<FeedCreate>()
+	const [ form ] = Form.useForm<FeedFormValues>()
 
 	const onOk = React.useCallback(async () => {
 		try {

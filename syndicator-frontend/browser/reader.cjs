@@ -57,7 +57,7 @@ async function journey(browser, mobile) {
 		if (path === 'feeds/import') {
 			imports.push(body.name)
 			if (body.name === 'Bergen' && imports.filter(name => name === 'Bergen').length === 1) return route.fulfill({status:503})
-			feeds.push({...body, id:feeds.length+1, status:null, hasIcon:false})
+			feeds.push({...body, id:feeds.length+1, status:null, hasIcon:false, disabled:false})
 			return route.fulfill({json:{created:true}})
 		}
 		if (path === 'sync/feed/1') {
@@ -65,8 +65,8 @@ async function journey(browser, mobile) {
 			feeds[0].status = {feedId:1,status:true,syncTime:'2026-01-02'}
 			return route.fulfill({json:feeds[0].status})
 		}
-		if (path === 'feeds/1') feeds[0].tags = body.tags
-		if (path === 'feeds') return route.fulfill({json:feeds.map(f=>({...f,unreadCount:+(f.id===item.feedId && item.unread),starredCount:+(f.id===item.feedId && item.starred)}))})
+		if (path === 'feeds/1') Object.assign(feeds[0], body)
+		if (path === 'feeds') return route.fulfill({json:feeds.filter(f=>!f.disabled || params.get("includeDisabled")==="true").map(f=>({...f,unreadCount:+(f.id===item.feedId && item.unread),starredCount:+(f.id===item.feedId && item.starred)}))})
 		if (path === 'tags' && body) {
 			if (tagFailure) {tagFailure = false; return route.fulfill({status:503})}
 			assert.deepEqual(Object.keys(body).sort(),['color','name'])
@@ -172,6 +172,18 @@ async function journey(browser, mobile) {
 		const input = page.locator('.ant-select-input, .ant-select-selection-search-input').last()
 		await input.fill('Books'); await input.press('Enter'); await input.press('Escape')
 		await activate(page.locator('button[type=submit]')); await page.getByText('Feed updated').waitFor()
+		assert.deepEqual(feeds[0].tags,['Books'])
+		const disable = page.getByRole('checkbox',{name:'Disable feed'})
+		await disable.check()
+		await activate(page.locator('button[type=submit]'))
+		await page.getByText('Show disabled feeds (1)').waitFor()
+		await page.getByText('Oslo',{exact:true}).waitFor({state:'hidden'})
+		await page.getByRole('checkbox',{name:/Show disabled feeds/}).check()
+		await page.getByRole('link',{name:'View articles'}).waitFor()
+		if (!await disable.isVisible()) await activate(page.getByText('Oslo',{exact:true}).locator('xpath=ancestor::*[@role="button"][1]'))
+		await disable.uncheck()
+		await activate(page.locator('button[type=submit]'))
+		await page.getByText('Show disabled feeds (0)').waitFor()
 		assert.deepEqual(feeds[0].tags,['Books'])
 		delayItems = true
 		await go('unread')

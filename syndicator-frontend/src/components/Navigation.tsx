@@ -10,7 +10,8 @@ export const Navigation: React.FC = () => {
 
 	const { pathname } = useLocation()
 	const { status: tagStatus, data: tags } = useTags()
-	const { status: feedStatus, data: feeds } = useFeeds()
+	const { status: feedStatus, data: subscriptions } = useFeeds()
+	const feeds = subscriptions?.filter(feed => !feed.disabled)
 
 	const items: MenuProps["items"] = [
 		{key: "/articles", icon: <ReadOutlined />, label: <Link to="/articles">All articles</Link>},
