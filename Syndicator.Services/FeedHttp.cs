@@ -9,8 +9,8 @@ namespace Syndicator.Services;
 
 public sealed record Download(byte[] Body, string? MediaType, string? Target, string? ETag, DateTimeOffset? Modified, bool Unchanged);
 
-public sealed class PublisherError(HttpStatusCode status, DateTimeOffset? retryAt)
-    : Exception($"Publisher returned HTTP {(int)status}")
+public sealed class PublisherError(HttpStatusCode status, DateTimeOffset? retryAt, string detail = "")
+    : Exception($"Publisher returned HTTP {(int)status}{detail}")
 {
     public HttpStatusCode StatusCode => status;
     public DateTimeOffset? RetryAt => retryAt;
@@ -52,6 +52,20 @@ public sealed class FeedHttp(IHttpClientFactory clients, TimeProvider clock)
             and not [198, 51, 100, ..] and not [203, 0, 113, ..];
     }
 
+    // Sync errors are stored and displayed. Never copy publisher text, headers or URLs into them.
+    private static string ForbiddenDetail(HttpResponseMessage response, bool redirected)
+    {
+        var detail = redirected ? " Forbidden after a redirect." : " Forbidden.";
+        var headers = response.Headers;
+        if (headers.TryGetValues("cf-mitigated", out var values) && values.Contains("challenge", StringComparer.OrdinalIgnoreCase))
+            return detail + " Cloudflare requested a browser challenge.";
+        if (headers.WwwAuthenticate.Count > 0)
+            return detail + " The publisher requested authentication.";
+        if (response.Content.Headers.ContentType?.MediaType?.Equals("text/html", StringComparison.OrdinalIgnoreCase) == true)
+            detail += " The publisher returned HTML instead of a feed.";
+        return detail + " No specific reason identified. Check that the feed is public and allows automated readers.";
+    }
+
     public async Task<Download> Get(Uri uri, Feed? feed, CancellationToken token)
     {
         using var client = clients.CreateClient("feeds");
@@ -84,7 +98,8 @@ public sealed class FeedHttp(IHttpClientFactory clients, TimeProvider clock)
             if (!unchanged && response.StatusCode != HttpStatusCode.OK)
             {
                 var retry = headers.RetryAfter;
-                throw new PublisherError(response.StatusCode, retry?.Date ?? clock.GetUtcNow() + retry?.Delta);
+                var detail = response.StatusCode == HttpStatusCode.Forbidden ? ForbiddenDetail(response, hop > 0) : "";
+                throw new PublisherError(response.StatusCode, retry?.Date ?? clock.GetUtcNow() + retry?.Delta, detail);
             }
             if (!unchanged) await content.LoadIntoBufferAsync(feed == null ? 512 * 1024 : 10 * 1024 * 1024, ct);
             return new(unchanged ? [] : await content.ReadAsByteArrayAsync(ct), content.Headers.ContentType?.MediaType,

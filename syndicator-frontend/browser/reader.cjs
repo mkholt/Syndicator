@@ -273,11 +273,23 @@ async function journey(browser, mobile) {
 		await go('starred')
 		await page.getByText(/No starred articles/).waitFor()
 		feeds[0].status = {status:false, error:'Publisher offline', syncTime:'2026-01-01'}
+		await go('feed/edit')
+		await activate(button('Failed'))
+		await page.getByText('Oslo',{exact:true}).waitFor()
+		assert.equal(await page.getByText('Bergen',{exact:true}).count(),0)
+		await activate(button('Successful'))
+		await page.getByText('No matching feeds').waitFor()
+		await activate(button('All'))
+		await page.getByText('Bergen',{exact:true}).waitFor()
 		await go('feed/1')
 		await page.getByText(/Sync failed: Publisher offline/).waitFor()
 		await activate(button('Retry sync'))
 		await page.getByText(/Sync failed: Publisher offline/).waitFor({state:'hidden'})
 		await button('Sync').waitFor()
+		await go('feed/edit')
+		await activate(button('Successful'))
+		await page.getByText('Oslo',{exact:true}).waitFor()
+		assert.equal(await page.getByText('Bergen',{exact:true}).count(),0)
 		// Keep the lead image pending until the article transition finishes.
 		let releaseImage
 		const slowImage = new Promise(resolve => { releaseImage = resolve })
