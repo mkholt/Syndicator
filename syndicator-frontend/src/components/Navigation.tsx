@@ -1,6 +1,6 @@
 import React from "react"
-import { StarFilled, NotificationFilled, LoadingOutlined, WifiOutlined, TagsOutlined, EditOutlined, TagTwoTone } from "@ant-design/icons"
-import { Link } from "react-router-dom"
+import { ReadOutlined, StarFilled, NotificationFilled, LoadingOutlined, WifiOutlined, TagsOutlined, EditOutlined, TagTwoTone } from "@ant-design/icons"
+import { Link, useLocation } from "react-router-dom"
 import { QueryStatus, useFeeds, useTags } from "hooks"
 import { Badge, Menu, MenuProps, Space } from "antd"
 import { FeedIcon } from "components"
@@ -8,13 +8,14 @@ import type { BaseTag, Feed } from "models"
 
 export const Navigation: React.FC = () => {
 
+	const { pathname } = useLocation()
 	const { status: tagStatus, data: tags } = useTags()
 	const { status: feedStatus, data: feeds } = useFeeds()
 
 	const items: MenuProps["items"] = [
-		{key: "articles", label: <Link to="/articles">All articles</Link>},
+		{key: "/articles", icon: <ReadOutlined />, label: <Link to="/articles">All articles</Link>},
 		{
-			key: "itm-unread",
+			key: "/unread",
 			icon: <NotificationFilled />,
 			label: (
 				<Space>
@@ -24,7 +25,7 @@ export const Navigation: React.FC = () => {
 			)
 		},
 		{
-			key: "itm-starred",
+			key: "/starred",
 			icon: <StarFilled />,
 			label: (
 				<Space>
@@ -50,6 +51,7 @@ export const Navigation: React.FC = () => {
 	return (
 		<Menu
 			mode="inline"
+			selectedKeys={[pathname]}
 			items={items}
 		/>
 	)
@@ -61,7 +63,7 @@ function tagItems(status: QueryStatus, tags: BaseTag[]|undefined) {
 	if (status == "pending") return [{ key: "tag-spin", label: <LoadingOutlined /> }]
 
 	return (tags ?? []).map<MenuItem>(t => ({
-		key: `tag-${t.id}`,
+		key: `/tag/${t.id}`,
 		icon: <TagTwoTone color={t.color} />,
 		label: <Link to={`/tag/${t.id}`}>{t.name}</Link>
 	})).concat([
@@ -69,7 +71,7 @@ function tagItems(status: QueryStatus, tags: BaseTag[]|undefined) {
 			type: "divider"
 		},
 		{
-			key: "tag-edit",
+			key: "/tag/edit",
 			icon: <EditOutlined />,
 			label: <Link to="/tag/edit">Edit tags</Link>
 		}
@@ -80,7 +82,7 @@ function feedItems(status: QueryStatus, feeds: Feed[]|undefined) {
 	if (status == "pending") return [{ key: "feed-spin", label: <LoadingOutlined /> }]
 
 	return (feeds ?? []).map<MenuItem>(f => ({
-		key: `feed-${f.id}`,
+		key: `/feed/${f.id}`,
 		icon: <FeedIcon feed={f} />,
 		label: (
 			<>
@@ -93,7 +95,7 @@ function feedItems(status: QueryStatus, feeds: Feed[]|undefined) {
 			type: "divider"
 		},
 		{
-			key: "feed-edit",
+			key: "/feed/edit",
 			icon: <EditOutlined />,
 			label: <Link to="/feed/edit">Edit feeds</Link>
 		}

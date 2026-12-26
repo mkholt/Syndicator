@@ -125,6 +125,24 @@ async function journey(browser, mobile) {
 		await activate(button('Export feeds'))
 		const xml = await fs.readFile(await (await pending).path(),'utf8')
 		assert.match(xml,/Books/); assert.match(xml,/example.org\/rss/)
+		if (mobile) {
+			await activate(button('Subscriptions'))
+		} else {
+			await activate(button('Collapse sidebar'))
+			await page.reload()
+			await button('Expand sidebar').waitFor()
+			await page.locator('nav .ant-menu-item:has(.anticon-read)').click()
+			await page.waitForURL('**/articles')
+		}
+		await page.locator('.sidebar-logo').waitFor()
+		await activate(button('Settings'))
+		const dialog = page.getByRole('dialog', {name:'Settings'})
+		await dialog.getByText('Dark', {exact:true}).click()
+		await dialog.getByText('21 px').click()
+		await activate(button('Done'))
+		if (!mobile) await activate(button('Expand sidebar'))
+		await page.getByRole('heading',{name:'Syndicator'}).waitFor()
+		assert.equal(await page.locator('.ant-layout').first().evaluate(el => getComputedStyle(el).colorScheme), 'dark')
 		assert.deepEqual(pageErrors,[])
 		console.log(mobile ? 'Touch passed' : 'Keyboard passed')
 	} catch(e) { console.error((await page.locator('body').innerText()).slice(0,800)); throw e }

@@ -32,3 +32,15 @@ code {
   header.ant-layout-header h1 { font-size: 18px; }
   .ant-layout-header > div { padding-block: .25rem !important; }
 }
+.sidebar { height: 100%; display: flex; flex-direction: column; border-inline-end: 1px solid #8883; }
+.sidebar-heading, .sidebar-footer { display: flex; align-items: center; justify-content: center; padding: 12px; }
+.sidebar-heading { min-height: 64px; }
+.sidebar-heading h4 { flex: 1; padding-inline-start: 8px; }
+.sidebar nav { flex: 1; overflow: auto; }
+.sidebar nav .ant-menu-root { border-inline-end: 0; }
+.sidebar nav .ant-menu-inline-collapsed { width: 100%; }
+.sidebar-footer { border-top: 1px solid #8883; }
+.sidebar-footer .ant-btn { min-height: 40px; }
+.sidebar-footer .ant-btn:not(.ant-btn-icon-only) { justify-content: start; }
+.sidebar-logo { border-radius: 50%; background: white; padding: 3px; flex-shrink: 0; }
+.ant-layout-sider-collapsed .sidebar-heading { flex-direction: column; gap: 8px; }
