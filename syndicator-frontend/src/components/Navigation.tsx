@@ -1,4 +1,4 @@
-import { feedLink } from "./Layout.module.css"
+import { feedLink, menu } from "./Layout.module.css"
 import React from "react"
 import {
 	ReadOutlined,
@@ -58,7 +58,7 @@ export const Navigation: React.FC = () => {
 		}
 	]
 
-	return <Menu mode="inline" selectedKeys={[pathname]} items={items} />
+	return <Menu className={menu} mode="inline" selectedKeys={[pathname]} items={items} />
 }
 
 type MenuItem = NonNullable<MenuProps["items"]>[number]

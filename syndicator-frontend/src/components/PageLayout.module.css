@@ -15,7 +15,7 @@ header.header {
 			margin: 0;
 		}
 
-		@media (width < 992px) {
+		[data-wide="false"] & {
 			padding-block: var(--space-xs);
 
 			& h1 {

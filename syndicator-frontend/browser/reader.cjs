@@ -208,6 +208,18 @@ async function journey(browser, mobile) {
 			await page.waitForFunction(
 				() => document.querySelector("[data-testid=sidebar-footer]").getBoundingClientRect().bottom <= innerHeight
 			)
+			// A partial closing swipe follows the finger and settles open on cancellation.
+			const waitForSlide = (x) =>
+				page.waitForFunction(
+					(left) => Math.abs(document.querySelector("[data-testid=sidebar]").getBoundingClientRect().left - left) < 2,
+					x
+				)
+			await waitForSlide(0)
+			await touch("touchStart", 380)
+			await touch("touchMove", 290)
+			await waitForSlide(-90)
+			await touch("touchCancel")
+			await waitForSlide(0)
 			await touch("touchStart", 380)
 			await touch("touchMove", 100)
 			await touch("touchEnd")
@@ -290,7 +302,7 @@ async function journey(browser, mobile) {
 		feeds[1].name = "Bergen".repeat(100)
 		await go("feed/edit")
 		await activate(page.getByText("Oslo", { exact: true }).locator('xpath=ancestor::*[@role="button"][1]'))
-		const input = page.locator(".ant-select-input, .ant-select-selection-search-input").last()
+		const input = page.getByRole("combobox", { name: "Tags" })
 		assert.ok(
 			await page
 				.locator("[data-testid=feed-name]")
@@ -326,12 +338,25 @@ async function journey(browser, mobile) {
 		await page.locator("[data-density] small").filter({ hasText: "Oslo" }).waitFor()
 		await page.locator('[data-density] [aria-label="Unread"]').waitFor()
 		await page.locator("[data-density] [data-testid=excerpt]").waitFor()
-		if (mobile) {
+		const selectedStory = page.locator('[data-density] [aria-current="true"]')
+		const selectionColor = () => selectedStory.evaluate((el) => getComputedStyle(el).backgroundColor)
+		const lightSelection = await selectionColor()
+		if (!mobile) {
+			assert.notEqual(lightSelection, "rgba(0, 0, 0, 0)")
+			await selectedStory.focus()
+			assert.equal(await selectedStory.evaluate((el) => getComputedStyle(el).outlineStyle), "solid")
+		} else {
 			assert.ok((await button("Subscriptions").boundingBox()).height >= 44)
 			await page.locator("[data-density] button").tap()
 			assert.equal(await page.locator("[data-testid=tools]").isVisible(), false)
 			assert.equal(await button("Subscriptions").isVisible(), false)
 			assert.ok((await button("Back to articles").boundingBox()).height >= 44)
+			await page.setViewportSize({ width: 1200, height: 844 })
+			await page.getByTestId("tools").waitFor()
+			await selectedStory.waitFor()
+			await page.setViewportSize({ width: 390, height: 844 })
+			await button("Back to articles").waitFor()
+			assert.equal(await page.locator("[data-reader-chrome]:visible").count(), 0)
 		}
 		await activate(button("Mark read (M)"))
 		if (mobile) {
@@ -344,11 +369,16 @@ async function journey(browser, mobile) {
 			await page.getByText("Snow in Oslo", { exact: true }).waitFor()
 			await activate(button("Back to articles"))
 			await page.getByText("You’re all caught up!").waitFor()
+			await button("Subscriptions").waitFor()
+			await page.getByTestId("tools").waitFor()
 			item.unread = true
 		} else {
 			await page.getByText("You’re all caught up!").waitFor()
 			await page.getByText("Snow in Oslo", { exact: true }).waitFor()
-			await page.locator(".ant-menu-item").filter({ hasText: "Unread" }).locator('[title="1"]').waitFor()
+			await page
+				.getByRole("menuitem", { name: /Unread/ })
+				.getByTitle("1")
+				.waitFor()
 		}
 		fail = true
 		await go("articles")
@@ -425,7 +455,7 @@ async function journey(browser, mobile) {
 			await activate(button("Collapse sidebar"))
 			await page.reload()
 			await button("Expand sidebar").waitFor()
-			await page.locator("nav .ant-menu-item:has(.anticon-read)").click()
+			await page.getByRole("menuitem", { name: /All articles/ }).click()
 			await page.waitForURL("**/articles")
 		}
 		await page.locator("[data-testid=sidebar-logo]").waitFor()
@@ -441,13 +471,7 @@ async function journey(browser, mobile) {
 		await activate(button("Done"))
 		if (!mobile) await activate(button("Expand sidebar"))
 		await page.getByRole("heading", { name: "Syndicator" }).waitFor()
-		assert.equal(
-			await page
-				.locator(".ant-layout")
-				.first()
-				.evaluate((el) => getComputedStyle(el).colorScheme),
-			"dark"
-		)
+		assert.equal(await page.locator("[data-night]").evaluate((el) => getComputedStyle(el).colorScheme), "dark")
 		assert.equal(writes, previousWrites)
 		if (mobile) {
 			await dialog.waitFor({ state: "hidden" })
@@ -455,6 +479,7 @@ async function journey(browser, mobile) {
 			await button("Settings").waitFor({ state: "hidden" })
 		}
 		await page.locator("[data-density=compact] button").waitFor()
+		if (!mobile) assert.notEqual(await selectionColor(), lightSelection)
 		assert.equal(await article.evaluate((el) => getComputedStyle(el).fontSize), "21px")
 		assert.equal(await page.locator("[data-density] [data-testid=excerpt]").count(), 0)
 		await go("unread")

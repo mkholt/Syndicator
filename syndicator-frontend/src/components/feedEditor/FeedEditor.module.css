@@ -1,16 +1,12 @@
 .editor {
-	& :global(.ant-collapse-title) {
+	overflow-wrap: anywhere;
+
+	& .panelTitle {
 		min-width: 0;
 	}
 
-	& :global(.ant-typography) {
-		overflow-wrap: anywhere;
-	}
-
-	@media (width < 992px) {
-		& :global(.ant-collapse-extra) {
-			margin-inline-start: var(--space-8);
-		}
+	[data-wide="false"] & .feedActions {
+		margin-inline-start: var(--space-8);
 	}
 
 	& .summary {
@@ -26,7 +22,7 @@
 			white-space: nowrap;
 			text-overflow: ellipsis;
 
-			@media (width < 992px) {
+			[data-wide="false"] & {
 				flex-basis: calc(100% - var(--space-24));
 			}
 		}
@@ -51,7 +47,7 @@ span.selection {
 	}
 
 	& > img,
-	& > :global(.ant-avatar) {
+	& > .avatar {
 		width: var(--feed-icon-size);
 		height: var(--feed-icon-size);
 		font-size: var(--text-normal);
