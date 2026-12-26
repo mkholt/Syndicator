@@ -28,6 +28,7 @@ export const FeedEditor: React.FC = () => {
 	
 	return (
 		<PageLayout header={<PageHeader icon={<EditOutlined />} extras={<ImportExport />}>Edit feeds</PageHeader>}>
+			<FeedEditorButtons />
 			<Flex role="group" aria-label="Latest sync result" gap="small" wrap style={{ marginBottom: 12 }}>
 				{filters.map(option => (
 					<Button key={option} aria-pressed={filter === option} type={filter === option ? "primary" : "default"}
@@ -37,8 +38,7 @@ export const FeedEditor: React.FC = () => {
 					Show disabled feeds ({data.filter(f => f.disabled).length})
 				</Checkbox>
 			</Flex>
-			{items.length ? <Collapse items={items} /> : <Empty description="No matching feeds" />}
-			<FeedEditorButtons />
+			{items.length ? <Collapse className="feed-editor" items={items} /> : <Empty description="No matching feeds" />}
 		</PageLayout>
 	)
 }

@@ -2,7 +2,7 @@ import React from "react"
 import { Feed, FeedCreate, type BaseTag } from "models"
 import { FeedDeleteButton } from "./FeedDeleteButton"
 import { FeedIcon, FeedSyncButton, SyncStatus } from "components"
-import { Button, Checkbox, Form, type FormInstance, FormProps, Input, Select, type SelectProps, Space, Tag } from "antd"
+import { Button, Checkbox, Form, Grid, type FormInstance, FormProps, Input, Select, type SelectProps, Space, Tag } from "antd"
 import { useTags } from "hooks"
 import { SaveOutlined, UndoOutlined } from "@ant-design/icons"
 
@@ -38,9 +38,12 @@ export const FeedForm = (props: FeedFormProps) => {
 		label: t.name
 	})), [tags])
 
+	const wide = Grid.useBreakpoint().lg
+	const offset = wide ? { offset: 3, span: 16 } : undefined
 	const formProps: FormProps<FeedFormValues> = props.mode == "full" ? {
-		labelCol: { span: 3 },
-		wrapperCol: { span: 16 },
+		layout: wide ? "horizontal" : "vertical",
+		labelCol: wide ? { span: 3 } : undefined,
+		wrapperCol: wide ? { span: 16 } : undefined,
 		onFinish: v => props.onFinish(props.feed.id, v)
 	} : { layout: "vertical" }
 
@@ -60,7 +63,7 @@ export const FeedForm = (props: FeedFormProps) => {
 				</Form.Item>
 
 				{props.mode === "full" && (
-					<Form.Item name="disabled" valuePropName="checked" wrapperCol={{ offset: 3, span: 16 }}
+					<Form.Item name="disabled" valuePropName="checked" wrapperCol={offset}
 						extra="Hide this feed and stop automatic updates. Saved articles and tags are kept.">
 						<Checkbox>Disable feed</Checkbox>
 					</Form.Item>
@@ -73,14 +76,14 @@ export const FeedForm = (props: FeedFormProps) => {
 				) : (<></>)}
 
 				{props.mode === "full" ? (
-					<Form.Item wrapperCol={{ offset: 3, span: 16 }}>
+					<Form.Item wrapperCol={offset}>
 						<SyncStatus status={props.feed.status} />
 					</Form.Item>
 				) : (<></>)}
 
 				{props.mode === "full" ? (
-					<Form.Item wrapperCol={{ offset: 3, span: 16 }}>
-						<Space>
+					<Form.Item wrapperCol={offset}>
+						<Space wrap>
 							<Button type="primary" htmlType="submit" icon={<SaveOutlined />}>
 								Update
 							</Button>
