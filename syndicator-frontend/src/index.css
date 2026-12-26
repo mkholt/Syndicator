@@ -22,7 +22,7 @@ code {
 }
 .stories small { display: block; margin-top: .5em; opacity: .8; }
 .stories > button:is([aria-current=true], :hover) { background: #438aff30; box-shadow: inset 4px 0 #438aff; }
-.reader > article { flex: 1; max-width: 70ch; font-size: var(--text-size); line-height: 1.65; padding: 0 1rem 3rem; }
+.reader > article { flex: 1; font-size: var(--text-size); line-height: 1.65; padding: 0 1rem 3rem; }
 .reader img { max-width: 100%; height: auto; }
 .reader a:not(.ant-btn) { color: LinkText; text-decoration: underline; }
 :focus-visible { outline: 3px solid #438aff !important; outline-offset: -3px; }
