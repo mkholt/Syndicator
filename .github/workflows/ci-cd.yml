@@ -1,9 +1,31 @@
 name: Syndicator CI and CD
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 3 * * *'
 permissions:
   contents: read
 jobs:
+  nightly-check:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq '.[] | select(.prerelease and (.draft | not) and (.tag_name | test("^nightly-[0-9a-f]{40}$"))) | .tag_name' | sed -n '1p')
+          if [[ $previous != "nightly-$GITHUB_SHA" ]]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
   build:
+    needs: nightly-check
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.nightly-check.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -44,3 +66,31 @@ jobs:
           archive: false
           if-no-files-found: error
           overwrite: true
+      - name: Stage tested nightly files
+        if: github.event_name == 'schedule'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly
+          path: |
+            artifacts/syndicator-linux-x64.tar.gz
+            artifacts/syndicator.sh
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+  publish-nightly:
+    needs: build
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Publish nightly prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name nightly
+          gh release create "nightly-$GITHUB_SHA" syndicator-linux-x64.tar.gz syndicator.sh \
+            --target "$GITHUB_SHA" --prerelease --title "Nightly $(date -u +%F)" \
+            --notes "Built from $GITHUB_SHA."
