@@ -32,8 +32,7 @@ installer() {
     sudo env -u SUDO_USER PATH="$mock:$PATH" RUN="$run" ARCHIVE="$mock/test.zip" \
         ORIGIN="$origin" BRANCH="$branch" bash artifacts/syndicator.sh "$@"
 }
-installer 1 setup 11111111-1111-1111-1111-111111111111 \
-    22222222-2222-2222-2222-222222222222 33333333-3333-3333-3333-333333333333
+installer 1 setup https://reader.example.org
 installer 1 update
 installer 2 update
 [[ $(readlink /opt/syndicator/current) == /opt/syndicator/releases/2-123 ]]
@@ -42,7 +41,6 @@ installer 2 backup
 # the snapshot and the prior service, rather than just changing the symlink.
 mkdir -p "$mock/bad/wwwroot"
 echo test > "$mock/bad/wwwroot/index.html"
-echo test > "$mock/bad/wwwroot/redirect.html"
 cat > "$mock/bad/Syndicator.Backend" <<'BAD'
 #!/usr/bin/env bash
 echo broken > /var/lib/syndicator/syndicator.db

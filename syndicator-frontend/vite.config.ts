@@ -7,7 +7,6 @@ export default defineConfig(({ mode }) => {
 	return {
 		plugins: [react()],
 		resolve: { tsconfigPaths: true },
-		build: { rolldownOptions: { input: ["index.html", "redirect.html"] } },
 		css: { modules: { localsConvention: "camelCaseOnly" } },
 		server: {
 			port: 3000,

@@ -6,6 +6,10 @@ namespace Syndicator.Data
 {
     public sealed class SyndicatorContext : DbContext
     {
+        public DbSet<Account> Accounts => Set<Account>();
+        public DbSet<ExternalIdentity> ExternalIdentities => Set<ExternalIdentity>();
+        public DbSet<Invitation> Invitations => Set<Invitation>();
+
         public DbSet<Feed> Feeds { get; set; }
 
         public DbSet<FeedStatus> FeedStatuses { get; set; }
@@ -22,6 +26,15 @@ namespace Syndicator.Data
             IGetClaimsProvider userData) : base(options)
         {
             UserId = userData.UserId;
+        }
+
+        // OIDC callbacks run before a reader principal exists. Never allow reader writes here.
+        public Task<int> SaveAccountsAsync()
+        {
+            if (ChangeTracker.Entries().Any(e => e.State is not EntityState.Unchanged
+                && e.Entity is not (Account or ExternalIdentity or Invitation)))
+                throw new InvalidOperationException("Expected only account changes");
+            return base.SaveChangesAsync(true);
         }
 
         //I only have to override these two version of SaveChanges, as the other two versions call these
@@ -43,6 +56,8 @@ namespace Syndicator.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<ExternalIdentity>().HasIndex(x => new { x.Issuer, x.Subject }).IsUnique();
+            modelBuilder.Entity<Account>().Property(x => x.Status).HasConversion<string>();
             modelBuilder.Entity<Item>().HasIndex(x => new { x.FeedId, x.UniqueId }).IsUnique();
             modelBuilder.Entity<Feed>().HasIndex(x => new { x.Disabled, x.NextCheckUtc });
             // Include the owner in UPDATE/DELETE predicates, even for detached rows.

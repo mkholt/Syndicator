@@ -8,6 +8,7 @@ These plans describe proposed work, not shipped functionality. The starting poin
 | 2 | [Make synchronization reliable](02-synchronization.md) | Scheduled and manual refreshes can overlap safely without duplicate items or lost reading state. |
 | 3 | [Complete the reader](03-reader.md) | A user can migrate subscriptions, organize them, search and read a large backlog on desktop and mobile. |
 | 4 | [Optimize from evidence](04-operations.md) | Feed health is visible and measured improvements justify their operating cost. |
+| 5 | [Passkey-based local accounts](05-passkeys.md) | A fresh installation supports passwordless accounts without an external provider. |
 
 ## How to use the plans
 
@@ -17,7 +18,7 @@ Treat each numbered section as a candidate change set. Work in order unless a pl
 
 | Decision | Working assumption | Revisit when |
 | --- | --- | --- |
-| Personal reader or hosted service? | Keep the existing per-user data model and Entra sign-in. Test with two owners even for a personal deployment. | Before sharing feed content or changing identity providers. |
+| Personal reader or hosted service? | Keep local account ownership independent of OIDC login methods. Test with two owners even for a personal deployment. | Before sharing feed content or changing identity providers. |
 | Is the API always running? | The hosted worker requires one always-on API instance. Use persistent storage for the SQLite file. | Hosting changes, scale-to-zero, or additional replicas. |
 | How long should articles be kept? | Retain articles by default; never silently discard unread or starred items. | Phase 4 provides evidence of storage pressure and the owner approves a policy. |
 | How are API types shared? | Make TypeGen reproducible first. Evaluate a generated OpenAPI client separately. | A small trial demonstrates contract parity and removes maintenance work. |

@@ -1,15 +1,13 @@
 import logo from "assets/logo.svg"
 import React from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { useIsAuthenticated, useMsal } from '@azure/msal-react'
-import { Navigation, SignInPage } from 'components'
+import { AccountSettings } from './AccountSettings'
+import { Navigation } from 'components'
 import { Button, ConfigProvider, Divider, Drawer, Grid, Layout as AntLayout, Modal, Segmented, Tooltip, Typography, theme } from 'antd'
-import { LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons'
+import { MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons'
 import useLocalStorageState from 'use-local-storage-state'
 
 export const Layout = () => {
-	const signedIn = useIsAuthenticated()
-	const {instance} = useMsal()
 	const [mode, setMode] = useLocalStorageState('theme', {defaultValue: 'system'})
 	const [size, setSize] = useLocalStorageState('textSize', {defaultValue: 18})
 	const [density, setDensity] = useLocalStorageState('listDensity', {defaultValue: 'comfortable'})
@@ -26,7 +24,6 @@ export const Layout = () => {
 		return () => media.removeEventListener('change', update)
 	}, [media])
 	React.useEffect(() => setOpen(false), [location])
-	if (!signedIn) return <SignInPage />
 	const night = mode === 'dark' || (mode === 'system' && dark)
 	const compact = wide && collapsed
 	const toggleLabel = compact ? 'Expand sidebar' : 'Collapse sidebar'
@@ -70,7 +67,7 @@ export const Layout = () => {
 				options={[{label: 'Comfortable', value: 'comfortable'}, {label: 'Compact', value: 'compact'}]} />
 			<Divider />
 			<Typography.Title level={5}>Account</Typography.Title>
-			<Button icon={<LogoutOutlined />} onClick={() => instance.logoutRedirect()}>Sign out</Button>
+			<AccountSettings />
 		</Modal>
 	</ConfigProvider>
 }

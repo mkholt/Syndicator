@@ -19,7 +19,7 @@ usage() {
     echo "Source: $repository ($branch)"
     cat <<'HELP'
 Usage (as root):
-  syndicator.sh setup TENANT_ID API_CLIENT_ID SPA_CLIENT_ID
+  syndicator.sh setup HTTPS_ORIGIN
   syndicator.sh update     Install the latest successful build
   syndicator.sh backup     Stop briefly and snapshot the SQLite directory
   syndicator.sh status     Show the active release and service status
@@ -40,10 +40,7 @@ github() {
 }
 
 setup() {
-    [[ $# == 3 ]] || fail 'Expected three registration IDs (see --help).'
-    for id in "$@"; do
-        [[ $id =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]] || fail 'Expected a GUID for each registration ID.'
-    done
+    [[ $# == 1 && $1 =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ ]] || fail "Expected HTTPS origin, e.g. https://reader.example.org"
     [[ ! -e $etc/environment && ! -e $base/current ]] || fail 'Already configured. Use update, or edit /etc/syndicator/environment and restart.'
     [[ ! -e /etc/systemd/system/$unit ]] || fail "Refusing to overwrite an existing $unit."
     if ! id syndicator >/dev/null 2>&1; then
@@ -53,11 +50,12 @@ setup() {
     install -d -m 0700 "$etc" "$backups"
     install -d -m 0750 -o syndicator -g syndicator "$data"
     cat > "$etc/environment" <<CONFIG
-AzureAd__TenantId=$1
-AzureAd__ClientId=$2
-Spa__ClientId=$3
+Authentication__PublicOrigin=$1
+Authentication__KeyDirectory=$data/keys
+# Configure Authentication__Providers and Authentication__SetupCode before sign-in.
 FeedSync__Enabled=true
 CONFIG
+    chmod 0600 "$etc/environment"
     cat > "/etc/systemd/system/$unit" <<UNIT
 [Unit]
 Description=Syndicator reader and feed worker
@@ -111,7 +109,7 @@ fetch_release() {
     echo "${digest#sha256:}  $tmp/artifact.zip" | sha256sum --check --status || fail 'Artifact checksum mismatch.'
     mkdir "$tmp/app"
     unzip -p "$tmp/artifact.zip" "$package.tar.gz" | tar --no-same-owner -xzf - -C "$tmp/app"
-    [[ -x $tmp/app/$app && -s $tmp/app/wwwroot/index.html && -s $tmp/app/wwwroot/redirect.html ]] || fail 'Incomplete release.'
+    [[ -x $tmp/app/$app && -s $tmp/app/wwwroot/index.html ]] || fail 'Incomplete release.'
     chmod 0755 "$tmp/app"
     mv "$tmp/app" "$release"
     staged=1

@@ -1,48 +1,13 @@
-import { AccountInfo, Configuration, IPublicClientApplication } from "@azure/msal-browser"
+import {createContext} from 'react'
 
-// CD artifacts are tenant-neutral. Only public registration IDs come from the API.
-async function clientConfig(): Promise<{ clientId: string; tenantId: string; scope: string }> {
-	if (import.meta.env.MODE !== "production") {
-		return {
-			clientId: import.meta.env.VITE_CLIENT_ID,
-			tenantId: import.meta.env.VITE_TENANT_ID,
-			scope: import.meta.env.VITE_API_SCOPE
-		}
-	}
-	const response = await fetch("/api/client-config", { cache: "no-store" })
-	if (!response.ok) throw new Error("Could not load sign-in configuration")
-	return response.json()
+export interface Session {
+	csrf: string
+	userId?: string
+	name?: string
+	administrator: boolean
+	registrationMode?: 'InviteOnly' | 'Open' | 'Disabled' | 'ApprovalRequired'
+	providers: {id: string, name: string}[]
+	identities: {id: string, provider: string}[]
 }
 
-const config = await clientConfig()
-
-export const msalConfig: Configuration = {
-	auth: {
-		clientId: config.clientId,
-		authority: `https://login.microsoftonline.com/${config.tenantId}`,
-		redirectUri: `${window.location.origin}/redirect.html`
-	},
-	cache: {
-		cacheLocation: "sessionStorage"
-	}
-}
-
-export const loginRequest = {
-	scopes: [config.scope]
-}
-
-export const getToken = async (instance: IPublicClientApplication, account: AccountInfo) => {
-	const request = {
-		...loginRequest,
-		account
-	}
-
-	try {
-		const response = await instance.acquireTokenSilent(request)
-		return response.accessToken
-	} catch (e) {
-		console.error(e)
-		await instance.acquireTokenRedirect(request)
-		return undefined
-	}
-}
+export const SessionContext = createContext<Session>({csrf: '', administrator: false, providers: [], identities: []})

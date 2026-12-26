@@ -1,27 +1,25 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Identity.Web;
-using Microsoft.OpenApi.Models;
 using Syndicator.Backend;
 using Syndicator.Data;
 using Syndicator.Services.Security;
 using System.Reflection;
+using System.Security.Claims;
 using System.Text.Json.Serialization;
 
 var migrate = args is ["--migrate"];
 var builder = WebApplication.CreateBuilder(migrate ? [] : args);
 
-// Add services to the container.
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
+var login = builder.Services.AddReaderAuthentication(builder.Configuration);
 
-// Adding authorization policies that enforce authorization using Azure AD roles.
+// Adding authorization policies that enforce authorization using local roles.
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(AuthorizationPolicies.AdministratorRequired, policy => policy.RequireRole(AppRole.Administrators));
     options.AddPolicy(AuthorizationPolicies.UserRequired, policy => policy.RequireRole(AppRole.User));
 });
 
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddControllers().AddJsonOptions(o =>
 {
     o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
@@ -33,32 +31,6 @@ builder.Services.AddSwaggerGen(options =>
 {
     var xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
     options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, xmlFilename));
-
-    options.AddSecurityDefinition("Bearer", new()
-    {
-        Name = "Authorization",
-        Description = "Enter the Bearer Authorization string as following: `Bearer Generated-JWT-Token`",
-        In = ParameterLocation.Header,
-        Type = SecuritySchemeType.ApiKey,
-        Scheme = "Bearer"
-    });
-
-    options.AddSecurityRequirement(new OpenApiSecurityRequirement()
-    {
-        {
-            new OpenApiSecurityScheme()
-            {
-                Name = "Bearer",
-                In = ParameterLocation.Header,
-                Reference = new()
-                {
-                    Id = "Bearer",
-                    Type = ReferenceType.SecurityScheme
-                }
-            },
-            new List<string>()
-        }
-    });
 });
 
 builder.Services.AddDbContext<SyndicatorContext>(options =>
@@ -86,8 +58,43 @@ if (app.Environment.IsDevelopment())
 
 // Production listens on loopback behind a TLS-terminating reverse proxy.
 app.UseStaticFiles();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+        // Canonical external origin for redirects behind the local TLS proxy.
+        if (login.PublicOrigin is { } origin)
+        {
+            context.Request.Scheme = origin.Scheme;
+            context.Request.Host = HostString.FromUriComponent(origin);
+        }
+    }
+    await next();
+});
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    // A second tab may have switched accounts while this tab still has cached reader data.
+    if (request.Headers.TryGetValue("X-Reader", out var reader) && reader != context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value)
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+    if (request.Path.StartsWithSegments("/api") && request.Method is not ("GET" or "HEAD" or "OPTIONS"))
+    {
+        var csrf = context.RequestServices.GetRequiredService<IAntiforgery>();
+        if (!await csrf.IsRequestValidAsync(context))
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+    }
+    await next();
+});
 
 app.MapControllers();
 app.MapGet("/healthz", async (SyndicatorContext db, CancellationToken token) =>
@@ -96,13 +103,10 @@ app.MapGet("/healthz", async (SyndicatorContext db, CancellationToken token) =>
     await db.FeedStatuses.Select(f => f.FeedId).Take(1).ToListAsync(token);
     return Results.Text("ready");
 });
-app.MapGet("/api/client-config", (IConfiguration config) => new
-{
-    tenantId = config["AzureAd:TenantId"],
-    clientId = config["Spa:ClientId"],
-    scope = $"api://{config["AzureAd:ClientId"]}/{config["AzureAd:Scopes"]}"
-});
+app.MapReaderAuthentication(login);
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+public partial class Program;

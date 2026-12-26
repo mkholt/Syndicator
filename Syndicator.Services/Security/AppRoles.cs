@@ -1,12 +1,12 @@
 ﻿namespace Syndicator.Services.Security
 {
     /// <summary>
-    /// Contains a list of all the Azure AD app roles this app depends on and works with.
+    /// Local Syndicator roles.
     /// </summary>
     public static class AppRole
     {
         /// <summary>
-        /// Administrators can edit all feeds / items
+        /// Administrators manage access, not other readers’ feeds.
         /// </summary>
         public const string Administrators = "Administrators";
 

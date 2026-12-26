@@ -8,7 +8,6 @@ trap 'rm -rf "$stage"' EXIT
 dotnet publish syndicator-backend -c Release -r linux-x64 --self-contained true -o "$stage"
 cp -R syndicator-frontend/dist "$stage/wwwroot"
 test -s "$stage/wwwroot/index.html"
-test -s "$stage/wwwroot/redirect.html"
 chmod 0755 "$stage"
 tar -C "$stage" -czf artifacts/syndicator-linux-x64.tar.gz .
 
