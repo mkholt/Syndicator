@@ -172,6 +172,9 @@ namespace Syndicator.Data.Migrations
                     b.Property<string>("ValidatorTarget")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("WebhookKeyHash")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("FeedId");
 
                     b.HasIndex("Disabled", "NextCheckUtc");

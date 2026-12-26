@@ -4,6 +4,7 @@ namespace Syndicator.Data.Models
 {
     public class Feed : FeedBase
     {       
+        public string? WebhookKeyHash { get; set; }
         public string? ValidatorTarget { get; set; }
         public string? ETag { get; set; }
         public DateTimeOffset? LastModified { get; set; }

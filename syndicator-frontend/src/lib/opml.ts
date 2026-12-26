@@ -55,11 +55,12 @@ export function exportOpml(feeds: {name: string, url: string | null, tags: strin
 		return node
 	}
 	for (const feed of feeds) {
+		if (feed.url === null) continue
 		for (const tag of feed.tags.length ? feed.tags : ['']) {
 			if (tag && !folders.has(tag)) folders.set(tag, outline(body, tag))
 			const node = outline(folders.get(tag) ?? body, feed.name)
 			node.setAttribute('type', 'rss')
-			node.setAttribute('xmlUrl', feed.url ?? '')
+			node.setAttribute('xmlUrl', feed.url)
 		}
 	}
 	return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(doc)

@@ -113,6 +113,98 @@ public sealed class AuthenticationTests : IDisposable
     }
 
     [Fact]
+    public async Task SecretUrlsDefaultToHeaderlessDeliveryAndCanSwitchModes()
+    {
+        using var owner = Client();
+        using var sender = Client();
+        Assert.Equal("/", await Login(owner, "Google", "one", Setup));
+        var create = await owner.PostAsJsonAsync("/api/webhooks", new { name = "Alerts" });
+        create.EnsureSuccessStatusCode();
+        var issued = await create.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(issued.GetProperty("secretUrl").GetBoolean());
+        var id = issued.GetProperty("id").GetInt32();
+        var key = issued.GetProperty("key").GetString()!;
+        var path = $"/api/webhooks/{id}";
+        var url = $"{path}/{key}";
+        var message = new { text = "Alert" };
+        Assert.Equal(HttpStatusCode.NoContent, (await sender.PostAsJsonAsync(url, message)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sender.PostAsJsonAsync(path + "/" + new string('0', 64), message)).StatusCode);
+        Assert.DoesNotContain(key, await owner.GetStringAsync("/api/feeds"));
+        sender.DefaultRequestHeaders.Authorization = new("Bearer", key);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sender.PostAsJsonAsync(path, message)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sender.PostAsJsonAsync(url, message)).StatusCode);
+        sender.DefaultRequestHeaders.Authorization = null;
+        var rotate = await owner.PostAsJsonAsync(path + "/rotate", new { secretUrl = false });
+        rotate.EnsureSuccessStatusCode();
+        var replacement = await rotate.Content.ReadFromJsonAsync<JsonElement>();
+        var newKey = replacement.GetProperty("key").GetString();
+        Assert.False(replacement.GetProperty("secretUrl").GetBoolean());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sender.PostAsJsonAsync(url, message)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sender.PostAsJsonAsync($"{path}/{newKey}", message)).StatusCode);
+        sender.DefaultRequestHeaders.Authorization = new("Bearer", newKey);
+        Assert.Equal(HttpStatusCode.NoContent, (await sender.PostAsJsonAsync(path, message)).StatusCode);
+        var page = await owner.GetFromJsonAsync<JsonElement>($"/api/feeds/{id}/items");
+        Assert.Equal(2, page.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task WebhookDeliveryIsWriteOnlyAndScopedToAnActiveOwner()
+    {
+        using var admin = Client();
+        using var owner = Client();
+        using var sender = Client();
+        Assert.Equal("/", await Login(admin, "Google", "one", Setup));
+        var invite = await admin.PostAsync("/api/auth/admin/invitations", null);
+        var code = (await invite.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString()!;
+        Assert.Equal("/", await Login(owner, "Google", "two", code));
+        owner.DefaultRequestHeaders.Remove("X-CSRF");
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/webhooks", new { name = "Builds" })).StatusCode);
+        await Session(owner);
+        var create = await owner.PostAsJsonAsync("/api/webhooks", new { name = "Builds", secretUrl = false });
+        create.EnsureSuccessStatusCode();
+        var issued = await create.Content.ReadFromJsonAsync<JsonElement>();
+        var id = issued.GetProperty("id").GetInt32();
+        var key = issued.GetProperty("key").GetString();
+        var path = $"/api/webhooks/{id}";
+        var plain = new { title = "Build", text = "Passed" };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await owner.PostAsJsonAsync(path, plain)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync(path + "/rotate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.PutAsync($"/api/sync/feed/{id}", null)).StatusCode);
+        Assert.Equal("[]", await (await owner.PutAsync("/api/sync", null)).Content.ReadAsStringAsync());
+        sender.DefaultRequestHeaders.Authorization = new("Bearer", key);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sender.GetAsync("/api/feeds")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await sender.PostAsJsonAsync(path, new { type = "AdaptiveCard" })).StatusCode);
+        var card = new
+        {
+            type = "AdaptiveCard",
+            body = new object[] {
+                new { type = "TextBlock", text = "<img src=x>", weight = "Bolder" },
+                new { type = "FactSet", facts = new[] { new { title = "Build", value = "A&B" } } },
+                new { type = "Image", url = "https://example.org/tracker" }
+            }
+        };
+        var wrapped = new { type = "message", attachments = new[] { new { content = card } } };
+        Assert.Equal(HttpStatusCode.NoContent, (await sender.PostAsJsonAsync(path, wrapped)).StatusCode);
+        var page = await owner.GetFromJsonAsync<JsonElement>($"/api/feeds/{id}/items");
+        var item = Assert.Single(page.GetProperty("items").EnumerateArray());
+        Assert.True(item.GetProperty("unread").GetBoolean());
+        Assert.Equal("<p><strong>&lt;img src=x&gt;</strong></p><p><strong>Build</strong> A&amp;B</p>", item.GetProperty("content").GetString());
+        Assert.Empty((await admin.GetFromJsonAsync<JsonElement>("/api/items")).GetProperty("items").EnumerateArray());
+        var feeds = await owner.GetStringAsync("/api/feeds");
+        Assert.DoesNotContain(key!, feeds);
+        Assert.Equal(JsonValueKind.Null, JsonSerializer.Deserialize<JsonElement>(feeds)[0].GetProperty("url").ValueKind);
+        var rotate = await owner.PostAsync(path + "/rotate", null);
+        rotate.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sender.PostAsJsonAsync(path, plain)).StatusCode);
+        sender.DefaultRequestHeaders.Authorization = new("Bearer", (await rotate.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("key").GetString());
+        Assert.Equal(HttpStatusCode.NoContent, (await sender.PostAsJsonAsync(path, plain)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await sender.PostAsJsonAsync(path, card)).StatusCode);
+        var account = (await Session(owner)).GetProperty("userId").GetString();
+        (await admin.PutAsync($"/api/auth/admin/accounts/{account}/suspend", null)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sender.PostAsJsonAsync(path, plain)).StatusCode);
+    }
+
+    [Fact]
     public async Task ChallengesAreBrowserAndProviderBoundAndSingleUse()
     {
         using var client = Client();

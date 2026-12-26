@@ -11,6 +11,6 @@ export const FeedHeader: React.FC<FeedHeaderProps> = ({ feed }) => (
 	<Space>
 		<FeedIcon feed={feed} />
 		{feed.name}
-		<SyncStatus status={feed.status} compact />
+		{feed.url === null ? <small>Webhook</small> : <SyncStatus status={feed.status} compact />}
 	</Space>
 )

@@ -1,3 +1,4 @@
+import { WebhookButton } from "./WebhookButton"
 import React from "react"
 import { Feed, FeedCreate, type BaseTag } from "models"
 import { FeedDeleteButton } from "./FeedDeleteButton"
@@ -48,25 +49,26 @@ export const FeedForm = (props: FeedFormProps) => {
 					<Input />
 				</Form.Item>
 
-				<Form.Item name="url" label="URL" rules={[{ required: true, message: "Please enter feed URL" }, { type: "url" }]}>
-					<Input />
-				</Form.Item>
+				{feed?.url === null ? (
+					<Form.Item label="Webhook"><WebhookButton feedId={feed.id} /></Form.Item>
+				) : (
+					<Form.Item name="url" label="URL" rules={[{ required: true, message: "Please enter feed URL" }, { type: "url" }]}>
+						<Input />
+					</Form.Item>
+				)}
 
 				<Form.Item name="tags" label="Tags">
 					<Select mode="tags" options={tagOptions} tagRender={onRenderTag(tags ?? [])} />
 				</Form.Item>
 
-				{props.mode === "full" ? (
+				{props.mode === "full" && props.feed.url !== null && <>
 					<Form.Item label="Icon">
 						<FeedIcon feed={props.feed} iconSize={32} />
 					</Form.Item>
-				) : (<></>)}
-
-				{props.mode === "full" ? (
 					<Form.Item wrapperCol={{ offset: 3, span: 16 }}>
 						<SyncStatus status={props.feed.status} />
 					</Form.Item>
-				) : (<></>)}
+				</>}
 
 				{props.mode === "full" ? (
 					<Form.Item wrapperCol={{ offset: 3, span: 16 }}>

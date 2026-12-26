@@ -10,6 +10,9 @@ using System.Text.Json.Serialization;
 var migrate = args is ["--migrate"];
 var builder = WebApplication.CreateBuilder(migrate ? [] : args);
 
+// Hosting diagnostics can log the original URL before any middleware can redact it.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.None);
+
 var login = builder.Services.AddReaderAuthentication(builder.Configuration);
 
 // Adding authorization policies that enforce authorization using local roles.
@@ -49,6 +52,9 @@ if (migrate)
     return;
 }
 
+app.Use(WebhooksController.StripSecret);
+app.UseRouting();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -84,7 +90,8 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;
     }
-    if (request.Path.StartsWithSegments("/api") && request.Method is not ("GET" or "HEAD" or "OPTIONS"))
+    if (request.Path.StartsWithSegments("/api") && request.Method is not ("GET" or "HEAD" or "OPTIONS")
+        && context.GetEndpoint()?.Metadata.GetMetadata<WebhookDeliveryAttribute>() == null)
     {
         var csrf = context.RequestServices.GetRequiredService<IAntiforgery>();
         if (!await csrf.IsRequestValidAsync(context))

@@ -9,7 +9,7 @@ namespace Syndicator.Backend.Extensions
         {
             Id = f.FeedId,
             Name = f.Name,
-            Url = f.URL,
+            Url = f.URL == "" ? null : f.URL,
             HasIcon = f.HasIcon,
             ItemCount = f.ItemCount,
             StarredCount = f.Starred,

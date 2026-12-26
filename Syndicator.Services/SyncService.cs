@@ -31,6 +31,7 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
 {
     public static IQueryable<Feed> Available(IQueryable<Feed> feeds, DateTime now, bool automatic)
     {
+        feeds = feeds.Where(f => f.WebhookKeyHash == null);
         if (automatic)
             feeds = feeds.Where(f => !f.Disabled && (f.NextCheckUtc == null || f.NextCheckUtc <= now));
         return feeds.Where(f => (f.RetryAfterUtc == null || f.RetryAfterUtc <= now)

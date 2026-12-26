@@ -88,7 +88,7 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
     public async Task<ActionResult<Feed>> CreateFeed([FromBody] FeedCreate newFeed)
     {
         if (newFeed.Name is null) return BadRequest("Missing feed name");
-        if (newFeed.Url is null) return BadRequest("Missing feed URL");
+        if (string.IsNullOrWhiteSpace(newFeed.Url)) return BadRequest("Missing feed URL");
 
         var feedEntity = new Data.Models.Feed
         {
@@ -139,6 +139,7 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
         if (!string.IsNullOrWhiteSpace(feedDiff.Name) && feed.Name != feedDiff.Name)
             feed.Name = feedDiff.Name;
 
+        if (feed.WebhookKeyHash != null && !string.IsNullOrWhiteSpace(feedDiff.Url)) return BadRequest();
         if (!string.IsNullOrWhiteSpace(feedDiff.Url) && feed.URL != feedDiff.Url)
             feed.URL = feedDiff.Url;
 
