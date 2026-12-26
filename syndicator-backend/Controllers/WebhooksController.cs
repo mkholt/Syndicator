@@ -21,7 +21,7 @@ internal sealed class WebhookDeliveryAttribute : Attribute;
 [ApiController]
 [Route("api/webhooks")]
 [Authorize(Policy = AuthorizationPolicies.UserRequired)]
-public sealed class WebhooksController(SyndicatorContext db, IServiceScopeFactory scopes, TimeProvider clock) : ControllerBase
+public sealed class WebhooksController(SyndicatorContext db, IServiceScopeFactory scopes, TimeProvider clock, ReaderEvents events) : ControllerBase
 {
     private const int KeyBytes = 32;
     private const string Prefix = "Bearer ";
@@ -111,13 +111,14 @@ public sealed class WebhooksController(SyndicatorContext db, IServiceScopeFactor
             writer.Accounts.Any(a => a.Id == f.OwnedBy && a.Status == AccountStatus.Active), token))
             return Unauthorized();
         var now = clock.GetUtcNow().UtcDateTime;
-        writer.Items.Add(new Item
+        var item = writer.Items.Add(new Item
         {
             FeedId = id, UniqueId = Guid.NewGuid().ToString(), Unread = true,
             Datetime = now, UpdateTime = now, Title = message.Title, Content = message.Html
         });
         await writer.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
+        events.Publish(owner, new Arrivals(item.Entity.ItemId, 1));
         return NoContent();
     }
 }

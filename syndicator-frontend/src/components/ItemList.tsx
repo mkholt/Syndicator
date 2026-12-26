@@ -12,13 +12,14 @@ import { FeedItem, ItemActions } from 'components'
 import { Story } from './Story'
 
 type Props = {
+	openArticle?: boolean
 	items: Item[], marks: Mark[], feeds?: Feed[], empty: React.ReactNode, footer: React.ReactNode,
 	nextPage?: () => Promise<number | undefined>
 }
 
-export function ItemList({items, marks, feeds, empty, footer, nextPage}: Props) {
+export function ItemList({openArticle, items, marks, feeds, empty, footer, nextPage}: Props) {
 	const [chosen, choose] = React.useState(items[0]?.itemId)
-	const [reading, setReading] = React.useState(false)
+	const [reading, setReading] = React.useState(!!openArticle)
 	const {shortcutsEnabled: enabled} = useOutletContext<{shortcutsEnabled: boolean}>()
 	const [density] = useLocalStorageState('listDensity', {defaultValue: 'comfortable'})
 	const byId = React.useMemo(() => new Map(feeds?.map(f => [f.id, f])), [feeds])

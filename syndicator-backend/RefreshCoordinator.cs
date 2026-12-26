@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Syndicator.Models.DTO;
 using Microsoft.EntityFrameworkCore;
 using Syndicator.Data;
@@ -6,7 +7,7 @@ using Syndicator.Services;
 namespace Syndicator.Backend;
 
 public sealed class RefreshCoordinator(IServiceScopeFactory scopes, FeedSchedule schedule, TimeProvider clock,
-    ILogger<RefreshCoordinator> log)
+    ILogger<RefreshCoordinator> log, ReaderEvents events)
 {
     private readonly SemaphoreSlim slots = new(schedule.Concurrency);
 
@@ -15,14 +16,25 @@ public sealed class RefreshCoordinator(IServiceScopeFactory scopes, FeedSchedule
     {
         var keys = feeds.ToArray();
         var results = new SyncStatus[keys.Length];
-        await Parallel.ForEachAsync(Enumerable.Range(0, keys.Length), new ParallelOptions
+        // A manual sync-all or worker cycle may span many feeds and readers. Notify each
+        // reader once, including already committed arrivals if the batch is cancelled.
+        var batch = new ConcurrentDictionary<string, Arrivals>();
+        try
         {
-            MaxDegreeOfParallelism = schedule.Concurrency, CancellationToken = token
-        }, async (i, ct) => results[i] = await Run(keys[i].Owner, keys[i].Id, automatic, options, ct));
+            await Parallel.ForEachAsync(Enumerable.Range(0, keys.Length), new ParallelOptions
+            {
+                MaxDegreeOfParallelism = schedule.Concurrency, CancellationToken = token
+            }, async (i, ct) => results[i] = await Run(keys[i].Owner, keys[i].Id, automatic, options, ct, batch));
+        }
+        finally
+        {
+            foreach (var (owner, arrivals) in batch) events.Publish(owner, arrivals);
+        }
         return results;
     }
 
-    internal async Task<SyncStatus> Run(string owner, int id, bool automatic, SyncOptions? options, CancellationToken token)
+    internal async Task<SyncStatus> Run(string owner, int id, bool automatic, SyncOptions? options, CancellationToken token,
+        ConcurrentDictionary<string, Arrivals>? batch = null)
     {
         var started = clock.GetTimestamp();
         var acquired = false;
@@ -42,7 +54,15 @@ public sealed class RefreshCoordinator(IServiceScopeFactory scopes, FeedSchedule
             }
             await slots.WaitAsync(token);
             acquired = true;
-            return result = await Execute(owner, id, automatic, options, token);
+            var refreshed = await Execute(owner, id, automatic, options, token);
+            result = refreshed.Status;
+            if (refreshed.NewItemId is int itemId && result.ItemCount is > 0)
+            {
+                var arrivals = new Arrivals(itemId, result.ItemCount.Value);
+                if (batch == null) events.Publish(owner, arrivals);
+                else batch.AddOrUpdate(owner, arrivals, (_, previous) => previous.Merge(arrivals));
+            }
+            return result;
         }
         catch (Exception) when (!token.IsCancellationRequested)
         {
@@ -58,7 +78,7 @@ public sealed class RefreshCoordinator(IServiceScopeFactory scopes, FeedSchedule
         }
     }
 
-    private async Task<SyncStatus> Execute(string owner, int id, bool automatic, SyncOptions? options, CancellationToken token)
+    private async Task<(SyncStatus Status, int? NewItemId)> Execute(string owner, int id, bool automatic, SyncOptions? options, CancellationToken token)
     {
         var claim = Guid.NewGuid();
         try
@@ -69,7 +89,7 @@ public sealed class RefreshCoordinator(IServiceScopeFactory scopes, FeedSchedule
         catch (Exception error) when (!token.IsCancellationRequested)
         {
             await using var clean = OwnerScope(owner);
-            return await clean.ServiceProvider.GetRequiredService<SyncService>().RecordFailure(id, claim, error, token);
+            return (await clean.ServiceProvider.GetRequiredService<SyncService>().RecordFailure(id, claim, error, token), null);
         }
     }
 

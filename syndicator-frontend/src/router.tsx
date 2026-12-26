@@ -7,7 +7,7 @@ export const routes: RouteObject[] = [
 	{
 		element: <Layout />,
 		children: [
-			{ path: "articles", element: <AllItems /> },
+			{ path: "articles/:itemId?", element: <AllItems /> },
 			{
 				path: "/",
 				loader: () => redirect("/unread")

@@ -16,6 +16,7 @@ public static class ServiceRegistration
             services.AddHostedService<FeedSyncWorker>();
         services.AddSingleton(schedule);
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ReaderEvents>();
         services.AddSingleton<RefreshCoordinator>();
         services.AddScoped<FeedHttp>();
         services.AddScoped<FeedParser>();

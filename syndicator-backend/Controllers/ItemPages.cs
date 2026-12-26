@@ -21,7 +21,7 @@ internal static class ItemPages
     }
 
     public static async Task<ActionResult<ItemPage>> Read(SyndicatorContext db, ItemFilter? filter,
-        int limit, string? cursor, string? search, int? feedId = null, int? tagId = null)
+        int limit, string? cursor, string? search, int? feedId = null, int? tagId = null, int? startAt = null)
     {
         if (limit < 1) return new BadRequestObjectResult("Expected a positive limit");
         limit = Math.Min(100, limit);
@@ -49,6 +49,13 @@ internal static class ItemPages
                 return new BadRequestObjectResult("Invalid cursor");
             var date = new DateTime(ticks);
             query = query.Where(i => i.Datetime > date || (i.Datetime == date && i.ItemId > id));
+        }
+        else if (startAt is int anchor)
+        {
+            // A notification may refer to an article far beyond the first loaded page.
+            var date = await query.Where(i => i.ItemId == anchor).Select(i => (DateTime?)i.Datetime).SingleOrDefaultAsync();
+            if (date == null) return new ItemPage([], null);
+            query = query.Where(i => i.Datetime > date || (i.Datetime == date && i.ItemId >= anchor));
         }
         var rows = await query.OrderBy(i => i.Datetime).ThenBy(i => i.ItemId)
             .Take(limit + 1).Select(Converters.ItemToDto()).ToListAsync();

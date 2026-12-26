@@ -83,12 +83,11 @@ function feedItems(status: QueryStatus, feeds: Feed[]|undefined) {
 
 	return (feeds ?? []).map<MenuItem>(f => ({
 		key: `/feed/${f.id}`,
-		icon: (
-			<Badge count={f.unreadCount} dot>
-				<FeedIcon feed={f} />
-			</Badge>
-		),
-		label: <Link to={`/feed/${f.id}`}>{f.name}</Link>
+		icon: <FeedIcon feed={f} />,
+		label: <Link to={`/feed/${f.id}`} style={{display: 'flex', alignItems: 'center', gap: 6}}>
+			<span style={{overflow: 'hidden', textOverflow: 'ellipsis'}}>{f.name}</span>
+			<Badge count={f.unreadCount} size="small" />
+		</Link>
 	})).concat([
 		{
 			type: "divider"

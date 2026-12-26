@@ -40,7 +40,12 @@ public sealed class AuthenticationTests : IDisposable
             builder.UseSetting("Authentication:Microsoft:ClientId", Spa);
             builder.UseSetting("Authentication:Microsoft:ApiClientId", Api);
             builder.UseSetting("Authentication:Microsoft:TenantId", Tenant);
-            builder.ConfigureServices(s => s.AddSingleton<ISigningKeys>(new FixtureKeys(rsa)));
+            builder.ConfigureServices(s =>
+            {
+                s.AddSingleton<ISigningKeys>(new FixtureKeys(rsa));
+                s.AddHttpClient("feeds").ConfigurePrimaryHttpMessageHandler(() => new DatabaseTests.FixtureHandler());
+                s.AddSingleton<FeedSyncWorker>();
+            });
         });
         using var scope = factory.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<SyndicatorContext>().Database.Migrate();
@@ -110,6 +115,70 @@ public sealed class AuthenticationTests : IDisposable
         var error = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString();
         await Session(client);
         return error == null ? "/" : "/?auth=" + error;
+    }
+
+    [Fact]
+    public async Task LiveEventsAreOwnerScopedAndFollowCommittedWebhookRefreshAndReadChanges()
+    {
+        using var owner = Client();
+        using var sender = Client();
+        Assert.Equal("/", await Login(owner, "Google", "one", Setup));
+        var id = (await Session(owner)).GetProperty("userId").GetString()!;
+        var path = $"/api/events?reader={id}";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sender.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await owner.GetAsync("/api/events?reader=other")).StatusCode);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var response = await owner.GetAsync(path, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
+        using var stream = new StreamReader(await response.Content.ReadAsStreamAsync(timeout.Token));
+        async Task Frame(string expected)
+        {
+            Assert.Equal(expected, await stream.ReadLineAsync(timeout.Token));
+            Assert.Equal("", await stream.ReadLineAsync(timeout.Token));
+        }
+        await Frame(": connected");
+        factory.Services.GetRequiredService<ReaderEvents>().Publish("other");
+        var create = await owner.PostAsJsonAsync("/api/webhooks", new { name = "Alerts" });
+        var issued = await create.Content.ReadFromJsonAsync<JsonElement>();
+        var url = $"/api/webhooks/{issued.GetProperty("id")}/{issued.GetProperty("key")}";
+        (await sender.PostAsJsonAsync(url, new { text = "Private message" })).EnsureSuccessStatusCode();
+        async Task<int> Arrived(int expectedCount)
+        {
+            var line = await stream.ReadLineAsync(timeout.Token);
+            Assert.NotNull(line);
+            Assert.StartsWith("data: {", line);
+            Assert.Equal("", await stream.ReadLineAsync(timeout.Token));
+            var arrival = JsonSerializer.Deserialize<JsonElement>(line[6..]);
+            Assert.Equal(expectedCount, arrival.GetProperty("count").GetInt32());
+            var itemId = arrival.GetProperty("itemId").GetInt32();
+            var page = await owner.GetFromJsonAsync<JsonElement>($"/api/items?startAt={itemId}");
+            Assert.Equal(itemId, page.GetProperty("items")[0].GetProperty("itemId").GetInt32());
+            return itemId;
+        }
+        var webhookId = await Arrived(1);
+        var webhook = await owner.GetFromJsonAsync<JsonElement>($"/api/items/{webhookId}");
+        Assert.Equal("Private message", webhook.GetProperty("title").GetString());
+        var notice = await owner.GetFromJsonAsync<JsonElement>($"/api/items/{webhookId}/notice");
+        Assert.Equal("Private message", notice.GetProperty("title").GetString());
+        Assert.Equal("Alerts", notice.GetProperty("feedName").GetString());
+        Assert.False(notice.TryGetProperty("content", out _));
+
+        var feed = await owner.PostAsJsonAsync("/api/feeds", new { name = "News", url = "https://example.org/feed" });
+        feed.EnsureSuccessStatusCode();
+        var feedId = (await feed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        (await owner.PostAsJsonAsync("/api/feeds", new { name = "More", url = "https://example.org/more" })).EnsureSuccessStatusCode();
+        await factory.Services.GetRequiredService<FeedSyncWorker>().RunOnce(timeout.Token);
+        Assert.True(await Arrived(2) > webhookId);
+        // A replay inserts nothing: the next frame must be the read-state invalidation below.
+        (await owner.PutAsync("/api/sync", null)).EnsureSuccessStatusCode();
+        async Task<int> Unread() => (await owner.GetFromJsonAsync<JsonElement>($"/api/feeds/{feedId}")).GetProperty("unreadCount").GetInt32();
+        Assert.Equal(1, await Unread());
+        var items = await owner.GetFromJsonAsync<JsonElement>($"/api/feeds/{feedId}/items");
+        var itemId = items.GetProperty("items")[0].GetProperty("itemId");
+        (await owner.PatchAsJsonAsync($"/api/items/{itemId}/mark", new { operation = "Read" })).EnsureSuccessStatusCode();
+        await Frame("data: changed");
+        Assert.Equal(0, await Unread());
     }
 
     [Fact]

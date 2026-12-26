@@ -104,6 +104,8 @@ app.Use(async (context, next) =>
 });
 
 app.MapControllers();
+app.MapGet("/api/events", (HttpContext http, SyndicatorContext db, ReaderEvents events, IHostApplicationLifetime lifetime) =>
+    events.Stream(http, db, lifetime)).RequireAuthorization(AuthorizationPolicies.UserRequired);
 app.MapGet("/healthz", async (SyndicatorContext db, CancellationToken token) =>
 {
     // Also verify the view and the database path configured for the running service.

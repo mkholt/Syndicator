@@ -130,6 +130,14 @@ Use **All articles**, **Unread**, **Starred**, a feed or a tag, then search by t
 
 **Settings** saves theme, article text size and list density on this device. Comfortable rows include a short text preview; Compact hides it. Hover over a relative date for the exact publication time. If a feed fails to refresh, open that feed and use **Retry sync**. Saved articles remain available.
 
+### Live updates
+
+With the reader open, new webhook, RSS and Atom articles trigger an in-app notification. For a single arrival, the notification shows the article title and feed name. Click either to open the saved article (`/articles/{id}`), even beyond the first page. The list starts at that article; choose **All articles** to return to the full list. Opening an article does not mark it read.
+
+Each scheduled or manual refresh batch produces at most one summary per reader. Multiple arrivals offer **Open latest** and **View unread**. Each tab groups bursts for 750 ms and shows at most one notification every 15 seconds. Read, star and deletion changes update the list and counters silently, as do reconnects. Refreshes that add no articles do not trigger an arrival notification. Press **R** to refresh manually.
+
+Each signed-in tab uses a cookie-authenticated Server-Sent Events stream (`GET /api/events?reader={userId}`). The reader ID must match the session. Arrival events carry only an article ID and count; no article content or webhook credentials are streamed. On connection or reconnection the client refetches current data instead of replaying missed notifications. This runs in one API process and does not require a separate broker. See [proxy setup](docs/systemd.md).
+
 ### Incoming webhooks
 
 In **Feeds → Edit feeds → Add webhook**, name the feed and choose an authentication method:
@@ -151,7 +159,7 @@ curl --fail "$WEBHOOK_URL" \
     {"type":"FactSet","facts":[{"title":"Environment","value":"Staging"}]}]}'
 ```
 
-Each successful POST (204) creates one unread article, including retries. Press **R** in the reader to refresh results. Webhook feeds are not polled or exported to OPML. Requests are limited to 64 KiB. For internet-facing installations, limit request rates at the proxy and avoid logging webhook URLs and authorization headers.
+Each successful POST (204) creates one unread article, including retries. Open reader tabs show an in-app notification and refresh automatically. Webhook feeds are not polled or exported to OPML. Requests are limited to 64 KiB. For internet-facing installations, limit request rates at the proxy and avoid logging webhook URLs and authorization headers.
 
 Send a nonempty `title` or `text`, a direct Adaptive Card, or cards in `attachments[].content`. Text blocks and facts render in reading order, including inside containers and columns. The first readable text or fact supplies the title when omitted. HTML and Markdown are literal text. Images, inputs, actions and other unsupported elements are ignored; messages with no readable content return 400.
 

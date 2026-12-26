@@ -38,7 +38,7 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
             && (f.LeaseUntilUtc == null || f.LeaseUntilUtc <= now));
     }
 
-    public async Task<Result> Refresh(int id, Guid claim, bool automatic, SyncOptions? options, CancellationToken token)
+    public async Task<(Result Status, int? NewItemId)> Refresh(int id, Guid claim, bool automatic, SyncOptions? options, CancellationToken token)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var target = db.Feeds.Where(f => f.FeedId == id);
@@ -49,11 +49,11 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
             var current = await target.SingleOrDefaultAsync(token);
             var reason = current == null ? "Not found" : current.LeaseUntilUtc > now ? "Already running" :
                 current.RetryAfterUtc > now ? "Rate limited" : "Not due";
-            return new(id, current?.Name) { Error = reason, AlreadyRunning = current?.LeaseUntilUtc > now, SyncTime = clock.GetUtcNow() };
+            return (new(id, current?.Name) { Error = reason, AlreadyRunning = current?.LeaseUntilUtc > now, SyncTime = clock.GetUtcNow() }, null);
         }
         var feed = await target.SingleAsync(f => f.ClaimId == claim, token);
         var response = await http.Get(new Uri(feed.URL, UriKind.Absolute), feed, token);
-        var added = 0;
+        List<Item> added = [];
         if (!response.Unchanged)
         {
             var (source, items) = parser.Parse(id, response.Body, token);
@@ -66,17 +66,20 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
         feed.LastModified = response.Modified ?? (response.Unchanged ? feed.LastModified : null);
         now = clock.GetUtcNow().UtcDateTime;
         feed.LastSuccessUtc = now;
-        if (added > 0) feed.LastNewItemUtc = now;
+        if (added.Count > 0) feed.LastNewItemUtc = now;
         feed.Failures = 0;
         feed.RetryAfterUtc = null;
-        feed.Unchanged = added > 0 ? 0 : Math.Min(30, feed.Unchanged + 1);
+        feed.Unchanged = added.Count > 0 ? 0 : Math.Min(30, feed.Unchanged + 1);
         feed.NextCheckUtc = now + schedule.Delay(feed.Unchanged);
-        return await Commit(feed, claim, new SyncStatus(id, added), token);
+        var result = await Commit(feed, claim, new SyncStatus(id, added.Count), token);
+        // Database-generated IDs are usable only after a successful lease-checked commit.
+        var newest = result.Status ? added.MaxBy(i => (i.Datetime, i.ItemId)) : null;
+        return (result, newest?.ItemId);
     }
 
-    private async Task<int> StageNewItems(int id, Item[] items, CancellationToken token)
+    private async Task<List<Item>> StageNewItems(int id, Item[] items, CancellationToken token)
     {
-        var added = 0;
+        List<Item> added = [];
         foreach (var batch in items.Chunk(250))
         {
             var ids = batch.Select(i => i.UniqueId).ToArray();
@@ -84,7 +87,7 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
                 .Select(i => i.UniqueId).ToHashSetAsync(token);
             var fresh = batch.Where(i => !existing.Contains(i.UniqueId)).ToArray();
             db.Items.AddRange(fresh);
-            added += fresh.Length;
+            added.AddRange(fresh);
         }
         return added;
     }

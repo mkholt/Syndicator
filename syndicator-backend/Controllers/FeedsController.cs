@@ -163,13 +163,14 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
     /// Delete the given feed and all related items
     /// </summary>
     [HttpDelete("{id}")]
-    public async Task<ActionResult> DeleteFeed(int id)
+    public async Task<ActionResult> DeleteFeed(int id, [FromServices] ReaderEvents events)
     {
         var feed = await Feeds.FirstOrDefaultAsync(f => f.FeedId == id);
         if (feed is null) return NotFound();
 
         context.Remove(feed);
         await context.SaveChangesAsync();
+        events.Publish(context.UserId!);
 
         return NoContent();
     }
