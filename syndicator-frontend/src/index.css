@@ -13,7 +13,7 @@ code {
 }
 .tools { margin-bottom: 1rem; }
 .reader { display: flex; min-height: 0; flex: 1; gap: 1.5rem; }
-.stories, .reader article { overflow: auto; overflow-wrap: anywhere; }
+.stories, .reader > article { overflow: auto; overflow-wrap: anywhere; }
 .stories { width: 32%; }
 .stories > button:not(.ant-btn) {
   display: block; width: 100%; text-align: left; font: inherit; color: inherit;
@@ -22,13 +22,12 @@ code {
 }
 .stories small { display: block; margin-top: .5em; opacity: .8; }
 .stories > button:is([aria-current=true], :hover) { background: #438aff30; box-shadow: inset 4px 0 #438aff; }
-.reader article { flex: 1; max-width: 70ch; font-size: var(--text-size); line-height: 1.65; padding: 0 1rem 3rem; }
+.reader > article { flex: 1; max-width: 70ch; font-size: var(--text-size); line-height: 1.65; padding: 0 1rem 3rem; }
 .reader img { max-width: 100%; height: auto; }
 .reader a:not(.ant-btn) { color: LinkText; text-decoration: underline; }
 :focus-visible { outline: 3px solid #438aff !important; outline-offset: -3px; }
 @media (max-width: 991px) {
   .stories { width: 100%; }
-  .reader article { padding: 0 .25rem; }
   header.ant-layout-header h1 { font-size: 18px; }
   .ant-layout-header > div { padding-block: .25rem !important; }
 }
@@ -44,3 +43,20 @@ code {
 .sidebar-footer .ant-btn:not(.ant-btn-icon-only) { justify-content: start; }
 .sidebar-logo { border-radius: 50%; background: white; padding: 3px; flex-shrink: 0; }
 .ant-layout-sider-collapsed .sidebar-heading { flex-direction: column; gap: 8px; }
+.app-shell > .subscriptions { flex: none; min-height: 44px; }
+.welcome { max-width: 52ch; margin: auto; text-align: center; }
+.sync-error { overflow-wrap: anywhere; margin-bottom: 1rem; }
+.unread-dot { color: #438aff; }
+.excerpt { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: .4em; opacity: .78; }
+.stories.compact > button:not(.ant-btn) { padding: .4rem .75rem; }
+.stories.compact small { margin-top: .15em; }
+.article-actions { display: inline-flex; gap: 6px; flex-wrap: wrap; margin: 0 .5rem .5rem 0; }
+@media (max-width: 991px) {
+  .app-shell:has(.reader > article:not([hidden])) :is(.subscriptions, .ant-layout-header, .tools, .sync-error) { display: none; }
+  .reader > article { padding: 0 .25rem 2rem; }
+  .reader > article > h2 { margin: .35em 0; line-height: 1.25; }
+  .reader > article > p { margin-top: .5em; font-size: .85em; }
+  .article-actions { display: flex; position: sticky; top: 0; background: inherit; z-index: 1; padding-bottom: .5rem; margin-right: 0; }
+  .article-actions > :first-child { margin-right: auto; }
+  .article-actions .ant-btn { min-width: 44px; min-height: 44px; }
+}

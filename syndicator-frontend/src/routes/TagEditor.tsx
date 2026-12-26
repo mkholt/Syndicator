@@ -6,7 +6,8 @@ import { useTags } from "hooks"
 import { keys } from "hooks/keys"
 import { useApi } from "lib"
 import { BaseTag } from "models"
-import { EditableTable, TagRow, PageLayout, PageHeader } from "components"
+import { EditableTable, TagRow } from "components/editableTable"
+import { PageLayout, PageHeader } from "components"
 
 export const TagEditor = () => {
 	const api = useApi()

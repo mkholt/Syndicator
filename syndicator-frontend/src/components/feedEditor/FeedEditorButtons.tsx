@@ -1,7 +1,8 @@
 import React from "react"
 import { FloatButton } from "antd"
 import { PlusOutlined, SyncOutlined } from "@ant-design/icons"
-import { NewFeedForm, isSyncStatus } from "components"
+import { NewFeedForm } from "./NewFeedForm"
+import { isSyncStatus } from "components"
 import { type ActionProps, useAction } from "hooks"
 import { useQueryClient } from "@tanstack/react-query"
 

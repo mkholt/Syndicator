@@ -1,0 +1,34 @@
+import React from 'react'
+import DOMPurify from 'dompurify'
+import type { Item } from 'models'
+
+const relative = new Intl.RelativeTimeFormat(undefined, {numeric: 'auto'})
+export function storyDate(date: Date, now: number) {
+	const seconds = (date.getTime() - now) / 1000
+	if (Math.abs(seconds) < 60) return relative.format(0, 'second')
+	if (Math.abs(seconds) < 3600) return relative.format(Math.trunc(seconds / 60), 'minute')
+	if (Math.abs(seconds) < 86400) return relative.format(Math.trunc(seconds / 3600), 'hour')
+	if (Math.abs(seconds) < 604800) return relative.format(Math.trunc(seconds / 86400), 'day')
+	return date.toLocaleDateString()
+}
+
+export function Story({item, feed, now, compact, selected, select}: {
+	item: Item, feed?: string, now: number, compact: boolean, selected: boolean, select: (item: Item) => void
+}) {
+	const excerpt = React.useMemo(() => {
+		if (compact || !item.content) return null
+		// Bound the work for long feeds and render only text, never publisher markup.
+		const sample = item.content.slice(0, 1024).replace(/<(br|\/p|\/div|\/li)\b/gi, ' <$1')
+		const fragment = DOMPurify.sanitize(sample, {RETURN_DOM_FRAGMENT: true, ALLOWED_TAGS: []})
+		return fragment?.textContent?.replace(/\s+/g, ' ').trim().slice(0, 160)
+	}, [compact, item.content])
+	return <button aria-current={selected} onClick={() => select(item)}>
+		{item.unread && <span className="unread-dot" role="img" aria-label="Unread">● </span>}
+		{item.starred && <span role="img" aria-label="Starred">★ </span>}
+		{item.unread ? <strong>{item.title}</strong> : item.title}
+		<small>{feed && <b>{feed} · </b>}{item.author && `${item.author} · `}
+			<time title={item.datetime.toLocaleString()}>{storyDate(item.datetime, now)}</time>
+		</small>
+		{excerpt && <span className="excerpt" aria-hidden="true">{excerpt}</span>}
+	</button>
+}

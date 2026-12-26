@@ -1,7 +1,7 @@
 import React from "react"
 import { redirect, type RouteObject } from "react-router-dom"
 import { Layout } from "components"
-import { AllItems, Feed, FeedEditor, StarredItems, Tag, TagEditor, UnreadItems } from "routes"
+import { AllItems, Feed, StarredItems, Tag, UnreadItems } from "routes"
 
 export const routes: RouteObject[] = [
 	{
@@ -22,7 +22,7 @@ export const routes: RouteObject[] = [
 			},
 			{
 				path: "tag/edit",
-				element: <TagEditor />
+				lazy: async () => ({Component: (await import("routes/TagEditor")).TagEditor})
 			},
 			{
 				path: "tag/:id",
@@ -30,7 +30,7 @@ export const routes: RouteObject[] = [
 			},
 			{
 				path: "feed/edit",
-				element: <FeedEditor />
+				lazy: async () => ({Component: (await import("routes/FeedEditor")).FeedEditor})
 			},
 			{
 				path: "feed/:id",

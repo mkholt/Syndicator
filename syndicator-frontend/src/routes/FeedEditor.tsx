@@ -1,7 +1,8 @@
 import React from "react"
 import { Collapse, CollapseProps, Empty, Button } from "antd"
 import { useFeeds } from "hooks"
-import { FeedActions, FeedHeader, FeedEditorButtons, EditFeedForm, PageLayout, PageHeader, ImportExport } from "components"
+import { FeedActions, FeedHeader, FeedEditorButtons, EditFeedForm, ImportExport } from "components/feedEditor"
+import { PageLayout, PageHeader } from "components"
 import { EditOutlined } from "@ant-design/icons"
 
 export const FeedEditor: React.FC = () => {
