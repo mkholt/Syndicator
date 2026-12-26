@@ -27,6 +27,9 @@
     "react-router-dom": "^7.18.3",
     "use-local-storage-state": "^19.1.0"
   },
+  "resolutions": {
+    "typed-css-modules/glob": "15.0.15"
+  },
   "devDependencies": {
     "@tanstack/react-query-devtools": "5.108.10",
     "@types/node": "^26",
