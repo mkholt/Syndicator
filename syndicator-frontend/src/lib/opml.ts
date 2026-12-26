@@ -26,7 +26,9 @@ export function parseOpml(xml: string) {
 				entry.tags = [...new Set([...entry.tags, ...folders])]
 				feeds.set(url, entry)
 			} else if (url || !node.childElementCount || !name) {
-				skipped.push(`${name || url || 'Unnamed'}: missing or unsupported feed URL or folder label`)
+				const reason = url ? 'expected a valid HTTP or HTTPS feed URL'
+					: node.childElementCount ? 'missing folder name' : 'missing feed URL'
+				skipped.push(`${name || url || 'Unnamed'}: ${reason}`)
 			}
 			if (node.childElementCount) visit(node, name && !url ? [...folders, name] : folders, depth + 1)
 		}
