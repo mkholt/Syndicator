@@ -234,6 +234,31 @@ public sealed class RefreshTests : IAsyncLifetime
         Assert.Null(feed.NextCheckUtc);
     }
 
+    [Theory]
+    [InlineData("cf-mitigated", "challenge", "browser challenge")]
+    [InlineData("WWW-Authenticate", "Basic realm=secret", "requested authentication")]
+    [InlineData("X-Other", "secret", "HTML instead of a feed")]
+    public async Task ForbiddenRecordsOnlySafeSignals(string header, string value, string expected)
+    {
+        handler.Reply = (request, _) =>
+        {
+            Assert.Equal("Syndicator/1.0", request.Headers.UserAgent.ToString());
+            if (request.RequestUri!.AbsolutePath == "/feed")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect)
+                    { Headers = { Location = new Uri("https://example.org/blocked?key=secret") } });
+            var response = new HttpResponseMessage(HttpStatusCode.Forbidden)
+                { Content = new StringContent("secret", null, "text/html"), ReasonPhrase = "secret" };
+            response.Headers.Add(header, value);
+            return Task.FromResult(response);
+        };
+        var result = (await Manual.SyncFeed(1)).Value!;
+        Assert.False(result.Status);
+        Assert.Contains("HTTP 403 Forbidden after a redirect", result.Error);
+        Assert.Contains(expected, result.Error);
+        Assert.DoesNotContain("secret", result.Error);
+        Assert.Equal(result.Error, (await db.SyncStatuses.SingleAsync()).Error);
+    }
+
     [Fact]
     public async Task FailuresAreIsolatedAndRetryAfterAppliesToManualToo()
     {
