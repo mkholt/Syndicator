@@ -1,4 +1,5 @@
 import React from 'react'
+import { flushSync } from 'react-dom'
 import { Empty, Grid, message, theme } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
@@ -48,10 +49,26 @@ export function ItemList({items, marks, feeds, empty, footer, nextPage}: Props) 
 	React.useLayoutEffect(() => {
 		if (article.current) article.current.scrollTop = 0
 	}, [current?.itemId])
-	function select(id: number) {
-		choose(id)
-		setReading(true)
-		if (!wide) requestAnimationFrame(() => article.current?.focus())
+	function select(id: number, {scroll = false, read = false} = {}) {
+		function update() {
+			if (read) mark(ItemOperation.Read)
+			choose(id)
+			setReading(true)
+			if (!wide) requestAnimationFrame(() => article.current?.focus())
+			else if (scroll) requestAnimationFrame(() => list.current?.querySelector('[aria-current=true]')?.scrollIntoView({block: 'nearest'}))
+		}
+		if (!document.startViewTransition || article.current?.hidden || id === current?.itemId ||
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches) return update()
+
+		document.startViewTransition(async () => {
+			// Commit the new article and reset its scroll before the browser takes the snapshot.
+			flushSync(update)
+			const pane = article.current
+			const image = pane?.querySelector('img')
+			if (!pane || !image?.decode || image.getBoundingClientRect().top >= pane.getBoundingClientRect().bottom) return
+			// Give a leading image time to settle without blocking on a slow or broken feed.
+			await Promise.race([image.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 120))])
+		})
 	}
 	function mark(operation: ItemOperation) {
 		action.mutateAsync({item: current, operation}).catch(() => notice.error('Could not save change. Try again.'))
@@ -71,9 +88,7 @@ export function ItemList({items, marks, feeds, empty, footer, nextPage}: Props) 
 		} else {
 			id = items[(index + items.length) % items.length].itemId
 		}
-		if (read) mark(ItemOperation.Read)
-		select(id)
-		if (wide) requestAnimationFrame(() => list.current?.querySelector('[aria-current=true]')?.scrollIntoView({block: 'nearest'}))
+		select(id, {scroll: true, read})
 	}
 	useHotkeys(['j','right'], () => { void move(1) }, {enabled}, [move])
 	useHotkeys(['k','left'], () => { void move(-1) }, {enabled}, [move])

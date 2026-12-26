@@ -10,10 +10,17 @@ export type FeedItemProps = {
 
 const { Link } = Typography
 
+// Images that arrive after the article transition should also appear gently.
+function fadeImage({target}: React.SyntheticEvent) {
+	if (target instanceof HTMLImageElement && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		target.animate?.([{opacity: 0}, {opacity: 1}], 180)
+	}
+}
+
 export const FeedItem = ({ item }: FeedItemProps) => {
 	return (
 		item.content ? (
-			<div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(item.content, { USE_PROFILES: { html: true } }) }} />
+			<div onLoadCapture={fadeImage} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(item.content, { USE_PROFILES: { html: true } }) }} />
 		) : (
 			<Space direction="vertical" align="center">
 				<Empty description="This post was empty..." />

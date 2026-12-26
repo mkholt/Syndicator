@@ -23,6 +23,10 @@ code {
 .stories small { display: block; margin-top: .5em; opacity: .8; }
 .stories > button:is([aria-current=true], :hover) { background: #438aff30; box-shadow: inset 4px 0 #438aff; }
 .reader > article { flex: 1; font-size: var(--text-size); line-height: 1.65; padding: 0 1rem 3rem; }
+/* Leave the list and app chrome live while the article crossfades. */
+:root:has(.reader) { view-transition-name: none; }
+.reader > article { view-transition-name: reader-article; }
+::view-transition-group(reader-article) { animation-duration: 180ms; }
 .reader img { max-width: 100%; height: auto; }
 .reader a:not(.ant-btn) { color: LinkText; text-decoration: underline; }
 :focus-visible { outline: 3px solid #438aff !important; outline-offset: -3px; }
