@@ -19,13 +19,16 @@ usage() {
     echo "Source: $repository ($branch)"
     cat <<'HELP'
 Usage (as root):
-  syndicator.sh setup HTTPS_ORIGIN
-  syndicator.sh update     Install the latest successful build
+  syndicator.sh setup HTTPS_ORIGIN [snapshot|nightly]
+  syndicator.sh update [snapshot|nightly]
+  syndicator.sh self-update  Refresh only this script from the repository
   syndicator.sh backup     Stop briefly and snapshot the SQLite directory
   syndicator.sh status     Show the active release and service status
   syndicator.sh restart    Reload settings and restart the service
   syndicator.sh logs       Show recent journal entries
-Setup and update require GitHub CLI access to the trusted repository's Actions artifacts.
+Setup defaults to snapshot. Update stays on the installed channel unless specified.
+Update refreshes this script first. GitHub CLI needs repository contents access
+and access to Actions artifacts (snapshot) or releases (nightly).
 HELP
 }
 
@@ -36,6 +39,37 @@ github() {
         sudo -H -u "$SUDO_USER" -- gh api "$@"
     else
         gh api "$@"
+    fi
+}
+
+# Stage beside the running file so the rename is atomic, even on a separate /usr.
+self_update() {
+    local target candidate cleanup_candidate
+    target=$(readlink -f -- "$0")
+    candidate=$(mktemp "${target}.XXXXXXXX")
+    printf -v cleanup_candidate 'rm -f -- %q' "$candidate"
+    trap "$cleanup_candidate" EXIT
+    github "repos/$repository/contents/scripts/syndicator.sh?ref=$branch" \
+        -H 'Accept: application/vnd.github.raw+json' |
+        sed -e "s|^repository=.*|repository=$repository|" \
+            -e "s|^branch=.*|branch=$branch|" > "$candidate"
+    [[ $(head -n 1 "$candidate") == '#!/usr/bin/env bash' ]] &&
+        grep -Fxq "repository=$repository" "$candidate" &&
+        grep -Fxq "branch=$branch" "$candidate" &&
+        bash -n "$candidate" || fail 'Invalid installer download.'
+    if cmp -s "$candidate" "$target"; then
+        rm -f -- "$candidate"
+        trap - EXIT
+        return
+    fi
+    chmod 0755 "$candidate"
+    mv -Tf "$candidate" "$target"
+    trap - EXIT
+    echo "Updated installer: $target"
+    if [[ $1 == update ]]; then
+        # Re-enter once with the original arguments and reacquire the deployment lock.
+        export SYNDICATOR_REFRESHED=1
+        exec bash "$target" "$@" 9>&-
     fi
 }
 
@@ -86,8 +120,8 @@ UNIT
     systemctl daemon-reload
 }
 
-fetch_release() {
-    local run metadata artifact digest
+select_snapshot() {
+    local run metadata artifact
     run=$(github "repos/$repository/actions/workflows/ci-cd.yml/runs?branch=$branch&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
     [[ $run =~ ^[0-9]+$ ]] || fail "No successful $branch push found in $repository."
     metadata=$(github "repos/$repository/actions/runs/$run/artifacts?name=$package" \
@@ -95,23 +129,49 @@ fetch_release() {
     read -r artifact digest <<< "$metadata"
     [[ $artifact =~ ^[0-9]+$ && $digest =~ ^sha256:[0-9a-f]{64}$ ]] || fail "Run $run has no usable artifact. Re-run CD on $branch."
     release="$base/releases/$run-$artifact"
+    download=("repos/$repository/actions/artifacts/$artifact/zip")
     echo "Selected $repository ($branch) run $run, artifact $artifact."
+}
+
+select_nightly() {
+    local metadata tag asset
+    metadata=$(github "repos/$repository/releases?per_page=100" --paginate --jq '
+        .[] | select(.prerelease and (.draft | not) and (.tag_name | test("^nightly-[0-9a-f]{40}$")))
+        | (.assets | map(select(.name == "syndicator-linux-x64.tar.gz" and .state == "uploaded")) | first) as $asset
+        | [.tag_name, $asset.id, $asset.digest] | @tsv' | sed -n '1p')
+    read -r tag asset digest <<< "$metadata"
+    [[ $asset =~ ^[0-9]+$ && $digest =~ ^sha256:[0-9a-f]{64}$ ]] || fail "No usable nightly release in $repository."
+    release="$base/releases/nightly-$asset"
+    download=("repos/$repository/releases/assets/$asset" -H 'Accept: application/octet-stream')
+    echo "Selected $repository $tag, asset $asset."
+}
+
+fetch_release() {
+    local digest
+    local -a download
+    if [[ $channel == nightly ]]; then select_nightly; else select_snapshot; fi
     if [[ -n $previous && ! -s $data/syndicator.db ]]; then
         fail 'Existing installation has no SQLite file. Check the data mount or restore a backup first.'
     fi
-    if [[ $previous == "$release" ]]; then
+    if [[ $previous == "$release" || $previous == "$release".* ]]; then
         if ! healthy; then systemctl restart "$unit"; wait_ready; fi
         echo 'Already running this release.'
         exit 0
     fi
-    [[ ! -e $release ]] || fail "Release directory already exists: $release. Inspect before retrying."
-    github "repos/$repository/actions/artifacts/$artifact/zip" > "$tmp/artifact.zip"
-    echo "${digest#sha256:}  $tmp/artifact.zip" | sha256sum --check --status || fail 'Artifact checksum mismatch.'
+    # Switching back to a channel can select a retained build. Stage a fresh,
+    # verified copy without overwriting the directory referenced by old backups.
+    if [[ -e $release ]]; then release+=.${tmp##*.}; fi
+    github "${download[@]}" > "$tmp/archive"
+    echo "${digest#sha256:}  $tmp/archive" | sha256sum --check --status || fail 'Artifact checksum mismatch.'
     mkdir "$tmp/app"
-    unzip -p "$tmp/artifact.zip" "$package.tar.gz" | tar --no-same-owner -xzf - -C "$tmp/app"
+    if [[ $channel == snapshot ]]; then
+        unzip -p "$tmp/archive" "$package.tar.gz" | tar --no-same-owner -xzf - -C "$tmp/app"
+    else
+        tar --no-same-owner -xzf "$tmp/archive" -C "$tmp/app"
+    fi
     [[ -x $tmp/app/$app && -s $tmp/app/wwwroot/index.html ]] || fail 'Incomplete release.'
     chmod 0755 "$tmp/app"
-    mv "$tmp/app" "$release"
+    mv -T "$tmp/app" "$release"
     staged=1
 }
 
@@ -153,25 +213,39 @@ cleanup() {
     exit "$result"
 }
 
+channel=snapshot
 case ${1:-} in
     -h|--help|'') usage; exit 0 ;;
     status) readlink "$base/current" || true; exec systemctl status "$unit" ;;
     logs) exec journalctl -u "$unit" -n 100 --no-pager ;;
-    setup|update|backup|restart) ;;
+    setup)
+        (( $# == 2 || $# == 3 )) || fail 'Expected HTTPS_ORIGIN [snapshot|nightly].'
+        channel=${3-snapshot} ;;
+    update)
+        (( $# <= 2 )) || fail 'Expected [snapshot|nightly].'
+        channel=${2-snapshot} ;;
+    self-update|backup|restart) ;;
     *) usage; exit 2 ;;
+esac
+case $channel in
+    snapshot|nightly) ;;
+    *) fail 'Expected snapshot or nightly.' ;;
 esac
 (( EUID == 0 )) || fail 'Run with sudo.'
 [[ $(uname -sm) == 'Linux x86_64' ]] || fail 'Requires Linux x86-64 (glibc).'
 exec 9>/run/syndicator-deploy.lock
 flock -n 9 || fail 'Another maintenance operation is in progress.'
+if [[ $1 == self-update ]]; then self_update "$@"; exit 0; fi
+if [[ $1 == update && ${SYNDICATOR_REFRESHED:-} != 1 ]]; then self_update "$@"; fi
 if [[ $1 == restart ]]; then systemctl restart "$unit"; wait_ready; exit 0; fi
 if [[ $1 != backup ]]; then
     for tool in gh curl runuser tar unzip sha256sum; do command -v "$tool" >/dev/null || fail "Install $tool first."; done
 fi
-if [[ $1 == setup ]]; then setup "${@:2}"; fi
+if [[ $1 == setup ]]; then setup "$2"; fi
 [[ -f $etc/environment && -d $data ]] || fail 'Run setup first.'
 tmp=$(mktemp -d "$base/.deploy.XXXXXXXX")
 previous=$(readlink "$base/current" || true)
+if [[ $1 == update && $# == 1 && $previous == "$base/releases/nightly-"* ]]; then channel=nightly; fi
 release=''
 running=0 stopped=0 migrating=0 staged=0
 trap cleanup EXIT

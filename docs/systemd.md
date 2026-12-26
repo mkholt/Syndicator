@@ -6,12 +6,19 @@ This is a **pull deployment** for one always-on Linux x86-64 host. Merging into 
 
 [CI and CD](../.github/workflows/ci-cd.yml) checks pushes and pull requests. It runs the build, tests, lint, generated-model comparison and dependency audit. It packages the tested Vite client, API, worker, .NET runtime and EF migrations together and smoke-tests the package. On a disposable GitHub runner it also tests installation, upgrade and rollback with a local stand-in for the GitHub download API.
 
-Only a successful push to **`main` or `master`** (including a merged pull request) delivers the two Actions artifacts:
+For the **snapshot** channel, a successful push to **`main` or `master`** (including a merged pull request) delivers the two Actions artifacts:
 
 - **`syndicator.sh`** — standalone maintenance script, also [available in the repository](../scripts/syndicator.sh).
 - **`syndicator-linux-x64`** — application archive downloaded by the script. No source checkout, Node, .NET SDK or EF command-line tool is required on the host.
 
-Protect your delivery branch and review changes before merging: this is the code and installer you will trust. The standalone script defaults to `mkholt/Syndicator` on `main`. Actions embeds the repository and branch that built each downloadable installer, including for forks. Check them with `bash syndicator.sh --help`. The installer selects the newest successful push of `ci-cd.yml` on that branch, not a PR or a failed or in-progress run. It verifies the downloaded ZIP against the SHA-256 digest returned by GitHub before stopping the service. Artifacts follow the repository retention policy. If expired, re-run the workflow on the latest push on the same branch. The installer will not silently select a different release.
+The **nightly** channel checks the default branch daily at 03:17 UTC. If there is no published nightly or the commit differs from the last one, the workflow runs the same checks and uses `gh release create` to publish a `nightly-<commit SHA>` prerelease with `syndicator.sh` and `syndicator-linux-x64.tar.gz`. A failed build does not advance the published commit, so the next schedule retries it.
+
+Protect your delivery branch and restrict who can publish releases: you trust both the installer and the code it installs. The source script defaults to `mkholt/Syndicator` on `main`. Actions embeds the repository and branch in installers built on `main` or `master`, including for forks. Check them with `bash syndicator.sh --help`.
+
+- `snapshot` selects the newest successful push of `ci-cd.yml` on the installer's branch. If the artifact has expired, re-run the latest push workflow.
+- `nightly` selects the repository's newest published nightly prerelease, excluding drafts and unrelated releases.
+
+Both channels verify the download against GitHub's SHA-256 digest before stopping the service. Neither falls back to another build if the download is missing or invalid.
 
 ## First installation
 
@@ -22,9 +29,16 @@ Protect your delivery branch and review changes before merging: this is the code
    sudo apt-get install -y ca-certificates curl gh gzip tar unzip util-linux passwd libicu74 libssl3t64 zlib1g
    ```
 
-2. The administrator's GitHub CLI must already have read access to Actions artifacts for the repository on GitHub.com. Verify with `gh api repos/mkholt/Syndicator/actions/workflows/ci-cd.yml`. Run the installer through `sudo` as that user; it runs `gh` as the invoking administrator. The `syndicator` service account needs no GitHub credentials.
+2. The administrator's GitHub CLI must already have read access to repository contents and to Actions artifacts (`snapshot`) or release assets (`nightly`) for the repository on GitHub.com. Run the installer through `sudo` as that user; it runs `gh` as the invoking administrator. The `syndicator` service account needs no GitHub credentials.
 3. Choose a stable public HTTPS origin and register [one or more OIDC providers](authentication.md). No credentials are passed to the installer.
-4. Download **`syndicator.sh`** from the successful run under **Actions → Syndicator CI and CD → Artifacts**. Review it, then run from the download directory:
+4. Download **`syndicator.sh`** directly from the repository, without downloading any build artifacts:
+
+   ```bash
+   gh api 'repos/mkholt/Syndicator/contents/scripts/syndicator.sh?ref=main' \
+     -H 'Accept: application/vnd.github.raw+json' > syndicator.sh
+   ```
+
+   Review the script, then run from the download directory:
 
    ```bash
    sudo install -m 0755 syndicator.sh /usr/local/sbin/syndicator
@@ -32,7 +46,9 @@ Protect your delivery branch and review changes before merging: this is the code
    curl -fsS http://127.0.0.1:5080/healthz
    ```
 
-   `setup` creates the service account, configuration and systemd unit, installs the latest build, creates and migrates SQLite, checks readiness and enables startup at boot. If the download fails after setup has written the configuration, correct the issue and run `update` instead of repeating setup.
+   Choose the channel independently of where you downloaded the script. For nightly, append `nightly` to the setup command: `sudo /usr/local/sbin/syndicator setup https://reader.example.org nightly`. Omitting the channel defaults to `snapshot`.
+
+   `setup` creates the service account, configuration and systemd unit, installs the latest build, creates and migrates SQLite, checks readiness and enables startup at boot. If the download fails after setup has written the configuration, correct the issue and run `update` with the desired channel instead of repeating setup.
 5. Run `sudoedit /etc/syndicator/environment` and add the [provider settings and random setup code](authentication.md). Leave `Authentication__PublicOrigin` and `Authentication__KeyDirectory` in place. Run `sudo /usr/local/sbin/syndicator restart`. Without providers the service is ready but sign-in is disabled. Protect the key directory and backups like credentials; key files are not encrypted at rest by the installer.
 6. Terminate HTTPS on a reverse proxy on the same host. Proxy **all** paths at the site root to `127.0.0.1:5080`; the API serves the client, its deep links, and `/api/auth/*`. Do not expose the HTTP listener directly. Example Caddy site:
 
@@ -46,8 +62,13 @@ Protect your delivery branch and review changes before merging: this is the code
 
 ## Update and maintain
 
+`update` first fetches `scripts/syndicator.sh` from the configured repository branch, even for nightly installs. If it changed, the installer checks Bash syntax, preserves its repository and branch settings, atomically replaces itself and runs the new script with the original arguments. A failed download or validation stops the update before touching the service. Protect the branch: the new script runs as root and replaces local edits. If upgrading from an installer without self-update support, repeat the download and `sudo install` steps above once, without repeating `setup`.
+
+`update` stays on the currently installed channel. To switch, run `sudo /usr/local/sbin/syndicator update nightly` or `sudo /usr/local/sbin/syndicator update snapshot`. Check the target commit before switching: a nightly may be older than the current snapshot, and the installer does not downgrade the database schema.
+
 ```bash
-sudo /usr/local/sbin/syndicator update    # pull latest successful build on this installer’s branch
+sudo /usr/local/sbin/syndicator self-update  # refresh only the installed script
+sudo /usr/local/sbin/syndicator update    # pull latest build on the installed channel
 sudo /usr/local/sbin/syndicator status    # active release and systemd status
 sudo /usr/local/sbin/syndicator logs      # recent journal entries
 sudo /usr/local/sbin/syndicator backup    # consistent snapshot; briefly stops a running service
@@ -62,7 +83,7 @@ sudo /usr/local/sbin/syndicator restart   # after editing /etc/syndicator/enviro
 | `/etc/systemd/system/syndicator.service` | Unit running the API and background worker as `syndicator`. |
 | `/var/lib/syndicator/syndicator.db` | Persistent SQLite database, outside releases. |
 | `/var/backups/syndicator/` | Root-only snapshots with `state/` and the previous release path in `release`. |
-| `/opt/syndicator/releases/` | Installed application versions, keyed by workflow run ID and artifact ID. |
+| `/opt/syndicator/releases/` | Installed application versions, keyed by workflow run and artifact IDs or nightly release asset ID. |
 
 Keep off-host backups. Snapshots and old releases are retained; monitor disk space and prune only versions you no longer need. Do not remove the target of `current`. A power loss cannot run the script's rollback handler. For manual recovery, stop `syndicator.service`, preserve the damaged data directory separately, restore a matching snapshot's `state/` as `/var/lib/syndicator` with its ownership, point `current` at the release recorded in that snapshot, then start the unit and verify `/healthz`. An empty `release` denotes the pre-install snapshot.
 

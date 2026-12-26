@@ -4,7 +4,21 @@ A small, per-user RSS/Atom reader. The ASP.NET Core API hosts the feed refresh w
 
 ## Deploy on Linux
 
-Merges to `main` or `master` automatically build and test a self-contained Linux x86-64 release. Download **`syndicator.sh`** from the successful GitHub Actions run, use `setup` once, then `update` to pull subsequent releases. The script backs up SQLite, applies migrations and checks the systemd service. See the [deployment guide](docs/systemd.md) and [standalone script](scripts/syndicator.sh).
+Successful pushes to `main` or `master` deliver Linux x86-64 snapshots through GitHub Actions. A nightly job publishes a GitHub prerelease when the default branch changes. Download the installer directly from the repository with GitHub CLI:
+
+```bash
+gh api 'repos/mkholt/Syndicator/contents/scripts/syndicator.sh?ref=main' \
+  -H 'Accept: application/vnd.github.raw+json' > syndicator.sh
+```
+
+Review the script, then install it and choose a channel (omit `nightly` for a snapshot):
+
+```bash
+sudo install -m 0755 syndicator.sh /usr/local/sbin/syndicator
+sudo /usr/local/sbin/syndicator setup https://reader.example.org nightly
+```
+
+`update` refreshes the installer from the repository before updating the app on its current channel. Use `update snapshot` / `update nightly` to switch channels or `self-update` to refresh only the installer. The script backs up SQLite, applies migrations and checks the systemd service. See the [deployment guide](docs/systemd.md) and [standalone script](scripts/syndicator.sh).
 
 ## Build and verify
 
