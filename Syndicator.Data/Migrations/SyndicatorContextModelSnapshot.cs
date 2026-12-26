@@ -255,6 +255,9 @@ namespace Syndicator.Data.Migrations
                     b.Property<string>("Link")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Metadata")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("OwnedBy")
                         .IsConcurrencyToken()
                         .IsRequired()

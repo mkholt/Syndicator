@@ -177,4 +177,126 @@ public class FeedParserTests
         Assert.Null(items[1].Content);
         Assert.Equal(default(DateTimeOffset).UtcDateTime, items[1].UpdateTime);
     }
+
+    [Fact]
+    public void AtomCollectsAuthorsCategoriesEnclosuresAndHtmlReplies()
+    {
+        const string atom = """
+            <feed xmlns="http://www.w3.org/2005/Atom" xml:base="../articles/">
+              <author><name>Editor</name></author><author><name>Desk</name></author><rights>Publisher</rights>
+              <entry><id>one</id>
+                <author><name> Alice </name><email>alice@example.org</email></author>
+                <author><email>bob@example.org</email></author><author><name>ALICE</name></author>
+                <category term="sci" label="Science"/><category term="science"/><category term="Space"/>
+                <rights> Authors </rights>
+                <link rel="enclosure" href="episode.mp3" xml:base="audio/" type="audio/mpeg" length="1234" title="Episode"/>
+                <link rel="enclosure" href="audio/episode.mp3"/><link rel="enclosure" href="/notes.pdf" length="oops"/>
+                <link rel="replies" href="comments.atom" type="application/atom+xml"/>
+                <link rel="replies" href="comments" type="text/html"/>
+                <link rel="alternate" href="story"/>
+              </entry>
+              <entry><id>two</id></entry>
+            </feed>
+            """;
+        var items = Parse(atom, FeedUri);
+        Assert.Equal("https://example.org/articles/story", items[0].Link);
+        Assert.Equal("Alice, bob@example.org", items[0].Author);
+        var metadata = items[0].Metadata!;
+        Assert.Equal(["Alice", "bob@example.org"], metadata.Authors);
+        Assert.Equal(["Science", "Space"], metadata.Categories);
+        Assert.Equal("Authors", metadata.Rights);
+        Assert.Equal("https://example.org/articles/comments", metadata.Comments);
+        Assert.Equal(2, metadata.Attachments.Length);
+        var audio = metadata.Attachments[0];
+        Assert.Equal("https://example.org/articles/audio/episode.mp3", audio.Url);
+        Assert.Equal("audio/mpeg", audio.MimeType);
+        Assert.Equal("Episode", audio.Title);
+        Assert.Equal(1234, audio.Size);
+        Assert.Equal("https://example.org/notes.pdf", metadata.Attachments[1].Url);
+        Assert.Null(metadata.Attachments[1].Size);
+        Assert.Equal("Editor, Desk", items[1].Author);
+        Assert.Equal(["Editor", "Desk"], items[1].Metadata!.Authors);
+        Assert.Equal("Publisher", items[1].Metadata!.Rights);
+    }
+
+    [Fact]
+    public void RssMergesEnclosuresWithMediaGroupsAndDublinCore()
+    {
+        const string rss = """
+            <rss version="2.0" xmlns:m="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/"
+                 xmlns:terms="http://purl.org/dc/terms/">
+              <channel><copyright>Publisher</copyright>
+                <item xml:base="../shows/"><guid isPermaLink="false">episode</guid>
+                  <dc:creator> A </dc:creator><terms:creator>B</terms:creator><dc:creator>a</dc:creator>
+                  <category> News </category><dc:subject>news</dc:subject><terms:subject>Radio</terms:subject>
+                  <dc:rights>CC BY</dc:rights><comments xml:base="forum/">thread</comments>
+                  <enclosure url="media/a.mp3" type="audio/mpeg" length="3000000000"/>
+                  <m:group xml:base="media/">
+                    <m:title>Show</m:title><m:category>Interviews</m:category>
+                    <m:content url="./a.mp3" duration="12.5"><m:title> Audio </m:title></m:content>
+                    <m:content url="video.mp4" type="video/mp4" fileSize="2345" duration="24">
+                      <m:thumbnail xml:base="../images/" url="cover.jpg"/>
+                    </m:content>
+                  </m:group>
+                  <m:thumbnail url="other.jpg"/>
+                </item>
+                <item><guid isPermaLink="false">next</guid><author>Writer</author><author>Other</author>
+                  <enclosure url="next.mp3" length="-1"/></item>
+              </channel>
+            </rss>
+            """;
+        var items = Parse(rss, FeedUri);
+        Assert.Equal("A, B", items[0].Author);
+        var metadata = items[0].Metadata!;
+        Assert.Equal(["A", "B"], metadata.Authors);
+        Assert.Equal(["News", "Radio", "Interviews"], metadata.Categories);
+        Assert.Equal("CC BY", metadata.Rights);
+        Assert.Equal("https://example.org/shows/forum/thread", metadata.Comments);
+        Assert.Equal("https://example.org/shows/images/cover.jpg", metadata.Thumbnail);
+        Assert.Equal(2, metadata.Attachments.Length);
+        var audio = metadata.Attachments[0];
+        Assert.Equal("https://example.org/shows/media/a.mp3", audio.Url);
+        Assert.Equal("Audio", audio.Title);
+        Assert.Equal("audio/mpeg", audio.MimeType);
+        Assert.Equal(3000000000L, audio.Size);
+        Assert.Equal(12.5, audio.DurationSeconds);
+        var video = metadata.Attachments[1];
+        Assert.Equal("https://example.org/shows/media/video.mp4", video.Url);
+        Assert.Equal("Show", video.Title);
+        Assert.Equal("video/mp4", video.MimeType);
+        Assert.Equal(2345, video.Size);
+        Assert.Equal(24, video.DurationSeconds);
+        Assert.Equal("Writer, Other", items[1].Author);
+        Assert.Equal("Publisher", items[1].Metadata!.Rights);
+        Assert.Null(Assert.Single(items[1].Metadata!.Attachments).Size);
+    }
+
+    [Fact]
+    public void MetadataRejectsUnsafeAndUnresolvedUrlsAndInvalidMediaNumbers()
+    {
+        const string rss = """
+            <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
+              <item><guid isPermaLink="false">one</guid>
+                <comments>javascript:bad()</comments><media:thumbnail url="data:text/plain,bad"/>
+                <enclosure url="file:///bad"/><media:content url="https://user:pass@example.org/bad"/>
+                <media:content url="unresolved"/><media:content url="ftp://example.org/file"/>
+              </item>
+              <item><guid isPermaLink="false">two</guid>
+                <media:thumbnail url="https://cdn.example.org/cover"/>
+                <media:content url="https://cdn.example.org/a" duration="Infinity" fileSize="-123"/>
+                <media:content url="https://cdn.example.org/A" duration="NaN" fileSize="bad"/>
+              </item>
+            </channel></rss>
+            """;
+        var items = Parse(rss);
+        Assert.Null(items[0].Metadata);
+        var metadata = items[1].Metadata!;
+        Assert.Equal("https://cdn.example.org/cover", metadata.Thumbnail);
+        Assert.Equal(2, metadata.Attachments.Length);
+        Assert.All(metadata.Attachments, file =>
+        {
+            Assert.Null(file.Size);
+            Assert.Null(file.DurationSeconds);
+        });
+    }
 }

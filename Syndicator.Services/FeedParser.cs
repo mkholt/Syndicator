@@ -10,7 +10,7 @@ using Syndicator.Data.Models;
 
 namespace Syndicator.Services
 {
-    public sealed class FeedParser(HtmlSanitizer sanitizer)
+    public sealed partial class FeedParser(HtmlSanitizer sanitizer)
     {
         public (SyndicationFeed Source, Item[] Items) Parse(int feedId, byte[] body, CancellationToken token, Uri? feedUri = null)
         {
@@ -18,30 +18,33 @@ namespace Syndicator.Services
             using var stream = new MemoryStream(body);
             // Cap structural work before the synchronous library materializes its object graph.
             var entries = 0;
-            var hasBase = false;
+            var normalize = false;
             using (var check = XmlReader.Create(stream, settings))
                 while (check.Read())
                 {
                     token.ThrowIfCancellationRequested();
-                    hasBase |= check.NodeType == XmlNodeType.Element && check.GetAttribute("base", XNamespace.Xml.NamespaceName) != null;
+                    if (check.NodeType == XmlNodeType.Element)
+                        normalize |= check.GetAttribute("base", XNamespace.Xml.NamespaceName) != null
+                            || (check.LocalName is "link" or "enclosure" && InvalidLength(check.GetAttribute("length")));
                     if (check.Depth > 128) throw new XmlException();
                     if (check.NodeType == XmlNodeType.Element && check.LocalName is "item" or "entry" && ++entries > 10000)
                         throw new XmlException();
                 }
             stream.Position = 0;
-            settings.IgnoreWhitespace = hasBase;
+            settings.IgnoreWhitespace = normalize;
             using var reader = XmlReader.Create(stream, settings);
             token.ThrowIfCancellationRequested();
             reader.MoveToContent();
             var atom = reader.LocalName == "feed";
-            var source = hasBase ? LoadWithBases(reader, feedUri) : SyndicationFeed.Load(reader);
-            var feedAuthor = GetAuthor(source.Authors) ?? Creator(source.ElementExtensions);
+            var source = normalize ? LoadNormalized(reader, feedUri) : SyndicationFeed.Load(reader);
+            var feedAuthors = Authors(source.Authors, source.ElementExtensions);
+            var feedRights = Rights(source.Copyright, source.ElementExtensions);
             token.ThrowIfCancellationRequested();
             var items = new Dictionary<string, Item>(StringComparer.Ordinal);
             foreach (var entry in source.Items)
             {
                 token.ThrowIfCancellationRequested();
-                var item = MapItem(feedId, entry, feedAuthor, feedUri, atom);
+                var item = MapItem(feedId, entry, feedAuthors, feedRights, feedUri, atom);
                 items.TryAdd(item.UniqueId, item);
             }
             token.ThrowIfCancellationRequested();
@@ -50,7 +53,7 @@ namespace Syndicator.Services
 
         // The syndication formatter cannot combine two relative xml:base values. Resolve
         // declarations before loading, but never synthesize a feed base for icon discovery.
-        private static SyndicationFeed LoadWithBases(XmlReader reader, Uri? feedUri)
+        private static SyndicationFeed LoadNormalized(XmlReader reader, Uri? feedUri)
         {
             var document = XDocument.Load(reader);
             var name = XNamespace.Xml + "base";
@@ -63,11 +66,14 @@ namespace Syndicator.Services
                 else
                     attribute.Remove();
             }
+            // Invalid optional lengths otherwise cause the formatter to reject the whole feed.
+            foreach (var element in document.Descendants().Where(e => e.Name.LocalName is "link" or "enclosure"))
+                if (InvalidLength((string?)element.Attribute("length"))) element.Attribute("length")!.Remove();
             using var normalized = document.CreateReader();
             return SyndicationFeed.Load(normalized);
         }
 
-        private Item MapItem(int feedId, SyndicationItem i, string? feedAuthor, Uri? feedUri, bool atom)
+        private Item MapItem(int feedId, SyndicationItem i, string[] feedAuthors, string? feedRights, Uri? feedUri, bool atom)
         {
             // Invalid dates can surface lazily, including during fallback ID serialization.
             DateTimeOffset published, updated;
@@ -76,19 +82,20 @@ namespace Syndicator.Services
             try { updated = i.LastUpdatedTime; }
             catch (XmlException) { updated = i.LastUpdatedTime = default; }
             if (published == default)
-                DateTimeOffset.TryParse(DublinCore(i.ElementExtensions, "date"), CultureInfo.InvariantCulture,
+                DateTimeOffset.TryParse(DublinCore(i.ElementExtensions, "date").FirstOrDefault(), CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal, out published);
             if (published == default) published = updated == default ? DateTimeOffset.UnixEpoch : updated;
 
             var basis = i.BaseUri ?? feedUri;
             var link = GetLink(i.Links, basis);
+            var metadata = ReadMetadata(i, basis, feedAuthors, feedRights);
             return new Item
             {
                 FeedId = feedId,
                 Unread = true,
                 Title = string.IsNullOrWhiteSpace(i.Title?.Text) ? "(untitled)" : i.Title.Text,
-                Author = GetAuthor(i.Authors) ?? Creator(i.ElementExtensions)
-                    ?? GetAuthor(i.SourceFeed?.Authors) ?? feedAuthor,
+                Author = metadata?.Authors.Length > 0 ? string.Join(", ", metadata.Authors) : null,
+                Metadata = metadata,
                 Content = ReadContent(i, basis ?? link, atom),
                 Datetime = published.UtcDateTime,
                 UpdateTime = updated.UtcDateTime,
@@ -121,7 +128,7 @@ namespace Syndicator.Services
 
         private static Uri? WebUri(Uri? basis, string? value) =>
             !string.IsNullOrWhiteSpace(value) && Uri.TryCreate(basis, value.Trim(), out var uri)
-                && uri.Scheme is "http" or "https" ? uri : null;
+                && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0 ? uri : null;
 
         private static Uri? GetLink(IEnumerable<SyndicationLink> links, Uri? basis)
         {
@@ -138,25 +145,6 @@ namespace Syndicator.Services
                 fallback ??= uri;
             }
             return fallback;
-        }
-
-        private static string? GetAuthor(IEnumerable<SyndicationPerson>? authors) => authors?
-            .Select(a => string.IsNullOrWhiteSpace(a.Name) ? a.Email : a.Name)
-            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
-
-        private static string? Creator(SyndicationElementExtensionCollection extensions) => DublinCore(extensions, "creator");
-
-        private static string? DublinCore(SyndicationElementExtensionCollection extensions, string name)
-        {
-            foreach (var extension in extensions)
-            {
-                if (extension.OuterName != name || extension.OuterNamespace is not
-                    ("http://purl.org/dc/elements/1.1/" or "http://purl.org/dc/terms/")) continue;
-                using var reader = extension.GetReader();
-                var value = ((XElement)XNode.ReadFrom(reader)).Value.Trim();
-                if (value.Length > 0) return value;
-            }
-            return null;
         }
 
         private string? ReadContent(SyndicationItem item, Uri? basis, bool atom)

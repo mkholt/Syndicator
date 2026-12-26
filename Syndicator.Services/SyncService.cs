@@ -58,7 +58,7 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
             var (source, items) = parser.Parse(id, response.Body, token, response.FinalUri);
             if (feed.Icon == null || options?.RefreshImage == true)
                 feed.Icon = await images.FindIcon(source, token) ?? feed.Icon;
-            added = await StageNewItems(id, items, token);
+            added = await StageItems(id, items, token);
         }
         feed.ValidatorTarget = response.Target;
         feed.ETag = response.ETag ?? (response.Unchanged ? feed.ETag : null);
@@ -73,20 +73,40 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
         return await Commit(feed, claim, new SyncStatus(id, added), token);
     }
 
-    private async Task<int> StageNewItems(int id, Item[] items, CancellationToken token)
+    private async Task<int> StageItems(int id, Item[] items, CancellationToken token)
     {
         var added = 0;
         foreach (var batch in items.Chunk(250))
         {
             var ids = batch.Select(i => i.UniqueId).ToArray();
             var existing = await db.Items.Where(i => i.FeedId == id && ids.Contains(i.UniqueId))
-                .Select(i => i.UniqueId).ToHashSetAsync(token);
-            var fresh = batch.Where(i => !existing.Contains(i.UniqueId)).ToArray();
-            db.Items.AddRange(fresh);
-            added += fresh.Length;
+                .ToDictionaryAsync(i => i.UniqueId, token);
+            foreach (var item in batch)
+            {
+                if (!existing.TryGetValue(item.UniqueId, out var stored))
+                {
+                    db.Items.Add(item);
+                    added++;
+                    continue;
+                }
+                // An older dated revision must not overwrite a newer one. RSS often
+                // has no revision timestamp; accept edits on a fresh 200 response.
+                if (item.UpdateTime != default && item.UpdateTime < stored.UpdateTime) continue;
+                stored.Title = item.Title;
+                stored.Content = item.Content;
+                stored.Link = item.Link;
+                stored.Author = item.Author;
+                if (item.Datetime != DateTime.UnixEpoch) stored.Datetime = item.Datetime;
+                if (item.UpdateTime != default) stored.UpdateTime = item.UpdateTime;
+                if (stored.Metadata != item.Metadata && !SameMetadata(stored.Metadata, item.Metadata))
+                    stored.Metadata = item.Metadata;
+            }
         }
         return added;
     }
+
+    private static bool SameMetadata(Models.DTO.ArticleMetadata? left, Models.DTO.ArticleMetadata? right) =>
+        left != null && right != null && System.Text.Json.JsonSerializer.Serialize(left) == System.Text.Json.JsonSerializer.Serialize(right);
 
     public async Task<Result> RecordFailure(int id, Guid claim, Exception error, CancellationToken token)
     {

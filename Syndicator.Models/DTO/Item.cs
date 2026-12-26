@@ -18,6 +18,8 @@
 
         public string? Author { get; set; }
 
+        public ArticleMetadata? Metadata { get; set; }
+
         public bool Unread { get; set; }
 
         public bool Starred { get; set; }

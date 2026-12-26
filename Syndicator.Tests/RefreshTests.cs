@@ -107,6 +107,55 @@ public sealed class RefreshTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CorrectionsRefreshPublisherFieldsWithoutChangingReaderStateOrCounts()
+    {
+        var revision = 1;
+        handler.Reply = (_, _) => Task.FromResult(Xml($"""
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry><id>story</id><title>Revision {revision}</title>
+                <published>2024-01-01T00:00:00Z</published><updated>2024-01-0{revision}T12:00:00Z</updated>
+                <category term="Tag {revision}"/><content>Body {revision}</content>
+                <link rel="enclosure" type="audio/mpeg" href="/episode{revision}.mp3"/>
+              </entry>
+            </feed>
+            """));
+        Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        var item = await db.Items.SingleAsync();
+        item.Unread = false;
+        item.Starred = true;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        revision = 2;
+        Assert.Equal(0, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        revision = 1;
+        Assert.Equal(0, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        var updated = await db.Items.SingleAsync();
+        Assert.Equal(item.ItemId, updated.ItemId);
+        Assert.Equal("Revision 2", updated.Title);
+        Assert.Equal("Body 2", updated.Content);
+        Assert.Equal("Tag 2", Assert.Single(updated.Metadata!.Categories));
+        var page = (await new ItemsController(db).GetItems()).Value!;
+        Assert.Equal("Tag 2", Assert.Single(Assert.Single(page.Items).Metadata!.Categories));
+        Assert.Equal("https://example.org/episode2.mp3", Assert.Single(updated.Metadata.Attachments).Url);
+        Assert.False(updated.Unread);
+        Assert.True(updated.Starred);
+    }
+
+    [Fact]
+    public async Task RssEditsWithoutRevisionDatesAreApplied()
+    {
+        Assert.Equal(1, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        handler.Reply = (_, _) => Task.FromResult(Xml("""
+            <rss version="2.0"><channel><item><guid isPermaLink="false">sample-1</guid>
+            <title>Correction</title><description>Changed</description></item></channel></rss>
+            """));
+        Assert.Equal(0, (await Manual.SyncFeed(1)).Value!.ItemCount);
+        var item = await db.Items.SingleAsync();
+        Assert.Equal("Changed", item.Content);
+        Assert.Equal(2024, item.Datetime.Year);
+    }
+
+    [Fact]
     public async Task RelativeArticleLinkUsesFinalFeedLocation()
     {
         handler.Reply = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
