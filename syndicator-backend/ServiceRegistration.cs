@@ -32,6 +32,7 @@ public static class ServiceRegistration
         services.AddScoped<HtmlSanitizer>();
         services.AddHttpClient("feeds", client =>
         {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Syndicator/1.0");
             client.Timeout = TimeSpan.FromSeconds(30);
             client.MaxResponseContentBufferSize = 10 * 1024 * 1024;
         }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(FeedHttp.Handler);

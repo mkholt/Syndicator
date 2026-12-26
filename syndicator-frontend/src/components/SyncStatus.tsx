@@ -43,6 +43,6 @@ export const SyncStatus: React.FC<SyncStatusProps> = ({ status, compact }) => (
 				</pre>
 			)}
 		</Typography>
-		{!compact && status?.error ? (<Typography><pre>{status.error}</pre></Typography>) : (<></>)}
+		{!compact && status?.error ? (<Typography>{status.error}</Typography>) : (<></>)}
 	</>
 )

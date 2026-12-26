@@ -87,7 +87,7 @@ async function journey(browser, mobile) {
 					pageRequests++
 					if (failPage) return route.fulfill({status:503})
 					assert.equal(cursor, 'page-two')
-					return route.fulfill({json:{items:[{...item,unread:true,itemId:2,title:'Second story'}],nextCursor:null}})
+					return route.fulfill({json:{items:[{...item,unread:true,itemId:2,title:'Second story',content:'<img src="/slow.jpg" alt="Snow">'}],nextCursor:null}})
 				}
 				return route.fulfill({json:{items:[item],nextCursor:'page-two'}})
 			}
@@ -285,11 +285,34 @@ async function journey(browser, mobile) {
 		await go('starred')
 		await page.getByText(/No starred articles/).waitFor()
 		feeds[0].status = {status:false, error:'Publisher offline', syncTime:'2026-01-01'}
+		await go('feed/edit')
+		await activate(button('Failed'))
+		await page.getByText('Oslo',{exact:true}).waitFor()
+		assert.equal(await page.getByText('Bergen',{exact:true}).count(),0)
+		await activate(button('Successful'))
+		await page.getByText('No matching feeds').waitFor()
+		await activate(button('All'))
+		await page.getByText('Bergen',{exact:true}).waitFor()
 		await go('feed/1')
 		await page.getByText(/Sync failed: Publisher offline/).waitFor()
 		await activate(button('Retry sync'))
 		await page.getByText(/Sync failed: Publisher offline/).waitFor({state:'hidden'})
 		await button('Sync').waitFor()
+		await go('feed/edit')
+		await activate(button('Successful'))
+		await page.getByText('Oslo',{exact:true}).waitFor()
+		assert.equal(await page.getByText('Bergen',{exact:true}).count(),0)
+		// Keep the lead image pending until the article transition finishes.
+		let releaseImage
+		const slowImage = new Promise(resolve => { releaseImage = resolve })
+		await page.route('**/slow.jpg', async route => { await slowImage; await route.abort() })
+		await page.addInitScript(() => {
+			const start = document.startViewTransition.bind(document)
+			document.startViewTransition = callback => {
+				window.articleTransition = start(callback)
+				return window.articleTransition
+			}
+		})
 		paging = true
 		item.unread = true
 		await go('articles')
@@ -301,6 +324,18 @@ async function journey(browser, mobile) {
 			await page.keyboard.press('j')
 		}
 		await page.getByRole('heading',{name:'Second story'}).waitFor()
+		if (!mobile) {
+			await page.waitForFunction(() => window.articleTransition && !document.activeViewTransition)
+			await page.evaluate(() => window.articleTransition.ready)
+			assert.equal(await page.locator('article img').evaluate(img => img.complete),false)
+			await page.emulateMedia({reducedMotion:'reduce'})
+			await page.evaluate(() => { window.articleTransition = null })
+			await page.keyboard.press('k')
+			await page.getByRole('heading',{name:'Winter dispatch'}).waitFor()
+			assert.equal(await page.evaluate(() => window.articleTransition),null)
+			await page.emulateMedia({reducedMotion:'no-preference'})
+		}
+		releaseImage()
 		assert.equal(pageRequests,1)
 		await page.reload()
 		await button('Load more').waitFor()
