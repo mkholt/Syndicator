@@ -28,7 +28,7 @@ export const FeedDeleteButton: React.FC<FeedDeleteActionProps> = ({ feed, iconOn
 							Delete
 						</Button>
 					) : (
-						<DeleteTwoTone twoToneColor={token.colorError} onClick={e => e.stopPropagation()} />
+						<DeleteTwoTone twoToneColor={token.colorError} onClick={(e) => e.stopPropagation()} />
 					)}
 				</Popconfirm>
 			</Tooltip>

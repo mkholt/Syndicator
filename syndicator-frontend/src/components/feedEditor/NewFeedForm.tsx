@@ -10,10 +10,10 @@ export type NewFeedFormProps = {
 }
 
 export const NewFeedForm: React.FC<NewFeedFormProps> = ({ open, onClose }) => {
-	const [ action, contextHolder ] = useAction()
+	const [action, contextHolder] = useAction()
 	const queryClient = useQueryClient()
 
-	const [ form ] = Form.useForm<FeedFormValues>()
+	const [form] = Form.useForm<FeedFormValues>()
 
 	const onOk = React.useCallback(async () => {
 		try {

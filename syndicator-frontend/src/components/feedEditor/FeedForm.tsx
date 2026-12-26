@@ -1,9 +1,22 @@
+import { selection } from "./FeedEditor.module.css"
 import { WebhookButton } from "./WebhookButton"
 import React from "react"
 import { Feed, FeedCreate, type BaseTag } from "models"
 import { FeedDeleteButton } from "./FeedDeleteButton"
 import { FeedIcon, FeedSyncButton, SyncStatus } from "components"
-import { Button, Checkbox, Form, Grid, type FormInstance, FormProps, Input, Select, type SelectProps, Space, Tag } from "antd"
+import {
+	Button,
+	Checkbox,
+	Form,
+	Grid,
+	type FormInstance,
+	FormProps,
+	Input,
+	Select,
+	type SelectProps,
+	Space,
+	Tag
+} from "antd"
 import { useTags } from "hooks"
 import { SaveOutlined, UndoOutlined } from "@ant-design/icons"
 
@@ -16,37 +29,48 @@ type FullProps = {
 	onFinish: (feedId: number, values: FeedFormValues) => void
 }
 
-export type FeedFormProps = 
-	| { mode: "compact", form: FormInstance<FeedFormValues> }
-	| { mode: "full" } & FullProps
+export type FeedFormProps = { mode: "compact"; form: FormInstance<FeedFormValues> } | ({ mode: "full" } & FullProps)
 
 export const FeedForm = (props: FeedFormProps) => {
 	const { data: tags } = useTags()
 
-	const [ form ] = Form.useForm<FeedFormValues>()
+	const [form] = Form.useForm<FeedFormValues>()
 
 	const feed = props.mode == "full" ? props.feed : undefined
 
-	const values = React.useMemo(() => feed ? ({
-		"name": feed.name,
-		"url": feed.url,
-		"tags": feed.tags,
-		"disabled": feed.disabled
-	}) : ({}), [feed])
+	const values = React.useMemo(
+		() =>
+			feed
+				? {
+						name: feed.name,
+						url: feed.url,
+						tags: feed.tags,
+						disabled: feed.disabled
+					}
+				: {},
+		[feed]
+	)
 
-	const tagOptions = React.useMemo(() => tags?.map(t => ({
-		value: t.name,
-		label: t.name
-	})), [tags])
+	const tagOptions = React.useMemo(
+		() =>
+			tags?.map((t) => ({
+				value: t.name,
+				label: t.name
+			})),
+		[tags]
+	)
 
 	const wide = Grid.useBreakpoint().lg
 	const offset = wide ? { offset: 3, span: 16 } : undefined
-	const formProps: FormProps<FeedFormValues> = props.mode == "full" ? {
-		layout: wide ? "horizontal" : "vertical",
-		labelCol: wide ? { span: 3 } : undefined,
-		wrapperCol: wide ? { span: 16 } : undefined,
-		onFinish: v => props.onFinish(props.feed.id, v)
-	} : { layout: "vertical" }
+	const formProps: FormProps<FeedFormValues> =
+		props.mode == "full"
+			? {
+					layout: wide ? "horizontal" : "vertical",
+					labelCol: wide ? { span: 3 } : undefined,
+					wrapperCol: wide ? { span: 16 } : undefined,
+					onFinish: (v) => props.onFinish(props.feed.id, v)
+				}
+			: { layout: "vertical" }
 
 	return (
 		<>
@@ -56,9 +80,15 @@ export const FeedForm = (props: FeedFormProps) => {
 				</Form.Item>
 
 				{feed?.url === null ? (
-					<Form.Item label="Webhook"><WebhookButton feedId={feed.id} /></Form.Item>
+					<Form.Item label="Webhook">
+						<WebhookButton feedId={feed.id} />
+					</Form.Item>
 				) : (
-					<Form.Item name="url" label="URL" rules={[{ required: true, message: "Please enter feed URL" }, { type: "url" }]}>
+					<Form.Item
+						name="url"
+						label="URL"
+						rules={[{ required: true, message: "Please enter feed URL" }, { type: "url" }]}
+					>
 						<Input />
 					</Form.Item>
 				)}
@@ -68,20 +98,26 @@ export const FeedForm = (props: FeedFormProps) => {
 				</Form.Item>
 
 				{props.mode === "full" && (
-					<Form.Item name="disabled" valuePropName="checked" wrapperCol={offset}
-						extra="Hide this feed and stop automatic updates. Saved articles and tags are kept.">
+					<Form.Item
+						name="disabled"
+						valuePropName="checked"
+						wrapperCol={offset}
+						extra="Hide this feed and stop automatic updates. Saved articles and tags are kept."
+					>
 						<Checkbox>Disable feed</Checkbox>
 					</Form.Item>
 				)}
 
-				{props.mode === "full" && props.feed.url !== null && <>
-					<Form.Item label="Icon">
-						<FeedIcon feed={props.feed} iconSize={32} />
-					</Form.Item>
-					<Form.Item wrapperCol={offset}>
-						<SyncStatus status={props.feed.status} />
-					</Form.Item>
-				</>}
+				{props.mode === "full" && props.feed.url !== null && (
+					<>
+						<Form.Item label="Icon">
+							<FeedIcon feed={props.feed} large />
+						</Form.Item>
+						<Form.Item wrapperCol={offset}>
+							<SyncStatus status={props.feed.status} />
+						</Form.Item>
+					</>
+				)}
 
 				{props.mode === "full" ? (
 					<Form.Item wrapperCol={offset}>
@@ -96,29 +132,27 @@ export const FeedForm = (props: FeedFormProps) => {
 							<FeedDeleteButton feed={props.feed} />
 						</Space>
 					</Form.Item>
-				) : (<></>)}
+				) : (
+					<></>
+				)}
 			</Form>
 		</>
 	)
 }
 
-const onRenderTag = (tags: BaseTag[]) => ({ label, value, closable, onClose }: CustomTagProps) => {
-	const onPreventMouseDown = (event: React.MouseEvent<HTMLSpanElement>) => {
-		event.preventDefault()
-		event.stopPropagation()
+const onRenderTag =
+	(tags: BaseTag[]) =>
+	({ label, value, closable, onClose }: CustomTagProps) => {
+		const onPreventMouseDown = (event: React.MouseEvent<HTMLSpanElement>) => {
+			event.preventDefault()
+			event.stopPropagation()
+		}
+
+		const color = tags?.find((t) => t.name === value)?.color
+
+		return (
+			<Tag onMouseDown={onPreventMouseDown} closable={closable} onClose={onClose} className={selection} color={color}>
+				{label}
+			</Tag>
+		)
 	}
-
-	const color = tags?.find(t => t.name === value)?.color
-
-	return (
-		<Tag
-			onMouseDown={onPreventMouseDown}
-			closable={closable}
-			onClose={onClose}
-			style={{ marginRight: 3 }}
-			color={color}
-		>
-			{label}
-		</Tag>
-	)
-}

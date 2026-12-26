@@ -22,7 +22,7 @@ export const routes: RouteObject[] = [
 			},
 			{
 				path: "tag/edit",
-				lazy: async () => ({Component: (await import("routes/TagEditor")).TagEditor})
+				lazy: async () => ({ Component: (await import("routes/TagEditor")).TagEditor })
 			},
 			{
 				path: "tag/:id",
@@ -30,7 +30,7 @@ export const routes: RouteObject[] = [
 			},
 			{
 				path: "feed/edit",
-				lazy: async () => ({Component: (await import("routes/FeedEditor")).FeedEditor})
+				lazy: async () => ({ Component: (await import("routes/FeedEditor")).FeedEditor })
 			},
 			{
 				path: "feed/:id",

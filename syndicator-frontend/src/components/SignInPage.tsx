@@ -1,3 +1,4 @@
+import { signIn, panel } from "./SignInPage.module.css"
 import React from "react"
 import { SignInButton } from "components"
 import { Flex, Typography } from "antd"
@@ -5,9 +6,9 @@ import logo from "assets/logo.svg"
 
 export const SignInPage = () => {
 	return (
-		<Flex justify="center" align="center" style={{ minHeight: "100dvh", padding: 16, boxSizing: "border-box" }}>
-			<Flex align="center" justify="center" vertical style={{ maxWidth: "100%" }}>
-				<img style={{ width: "min(100%, 42dvh, 320px)" }} src={logo} alt="Syndicator logo" />
+		<Flex justify="center" align="center" className={signIn}>
+			<Flex align="center" justify="center" vertical className={panel}>
+				<img src={logo} alt="Syndicator logo" />
 				<Typography>
 					<Typography.Title>Syndicator</Typography.Title>
 				</Typography>

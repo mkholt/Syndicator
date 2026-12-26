@@ -8,12 +8,15 @@ export type TagFormProps = {
 }
 
 export const TagForm = ({ tag }: TagFormProps) => {
-	const [ form ] = Form.useForm<TagCreate>()
+	const [form] = Form.useForm<TagCreate>()
 
-	const values = React.useMemo(() => ({
-		"name": tag.name,
-		"color": tag.color
-	}), [tag])
+	const values = React.useMemo(
+		() => ({
+			name: tag.name,
+			color: tag.color
+		}),
+		[tag]
+	)
 
 	const formProps: FormProps<TagCreate> = {
 		labelCol: { span: 3 },

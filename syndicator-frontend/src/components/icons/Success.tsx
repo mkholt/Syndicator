@@ -11,9 +11,7 @@ export type SuccessProps = {
 export const Success: React.FC<SuccessProps> = ({ message, tooltip }) => {
 	const onRenderIcon = (t: GlobalToken) => <CheckCircleTwoTone twoToneColor={t.colorSuccess} />
 
-	const messageProps = message
-		? { message, messageType: "success", tooltip }
-		: {}
+	const messageProps = message ? { message, messageType: "success", tooltip } : {}
 
 	return <BaseIcon {...messageProps} onRenderIcon={onRenderIcon} />
 }

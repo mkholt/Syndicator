@@ -1,0 +1,70 @@
+.media {
+	&:not(:empty) {
+		margin-block: var(--space-lg);
+	}
+
+	& > img {
+		display: block;
+		margin-inline: auto;
+		max-height: var(--artwork-height);
+		object-fit: contain;
+		border-radius: var(--media-radius);
+	}
+
+	&[data-podcast="true"] {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-lg);
+
+		& > img {
+			width: var(--podcast-width);
+			aspect-ratio: 1;
+		}
+	}
+
+	& .players {
+		flex: 1 1 var(--player-width);
+		min-width: 0;
+
+		& figure {
+			margin: 0;
+
+			& + figure {
+				margin-top: var(--space-lg);
+			}
+		}
+
+		& :is(audio, video) {
+			display: block;
+			width: 100%;
+		}
+
+		& video {
+			max-height: var(--video-height);
+			border-radius: var(--media-radius);
+			background: var(--video-background);
+		}
+
+		& figcaption {
+			margin-top: var(--caption-gap);
+			font-size: var(--caption-size);
+		}
+	}
+}
+
+@keyframes fadeImage {
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
+}
+
+.loaded {
+	@media (prefers-reduced-motion: no-preference) {
+		animation: fadeImage var(--motion-duration) linear;
+	}
+}

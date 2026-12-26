@@ -28,7 +28,7 @@ From the repository root:
 
 ```bash
 ./scripts/build.sh            # restore/build .NET projects, frozen Yarn install, tsc and Vite
-./scripts/check.sh            # includes build, xUnit, ESLint, Vitest and model comparison
+./scripts/check.sh            # includes build, xUnit, ESLint, Stylelint, Prettier, Vitest and model comparison
 (cd syndicator-frontend && yarn audit)
 git status --short            # empty after a clean checkout
 ```
@@ -51,6 +51,14 @@ dotnet test Syndicator.Tests --no-build
 (cd syndicator-frontend && yarn install --frozen-lockfile && yarn build && yarn lint && yarn test)
 ./scripts/models.sh --check
 ```
+
+### Frontend styling
+
+In `syndicator-frontend`, use named imports from `*.module.css`. Nest child selectors and states under their parent and put shared colors, dimensions and typography in `src/base.module.css`. Use classes or data attributes for state, including Ant Design’s `classNames` slots, instead of inline styles.
+
+`yarn start`, `yarn build` and `yarn lint` regenerate CSS Modules Kit declarations in the ignored `.css-types/` directory. For editor navigation, use the workspace TypeScript version and the recommended CSS Modules Kit extension. Run `yarn css:types` after changing selectors, or `yarn cmk --watch` in a second terminal for continuous generation.
+
+`yarn lint` checks types, ESLint, static HTML/SVG, Stylelint and Prettier. Use `yarn format` to format handwritten sources and tests; generated models are excluded.
 
 ### DTO changes
 

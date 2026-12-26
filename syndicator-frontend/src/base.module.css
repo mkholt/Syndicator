@@ -1,0 +1,110 @@
+:root {
+	/* Typography and colors */
+	--font-ui:
+		-apple-system, blinkmacsystemfont, "Segoe UI", roboto, oxygen, ubuntu, cantarell, "Fira Sans", "Droid Sans",
+		"Helvetica Neue", sans-serif;
+	--font-code: source-code-pro, menlo, monaco, consolas, "Courier New", monospace;
+	--border-width: 1px;
+	--accent: #438aff;
+	--highlight: #438aff30;
+	--divider: var(--border-width) solid #8885;
+	--sidebar-divider: var(--border-width) solid #8883;
+	--shortcut-divider: var(--border-width) solid #8884;
+	--muted: GrayText;
+	--logo-background: white;
+	--video-background: black;
+	--link: LinkText;
+	--focus-width: 3px;
+	--selected-shadow: inset 4px 0 var(--accent);
+	--motion-duration: 180ms;
+
+	/* Spacing */
+	--space-3: 3px;
+	--space-4: 4px;
+	--space-6: 6px;
+	--space-8: 8px;
+	--space-12: 12px;
+	--space-16: 16px;
+	--space-20: 20px;
+	--space-24: 24px;
+	--space-xs: 0.25rem;
+	--space-sm: 0.5rem;
+	--space-md: 0.75rem;
+	--space-lg: 1rem;
+	--space-xl: 1.5rem;
+	--space-2xl: 2rem;
+	--space-3xl: 3rem;
+	--inset: 1em;
+
+	/* Controls and layout */
+	--touch-target: 44px;
+	--viewport-height: 100dvh;
+	--text-small: 16px;
+	--text-normal: 18px;
+	--text-large: 21px;
+	--text-largest: 24px;
+	--secondary-opacity: 0.8;
+	--media-radius: 0.5rem;
+	--sidebar-heading-height: 64px;
+	--sidebar-button-height: 40px;
+	--logo-size: 34px;
+	--sidebar-width: 230px;
+	--sidebar-collapsed-width: 64px;
+	--settings-width: 420px;
+	--drawer-width: min(340px, 86vw);
+	--welcome-width: 52ch;
+	--sign-in-logo-width: min(100%, 42dvh, 320px);
+
+	/* Reader */
+	--list-width: 32%;
+	--story-padding: var(--space-lg);
+	--compact-padding: 0.4rem var(--space-md);
+	--metadata-gap: 0.5em;
+	--compact-gap: 0.15em;
+	--excerpt-gap: 0.4em;
+	--excerpt-opacity: 0.78;
+	--story-height: 48px;
+	--article-leading: 1.65;
+	--heading-leading: 1.25;
+	--byline-size: 0.85em;
+	--caption-gap: 0.35em;
+	--caption-size: 0.9em;
+
+	/* Media */
+	--artwork-height: 55vh;
+	--podcast-width: min(9rem, 55%);
+	--player-width: 18rem;
+	--video-height: 65vh;
+
+	/* Keyboard shortcuts and notices */
+	--shortcut-size: 12px;
+	--shortcut-spacing: 0.08em;
+	--shortcut-padding: 0.35rem;
+	--key-width: 2em;
+	--key-weight: 600;
+	--notice-width: min(26rem, 70vw);
+	--notice-gap: 0.15rem;
+
+	/* Feed editor */
+	--feed-name-width: 8rem;
+	--preview-height: 40dvh;
+	--preview-width: 720px;
+	--feed-icon-size: 14px;
+	--feed-icon-large: 32px;
+}
+
+body {
+	margin: 0;
+	font-family: var(--font-ui);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+code {
+	font-family: var(--font-code);
+}
+
+:focus-visible {
+	outline: var(--focus-width) solid var(--accent) !important;
+	outline-offset: calc(-1 * var(--focus-width));
+}

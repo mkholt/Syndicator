@@ -8,7 +8,7 @@ export type FeedActionProps = {
 	feed: Feed
 }
 
-export const FeedActions: React.FC<FeedActionProps> = ({ feed }) => {	
+export const FeedActions: React.FC<FeedActionProps> = ({ feed }) => {
 	return (
 		<>
 			<Space>
