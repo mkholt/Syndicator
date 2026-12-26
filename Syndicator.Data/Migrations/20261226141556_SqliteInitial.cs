@@ -20,7 +20,19 @@ namespace Syndicator.Data.Migrations
                     OwnedBy = table.Column<string>(type: "TEXT", maxLength: 40, nullable: false),
                     Name = table.Column<string>(type: "TEXT", nullable: false),
                     URL = table.Column<string>(type: "TEXT", nullable: false),
-                    Icon = table.Column<string>(type: "TEXT", nullable: true)
+                    Icon = table.Column<string>(type: "TEXT", nullable: true),
+                    ClaimId = table.Column<Guid>(type: "TEXT", nullable: true),
+                    Disabled = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: false),
+                    ETag = table.Column<string>(type: "TEXT", nullable: true),
+                    Failures = table.Column<int>(type: "INTEGER", nullable: false, defaultValue: 0),
+                    LastModified = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    LastNewItemUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    LastSuccessUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    LeaseUntilUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    NextCheckUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    RetryAfterUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    Unchanged = table.Column<int>(type: "INTEGER", nullable: false, defaultValue: 0),
+                    ValidatorTarget = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -124,14 +136,30 @@ namespace Syndicator.Data.Migrations
                 column: "TagsId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Items_FeedId",
+                name: "IX_Items_FeedId_UniqueId",
                 table: "Items",
-                column: "FeedId");
+                columns: new[] { "FeedId", "UniqueId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Feeds_Disabled_NextCheckUtc",
+                table: "Feeds",
+                columns: new[] { "Disabled", "NextCheckUtc" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_SyncStatuses_FeedId",
                 table: "SyncStatuses",
                 column: "FeedId");
+
+            // Invalidate even if a refresh committed between reading and editing the URL.
+            migrationBuilder.Sql("""
+                CREATE TRIGGER ResetSubscription AFTER UPDATE OF URL ON Feeds WHEN NEW.URL <> OLD.URL
+                BEGIN
+                    UPDATE Feeds SET ValidatorTarget=NULL, ETag=NULL, LastModified=NULL, NextCheckUtc=NULL, RetryAfterUtc=NULL,
+                        LastSuccessUtc=NULL, LastNewItemUtc=NULL, Failures=0, Unchanged=0,
+                        ClaimId=NULL, LeaseUntilUtc=NULL, Icon=NULL WHERE FeedId=NEW.FeedId;
+                END;
+                """);
 
             migrationBuilder.Sql("""
                 CREATE VIEW FeedStatuses AS
@@ -152,6 +180,7 @@ namespace Syndicator.Data.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("DROP TRIGGER ResetSubscription");
             migrationBuilder.Sql("DROP VIEW FeedStatuses");
             migrationBuilder.DropTable(
                 name: "FeedTag");

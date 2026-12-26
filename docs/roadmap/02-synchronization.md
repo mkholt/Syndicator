@@ -20,7 +20,7 @@ Start in `Syndicator.Services/SyncService.cs` (`ReadFeed`, `MapItem`, `GetId`, `
 - [x] Fetch with a named `IHttpClientFactory` client rather than `XmlReader.Create(feedUrl)`. Configure timeouts, bounded response sizes, cancellation and a consistent outbound URL policy for feeds, redirects and images. Make icon updates best effort.
 - [x] Store ETag and Last-Modified validators per feed. Send them when available. On HTTP 304, record a successful check without parsing or inserting items. Only advance validators after successful processing; clear them when the subscription URL changes.
 - [x] Parse a bounded stream with the existing syndication library. Handle missing titles, dates, authors, links and IDs. Preserve established IDs where possible. Ensure fallback serialization is complete before deriving an ID. Document what happens when an existing article changes.
-- [x] Query only candidate identifiers in bounded batches, not every historical ID. Deduplicate within the response. Add a database uniqueness constraint scoped to the feed using an indexable identity representation. Inspect existing IDs and duplicates before migration; preserve reading state and flag ambiguous merges for review.
+- [x] Query only candidate identifiers in bounded batches, not every historical ID. Deduplicate within the response. Add a database uniqueness constraint scoped to the feed using an indexable identity representation. Enforce uniqueness in the initial schema; there is no deployed data to merge.
 - [x] Commit items, validators and success status together. Record failed attempts in a clean context after rollback. Never reinsert failed tracked items when logging errors. A canceled shutdown should release or expire the claim, not count as a publisher failure.
 
 ## 3. Schedule due feeds
@@ -55,11 +55,11 @@ Use local RSS and Atom fixtures, a controllable HTTP handler and a disposable SQ
 
 ## Verification record
 
-December 26, 2026 · Implementation `e5342c3` (based on `45b5a13`). The bounded batch replaces the sequential baseline; `FeedSync__Concurrency=1` selects sequential operation. See [configuration and upgrade instructions](../../README.md#scheduling).
+December 26, 2026 · Implementation `e5342c3` (based on `45b5a13`). The bounded batch replaces the sequential baseline; `FeedSync__Concurrency=1` selects sequential operation. See [configuration and schema notes](../../README.md#scheduling).
 
 - `./scripts/check.sh` passed: 12 backend tests, 8 frontend tests, builds, lint and generated model comparison.
 - `./scripts/package.sh && ./scripts/test-deployment.sh` passed, including repeated migrations and the packaged API health check.
 - `HostedWorkerChecksTwiceAnd304DoesNotParse` started the hosted service without a login. The RSS fixture returned 200 at startup, no request was sent at minute 9, and a conditional request received 304 at minute 10. The next interval was 20 minutes. The test checked the log for counts and duration and against fixture URL/body disclosure.
-- Disposable SQLite tests cover migration conflicts, reading flags, owner isolation, manual replay with scheduling off, bounded concurrency, claim replacement, cancellation, failed inserts, URL edits, malformed input, icons, response limits, retries and recovery. No production database or publisher was used.
+- Disposable SQLite tests cover schema recreation, feed-scoped uniqueness, reading flags, owner isolation, manual replay with scheduling off, bounded concurrency, claim replacement, cancellation, failed inserts, URL edits, malformed input, icons, response limits, retries and recovery. No production database or publisher was used.
 
-Per-feed disablement is stored internally; a reader control is deferred. Operators must review ambiguous legacy IDs before upgrading. Interrupted claims expire rather than being cleared by an uncancelable shutdown write.
+Per-feed disablement is stored internally; a reader control is deferred. Interrupted claims expire rather than being cleared by an uncancelable shutdown write.

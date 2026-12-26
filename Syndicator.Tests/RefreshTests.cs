@@ -296,30 +296,27 @@ public sealed class RefreshTests : IAsyncLifetime
         Assert.Contains("size limit", (await Manual.SyncFeed(1)).Value!.Error);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task MigrationCombinesFlagsButStopsOnConflictingContent(bool conflict)
+    [Fact]
+    public async Task InitialSchemaCanBeRecreatedAndReportsFeedStatus()
     {
-        await db.Database.MigrateAsync("20261226141556_SqliteInitial");
-        await db.Database.ExecuteSqlRawAsync("""
-            INSERT INTO Items (FeedId, OwnedBy, UniqueId, Datetime, UpdateTime, Title, Unread, Starred) VALUES
-                (1, 'alice', 'id', '2024-01-01', '2024-01-01', 'title', 0, 0),
-                (1, 'alice', 'id', '2024-01-01', '2024-01-01', 'title', 1, 1);
-            """);
-        if (conflict)
-        {
-            await db.Database.ExecuteSqlRawAsync("UPDATE Items SET Content='different' WHERE Starred=1");
-            var error = await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => db.Database.MigrateAsync());
-            Assert.Contains("Review_blank_or_ambiguous_item_IDs", error.Message);
-            Assert.Equal(2, await db.Items.CountAsync());
-            return;
-        }
+        await db.Database.MigrateAsync("0");
         await db.Database.MigrateAsync();
+        db.Add(new Feed { URL = "https://example.org/feed" });
+        await db.SaveChangesAsync();
+        await Worker.RunOnce(default);
         var status = await db.FeedStatuses.SingleAsync();
+        Assert.True(status.SyncStatus);
         Assert.Equal(1, status.ItemCount);
-        Assert.Equal(1, status.Starred);
-        Assert.Equal(0, status.Unread);
+    }
+
+    [Fact]
+    public async Task InitialSchemaEnforcesArticleIdentityPerFeed()
+    {
+        var second = new Feed { URL = "https://example.org/second" };
+        second.Items.Add(new Item { UniqueId = "id" });
+        db.Add(second);
+        db.Add(new Item { FeedId = 1, UniqueId = "id" });
+        await db.SaveChangesAsync();
         db.Add(new Item { FeedId = 1, UniqueId = "id" });
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }

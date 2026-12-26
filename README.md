@@ -103,19 +103,7 @@ Run an always-on API with persistent SQLite storage. The worker checks for due s
 
 Downloads are limited to 30 seconds and 10 MiB per feed, 4 seconds and 512 KiB per icon or homepage, with at most four redirects. XML with DTDs, depth above 128 or more than 10,000 entry/item elements is rejected. The first item per identity wins. Existing articles are never updated by sync, even if publisher content changes. Identity is the exact publisher ID, otherwise SHA-256 of the lowercased title plus `-` and first link, otherwise SHA-256 of the complete RSS item serialization. Changes to identity inputs can create a new article. Missing publication dates use the updated date or Unix epoch.
 
-### Upgrading from Phase 1
-
-Stop the API and back up the SQLite database before migrating. `ReliableSync` checks existing IDs before creating a unique `(FeedId, UniqueId)` index using SQLite's binary text comparison. For otherwise identical copies it keeps the oldest row, preserving read and starred if any copy was read or starred. Downgrading cannot restore deleted copies. Conflicting content, an owner mismatch, a blank ID or the old unflushed empty-input hash stops migration for review. Inspect affected rows locally (do not post private IDs or article data):
-
-```sql
-SELECT i.FeedId, min(i.ItemId) AS FirstItem, count(*) AS Copies
-FROM Items i JOIN Feeds f USING (FeedId)
-GROUP BY i.FeedId, i.UniqueId
-HAVING count(*) > 1 OR trim(i.UniqueId) = '' OR max(i.OwnedBy <> f.OwnedBy)
-    OR i.UniqueId = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
-```
-
-Resolve ambiguous identities against the original source and preserve reading flags before retrying. No live database is required to run the migration tests. Scheduling fields are internal; the `FeedStatuses` view continues to report the latest completed attempt. Editing the URL clears validators, icon, lease and schedule, not articles.
+The initial SQLite schema includes the scheduling fields, a unique `(FeedId, UniqueId)` index and a trigger that clears validators, icon, lease and schedule when the URL changes. Articles are retained. The `FeedStatuses` view reports the latest completed attempt. If you created a disposable development database with the earlier schema, recreate it or point the API and migration command at a fresh database.
 
 ## Troubleshooting
 
