@@ -1,6 +1,6 @@
 # Syndicator implementation roadmap
 
-These plans describe proposed work, not shipped functionality. The starting point is commit `a3a0e8bc`. Keep ASP.NET Core, EF Core, SQL Server, React, TypeScript, Vite and TanStack Query. Fix the build and ingestion path before expanding the reader. No rewrite is required.
+These plans describe proposed work, not shipped functionality. The starting point is commit `a3a0e8bc`. Use ASP.NET Core, EF Core, SQLite by default (SQL Server for existing databases), React, TypeScript, Vite and TanStack Query. Fix the build and ingestion path before expanding the reader. No rewrite is required.
 
 | Order | Plan | Exit condition |
 | --- | --- | --- |
@@ -18,8 +18,8 @@ Treat each numbered section as a candidate change set. Work in order unless a pl
 | Decision | Working assumption | Revisit when |
 | --- | --- | --- |
 | Personal reader or hosted service? | Keep the existing per-user data model and Entra sign-in. Test with two owners even for a personal deployment. | Before sharing feed content or changing identity providers. |
-| Is the API always running? | Do not assume it is. Confirm the hosting plan before choosing the scheduler in Phase 2. | Hosting changes, scale-to-zero, or additional replicas. |
+| Is the API always running? | The hosted worker requires one always-on API instance. Confirm the hosting plan before cutover. | Hosting changes, scale-to-zero, or additional replicas. |
 | How long should articles be kept? | Retain articles by default; never silently discard unread or starred items. | Phase 4 provides evidence of storage pressure and the owner approves a policy. |
 | How are API types shared? | Make TypeGen reproducible first. Evaluate a generated OpenAPI client separately. | A small trial demonstrates contract parity and removes maintenance work. |
 
-**First change:** reproduce the two frontend compiler failures and fix them without changing the API contract. See [Phase 1](01-stabilize.md).
+See [Phase 1 verification](01-stabilize.md#verification-record) and the [local setup guide](../../README.md).

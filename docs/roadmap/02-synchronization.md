@@ -6,7 +6,7 @@
 
 ## 1. Fix overlapping work before changing the scheduler
 
-`syndicator-backend/Controllers/SyncController.cs` calls `Task.WhenAll` over feeds using a shared scoped `SyncService` and EF context. `Syndicator.Data/SyndicatorContext.cs` also derives ownership from request claims. A timer has no interactive user.
+Phase 1 replaced `Task.WhenAll` with sequential manual sync and added a hosted worker. Scheduled refreshes use independent owner-filtered scopes and an in-process lock shared with manual sync. Manual all-feed refreshes still share a request context. Replace this single-instance baseline with the safeguards below.
 
 - [ ] First materialize the current user's feed IDs and process sequentially as a correctness baseline. Keep manual single-feed and all-feed endpoints working.
 - [ ] Extract a single refresh operation used by both entry points and the scheduler. Give each operation its own dependency injection scope and context. Pass cancellation through HTTP, parsing boundaries and database operations.
