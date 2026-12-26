@@ -1,5 +1,6 @@
 using System.ServiceModel.Syndication;
 using System.Xml;
+using System.Xml.Linq;
 using System.Text;
 using System.Security.Cryptography;
 using Ganss.Xss;
@@ -48,7 +49,7 @@ namespace Syndicator.Services
                 Unread = true,
                 Title = i.Title?.Text ?? "(untitled)",
                 Author = GetAuthor(i.Authors),
-                Content = ReadContent(i.Content ?? i.Summary),
+                Content = ReadContent(i),
                 Datetime = published == default ? DateTime.UnixEpoch : published.UtcDateTime,
                 UpdateTime = i.LastUpdatedTime.UtcDateTime,
                 Link = GetLink(i.Links),
@@ -93,9 +94,20 @@ namespace Syndicator.Services
             return null;
         }
 
-        private string? ReadContent(SyndicationContent? content)
+        private string? ReadContent(SyndicationItem item)
         {
-            return content switch
+            // RSS content:encoded is exposed as an extension rather than SyndicationItem.Content.
+            foreach (var extension in item.ElementExtensions)
+            {
+                if (extension.OuterName != "encoded" || extension.OuterNamespace != "http://purl.org/rss/1.0/modules/content/")
+                    continue;
+
+                using var reader = extension.GetReader();
+                var html = sanitizer.Sanitize(((XElement)XNode.ReadFrom(reader)).Value);
+                if (!string.IsNullOrWhiteSpace(html)) return html;
+            }
+
+            return (item.Content ?? item.Summary) switch
             {
                 null => null,
                 TextSyndicationContent textContent => sanitizer.Sanitize(textContent.Text),
