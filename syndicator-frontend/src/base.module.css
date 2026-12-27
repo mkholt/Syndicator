@@ -4,19 +4,9 @@
 		-apple-system, blinkmacsystemfont, "Segoe UI", roboto, oxygen, ubuntu, cantarell, "Fira Sans", "Droid Sans",
 		"Helvetica Neue", sans-serif;
 	--font-code: source-code-pro, menlo, monaco, consolas, "Courier New", monospace;
-	--border-width: 1px;
-	--accent: #438aff;
-	--highlight: #438aff30;
-	--divider: var(--border-width) solid #8885;
-	--sidebar-divider: var(--border-width) solid #8883;
-	--shortcut-divider: var(--border-width) solid #8884;
 	--muted: GrayText;
 	--logo-background: white;
 	--video-background: black;
-	--link: LinkText;
-	--focus-width: 3px;
-	--selected-shadow: inset 4px 0 var(--accent);
-	--motion-duration: 180ms;
 
 	/* Spacing */
 	--space-3: 3px;
@@ -37,13 +27,11 @@
 	--inset: 1em;
 
 	/* Controls and layout */
-	--touch-target: 44px;
 	--viewport-height: 100dvh;
 	--text-small: 16px;
 	--text-normal: 18px;
 	--text-large: 21px;
 	--text-largest: 24px;
-	--secondary-opacity: 0.8;
 	--media-radius: 0.5rem;
 	--sidebar-heading-height: 64px;
 	--sidebar-button-height: 40px;
@@ -56,13 +44,13 @@
 	--sign-in-logo-width: min(100%, 42dvh, 320px);
 
 	/* Reader */
+	--reader-transition: 180ms;
 	--list-width: 32%;
 	--story-padding: var(--space-lg);
 	--compact-padding: 0.4rem var(--space-md);
 	--metadata-gap: 0.5em;
 	--compact-gap: 0.15em;
 	--excerpt-gap: 0.4em;
-	--excerpt-opacity: 0.78;
 	--story-height: 48px;
 	--article-leading: 1.65;
 	--heading-leading: 1.25;
@@ -104,7 +92,8 @@ code {
 	font-family: var(--font-code);
 }
 
-:focus-visible {
-	outline: var(--focus-width) solid var(--accent) !important;
-	outline-offset: calc(-1 * var(--focus-width));
+/* Low specificity: Ant controls supply their own focus treatment. */
+:where(:focus-visible) {
+	outline: var(--ant-line-width-focus, 3px) solid var(--ant-color-primary, Highlight);
+	outline-offset: calc(-1 * var(--ant-line-width-focus, 3px));
 }

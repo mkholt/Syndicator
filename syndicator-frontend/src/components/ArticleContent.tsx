@@ -50,7 +50,7 @@ function observe(frame: HTMLIFrameElement, doc: Document) {
             line-height: ${theme.getPropertyValue("--article-leading")};
             color: ${theme.color};
             color-scheme: ${theme.colorScheme};
-            --motion-duration: ${theme.getPropertyValue("--motion-duration")};
+            --ant-motion-duration-mid: ${theme.getPropertyValue("--ant-motion-duration-mid")};
         }`
 		sheet.insertRule(rule, 0)
 	}

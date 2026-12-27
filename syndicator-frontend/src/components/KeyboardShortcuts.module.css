@@ -9,7 +9,7 @@
 
 	& dl {
 		margin: var(--space-xs) 0 0;
-		border-top: var(--shortcut-divider);
+		border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
 
 		& > div {
 			display: flex;

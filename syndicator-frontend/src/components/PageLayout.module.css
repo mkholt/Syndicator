@@ -14,14 +14,14 @@ header.header {
 		& :is(h1, h3) {
 			margin: 0;
 		}
+	}
+}
 
-		@media (width < 992px) {
-			padding-block: var(--space-xs);
+[data-wide="false"] header.header .bar {
+	padding-block: var(--space-xs);
 
-			& h1 {
-				font-size: var(--text-normal);
-			}
-		}
+	& h1 {
+		font-size: var(--text-normal);
 	}
 }
 

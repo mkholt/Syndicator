@@ -2,7 +2,7 @@ import React from "react"
 import { Drawer } from "antd"
 
 import { shell } from "./Layout.module.css"
-import { host, drawer, body, wrapper, mask } from "./MobileDrawer.module.css"
+import { host, drawer, section, body, wrapper, mask } from "./MobileDrawer.module.css"
 
 export function MobileDrawer({
 	open,
@@ -70,7 +70,7 @@ export function MobileDrawer({
 	}, [open, disabled, setOpen])
 
 	return (
-		<div ref={container} className={host} data-progress={progress}>
+		<div ref={container} className={host} data-open={open} data-progress={progress}>
 			<Drawer
 				getContainer={() => container.current!}
 				rootClassName={drawer}
@@ -79,7 +79,7 @@ export function MobileDrawer({
 				size="var(--drawer-width)"
 				open={open || progress !== undefined}
 				onClose={() => setOpen(false)}
-				classNames={{ body, wrapper, mask }}
+				classNames={{ section, body, wrapper, mask }}
 			>
 				{children}
 			</Drawer>

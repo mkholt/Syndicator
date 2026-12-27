@@ -3,7 +3,7 @@ import { useImage } from "hooks"
 import { Feed } from "models"
 import React from "react"
 import { Avatar } from "antd"
-import { feedIcon } from "./FeedEditor.module.css"
+import { feedIcon, avatar } from "./FeedEditor.module.css"
 
 export interface FeedIconProps {
 	feed: Feed
@@ -17,7 +17,11 @@ export const FeedIcon: React.FC<FeedIconProps> = ({ feed, large }) => {
 			className={feedIcon}
 			data-large={large}
 			component={() =>
-				imageUrl ? <img src={imageUrl} title={feed.name} alt="" /> : <Avatar>{feed.name.substring(0, 1)}</Avatar>
+				imageUrl ? (
+					<img src={imageUrl} title={feed.name} alt="" />
+				) : (
+					<Avatar className={avatar}>{feed.name.substring(0, 1)}</Avatar>
+				)
 			}
 		/>
 	)

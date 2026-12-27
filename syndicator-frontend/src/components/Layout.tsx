@@ -1,5 +1,5 @@
 import { RemoteImages } from "./RemoteImages"
-import { shell, sidebar, heading, footer, subscriptions } from "./Layout.module.css"
+import { shell, sidebar, heading, footer, footerButton, subscriptions } from "./Layout.module.css"
 import { useReaderEvents } from "hooks/useReaderEvents"
 import logo from "assets/logo.svg"
 import React from "react"
@@ -34,7 +34,7 @@ export const Layout = () => {
 	const [settings, setSettings] = React.useState(false)
 	const [collapsed, setCollapsed] = useLocalStorageState("sidebarCollapsed", { defaultValue: false })
 	const location = useLocation()
-	const wide = Grid.useBreakpoint().lg
+	const wide = !!Grid.useBreakpoint().lg
 	const shortcutsEnabled = !settings && !help && !(open && !wide)
 	// Match the typed character, not the physical slash key, across keyboard layouts.
 	useHotkeys("*", () => setHelp(true), {
@@ -53,8 +53,8 @@ export const Layout = () => {
 	const compact = wide && collapsed
 	const toggleLabel = compact ? "Expand sidebar" : "Collapse sidebar"
 	const nav = (
-		<div className={sidebar} data-testid="sidebar">
-			<div className={heading} data-collapsed={compact}>
+		<div className={sidebar} data-collapsed={compact} data-testid="sidebar">
+			<div className={heading}>
 				<img data-testid="sidebar-logo" src={logo} alt={compact ? "Syndicator" : ""} />
 				{!compact && <Typography.Title level={4}>Syndicator</Typography.Title>}
 				{wide && (
@@ -75,6 +75,7 @@ export const Layout = () => {
 			<footer className={footer} data-testid="sidebar-footer">
 				<Tooltip title={compact ? "Keyboard shortcuts (?)" : null} placement="right">
 					<Button
+						className={footerButton}
 						block
 						type="text"
 						icon={<QuestionCircleOutlined />}
@@ -85,7 +86,14 @@ export const Layout = () => {
 					</Button>
 				</Tooltip>
 				<Tooltip title={compact ? "Settings" : null} placement="right">
-					<Button block type="text" icon={<SettingOutlined />} aria-label="Settings" onClick={() => setSettings(true)}>
+					<Button
+						className={footerButton}
+						block
+						type="text"
+						icon={<SettingOutlined />}
+						aria-label="Settings"
+						onClick={() => setSettings(true)}
+					>
 						{!compact && "Settings"}
 					</Button>
 				</Tooltip>
@@ -96,11 +104,11 @@ export const Layout = () => {
 		<ConfigProvider
 			theme={{
 				algorithm: night ? theme.darkAlgorithm : theme.defaultAlgorithm,
-				token: { controlHeight: wide ? 34 : 44 }
+				token: { controlHeight: wide ? 34 : 44, lineWidthFocus: 3 }
 			}}
 		>
 			{notifications}
-			<AntLayout className={shell} hasSider={!!wide} data-night={night} data-size={size}>
+			<AntLayout className={shell} hasSider={wide} data-wide={wide} data-night={night} data-size={size}>
 				{wide ? (
 					<AntLayout.Sider
 						theme="light"
@@ -114,7 +122,7 @@ export const Layout = () => {
 					</AntLayout.Sider>
 				) : (
 					<>
-						<Button className={subscriptions} data-subscriptions onClick={() => setOpen(true)}>
+						<Button className={subscriptions} data-reader-chrome onClick={() => setOpen(true)}>
 							Subscriptions
 						</Button>
 						<MobileDrawer open={open} setOpen={setOpen} disabled={settings || help}>
@@ -122,7 +130,7 @@ export const Layout = () => {
 						</MobileDrawer>
 					</>
 				)}
-				<Outlet context={{ shortcutsEnabled }} />
+				<Outlet context={{ shortcutsEnabled, wide }} />
 			</AntLayout>
 			<KeyboardShortcuts open={help} onClose={() => setHelp(false)} />
 			<Modal

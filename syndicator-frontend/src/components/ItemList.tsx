@@ -1,7 +1,7 @@
 import { reader, stories } from "./Reader.module.css"
 import React from "react"
 import { flushSync } from "react-dom"
-import { Empty, Grid, message } from "antd"
+import { Empty, message } from "antd"
 import { useQueryClient } from "@tanstack/react-query"
 import { useOutletContext } from "react-router-dom"
 import useLocalStorageState from "use-local-storage-state"
@@ -26,7 +26,7 @@ type Props = {
 export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds, empty, footer, nextPage }: Props) {
 	// A manual read toggle must not eject the open article from the mobile unread view.
 	const [held, hold] = React.useState<{ item: Item; index: number }>()
-	const wide = Grid.useBreakpoint().lg
+	const { shortcutsEnabled: enabled, wide } = useOutletContext<{ shortcutsEnabled: boolean; wide: boolean }>()
 	const items = React.useMemo(() => {
 		if (wide || !held || results.some((i) => i.itemId === held.item.itemId)) return results
 		const list = results.slice()
@@ -35,7 +35,6 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 	}, [results, held, marks, wide])
 	const [chosen, choose] = React.useState(items[0]?.itemId)
 	const [reading, setReading] = React.useState(!!openArticle)
-	const { shortcutsEnabled: enabled } = useOutletContext<{ shortcutsEnabled: boolean }>()
 	const [density] = useLocalStorageState("listDensity", { defaultValue: "comfortable" })
 	const byId = React.useMemo(() => new Map(feeds?.map((f) => [f.id, f])), [feeds])
 	const [now, setNow] = React.useState(Date.now)
@@ -158,10 +157,11 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 			list.current?.querySelector<HTMLButtonElement>("[aria-current=true]")?.focus({ preventScroll: true })
 		)
 	}
+	const articleOnly = !wide && reading && !!current
 	return (
-		<div className={reader}>
+		<div className={reader} data-article-only={articleOnly}>
 			{holder}
-			<div className={stories} data-density={density} ref={list} hidden={!wide && reading && !!current}>
+			<div className={stories} data-density={density} ref={list} hidden={articleOnly}>
 				{!current && <Empty description={empty} />}
 				{items.map((item) => (
 					<Story
@@ -182,7 +182,7 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 						feed={byId.get(current.feedId)}
 						item={current}
 						move={move}
-						enabled={enabled && (!!wide || reading)}
+						enabled={enabled && (wide || reading)}
 						mark={mark}
 						back={wide ? undefined : back}
 					/>

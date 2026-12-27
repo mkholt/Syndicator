@@ -22,7 +22,7 @@
 
 	& > .subscriptions {
 		flex: none;
-		min-height: var(--touch-target);
+		min-height: var(--ant-control-height);
 	}
 }
 
@@ -30,7 +30,7 @@
 	height: 100%;
 	display: flex;
 	flex-direction: column;
-	border-inline-end: var(--sidebar-divider);
+	border-inline-end: var(--ant-line-width) solid var(--ant-color-border-secondary);
 
 	& .heading,
 	& .footer {
@@ -57,11 +57,11 @@
 			padding: var(--space-3);
 			flex-shrink: 0;
 		}
+	}
 
-		&[data-collapsed="true"] {
-			flex-direction: column;
-			gap: var(--space-8);
-		}
+	&[data-collapsed="true"] .heading {
+		flex-direction: column;
+		gap: var(--space-8);
 	}
 
 	& nav {
@@ -70,26 +70,23 @@
 		overflow: auto;
 		overscroll-behavior: contain;
 
-		& :global(.ant-menu-root) {
+		& .menu {
 			border-inline-end: 0;
-		}
-
-		& :global(.ant-menu-inline-collapsed) {
 			width: 100%;
 		}
 	}
 
 	& .footer {
 		flex-direction: column;
-		border-top: var(--sidebar-divider);
+		border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
 
-		& :global(.ant-btn) {
+		& .footerButton {
 			min-height: var(--sidebar-button-height);
-
-			&:not(:global(.ant-btn-icon-only)) {
-				justify-content: start;
-			}
 		}
+	}
+
+	&[data-collapsed="false"] .footerButton {
+		justify-content: start;
 	}
 }
 

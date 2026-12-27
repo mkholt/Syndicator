@@ -35,10 +35,11 @@ module.exports = async function images(browser) {
 		await page.getByRole("button", { name: "Settings" }).click()
 		const dialog = page.getByRole("dialog", { name: "Settings" })
 		await dialog.getByRole("combobox", { name: "Remote images" }).click()
-		await page.locator(".ant-select-item-option-content").filter({ hasText: mode }).click()
+		await page.getByTitle(mode, { exact: true }).click()
 		if (mode === "Only for trusted feeds") {
-			await dialog.getByRole("combobox", { name: "Trusted feeds" }).click()
-			await page.locator(".ant-select-item-option-content").filter({ hasText: "Alpine" }).click()
+			const trusted = dialog.getByRole("combobox", { name: "Trusted feeds" })
+			await trusted.click()
+			await page.getByTitle("Alpine", { exact: true }).click()
 			await dialog.getByText("Remote images", { exact: true }).click()
 		}
 		await dialog.getByRole("button", { name: "Done" }).click()
