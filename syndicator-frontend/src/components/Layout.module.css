@@ -20,7 +20,23 @@
 		--text-size: var(--text-largest);
 	}
 
-	& > .subscriptions {
+	& .mobileSider {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		overflow: hidden;
+		z-index: 2;
+	}
+
+	& .backdrop {
+		position: absolute;
+		inset: 0;
+		background: var(--ant-color-bg-mask);
+		z-index: 1;
+	}
+
+	& .subscriptions {
+		align-self: flex-start;
 		flex: none;
 		min-height: var(--ant-control-height);
 	}
@@ -48,15 +64,6 @@
 			flex: 1;
 			padding-inline-start: var(--space-8);
 		}
-
-		& img {
-			width: var(--logo-size);
-			height: var(--logo-size);
-			border-radius: 50%;
-			background: var(--logo-background);
-			padding: var(--space-3);
-			flex-shrink: 0;
-		}
 	}
 
 	&[data-collapsed="true"] .heading {
@@ -77,6 +84,7 @@
 	}
 
 	& .footer {
+		padding-bottom: max(var(--space-12), env(safe-area-inset-bottom));
 		flex-direction: column;
 		border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
 
@@ -99,4 +107,19 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+}
+
+.sidebarLogo {
+	box-sizing: border-box;
+	width: var(--logo-size);
+	height: var(--logo-size);
+	object-fit: contain;
+	border-radius: 50%;
+	background: var(--logo-background);
+	padding: var(--space-3);
+	flex-shrink: 0;
+}
+
+.mobileSider .sidebar {
+	width: var(--drawer-width);
 }

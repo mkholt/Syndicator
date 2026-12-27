@@ -187,10 +187,6 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 						back={wide ? undefined : back}
 					/>
 					<h2>{current.title}</h2>
-					<p>
-						{current.author && `${current.author} · `}
-						{current.datetime.toLocaleString()}
-					</p>
 					{(wide || reading) && <FeedItem key={current.itemId} item={current} />}
 				</article>
 			)}

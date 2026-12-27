@@ -100,6 +100,11 @@ async function journey(browser, mobile) {
 		const body = request.postDataJSON(),
 			params = url.searchParams
 		if (request.method() !== "GET") writes++
+		if (path === "feeds/1/icon")
+			return route.fulfill({
+				contentType: "image/svg+xml",
+				body: '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="800"><rect width="100%" height="100%"/></svg>'
+			})
 		if (path === "feeds/import") {
 			imports.push(body.name)
 			if (body.name === "Bergen" && imports.filter((name) => name === "Bergen").length === 1)
@@ -195,40 +200,16 @@ async function journey(browser, mobile) {
 		await activate(button("Sign in with " + provider))
 		await page.waitForURL("**/unread")
 		if (mobile) {
-			const session = await page.context().newCDPSession(page)
-			const touch = (type, x) =>
-				session.send("Input.dispatchTouchEvent", { type, touchPoints: x ? [{ x, y: 250 }] : [] })
-			await touch("touchStart", 8)
-			await touch("touchMove", 100)
-			await page.waitForFunction(() => {
-				const right = document.querySelector("[data-testid=sidebar]")?.getBoundingClientRect().right
-				return right > 80 && right < 110
-			})
-			await touch("touchEnd")
-			await button("Settings").waitFor({ state: "hidden" })
-			await touch("touchStart", 8)
-			await touch("touchMove", 240)
-			await touch("touchEnd")
+			const trigger = button("Subscriptions")
+			await trigger.waitFor()
+			assert.ok((await trigger.boundingBox()).width <= 48)
+			await activate(trigger)
 			await button("Settings").waitFor()
 			await page.setViewportSize({ width: 390, height: 420 })
 			await page.waitForFunction(
 				() => document.querySelector("[data-testid=sidebar-footer]").getBoundingClientRect().bottom <= innerHeight
 			)
-			// A partial closing swipe follows the finger and settles open on cancellation.
-			const waitForSlide = (x) =>
-				page.waitForFunction(
-					(left) => Math.abs(document.querySelector("[data-testid=sidebar]").getBoundingClientRect().left - left) < 2,
-					x
-				)
-			await waitForSlide(0)
-			await touch("touchStart", 380)
-			await touch("touchMove", 290)
-			await waitForSlide(-90)
-			await touch("touchCancel")
-			await waitForSlide(0)
-			await touch("touchStart", 380)
-			await touch("touchMove", 100)
-			await touch("touchEnd")
+			await activate(button("Close subscriptions"))
 			await button("Settings").waitFor({ state: "hidden" })
 			await page.setViewportSize({ width: 390, height: 844 })
 			await activate(button("Subscriptions"))
@@ -305,9 +286,18 @@ async function journey(browser, mobile) {
 		assert.deepEqual(imports.sort(), ["Bergen", "Bergen", "Oslo"])
 		await activate(button("Close").last())
 		if (mobile) await page.setViewportSize({ width: 320, height: 640 })
+		feeds[0].hasIcon = true
 		feeds[1].name = "Bergen".repeat(100)
 		await go("feed/edit")
 		await activate(page.getByText("Oslo", { exact: true }).locator('xpath=ancestor::*[@role="button"][1]'))
+		const icons = page.locator('main img[title="Oslo"]')
+		await icons.nth(1).waitFor()
+		for (const [i, size] of [14, 32].entries()) {
+			const icon = icons.nth(i)
+			await icon.evaluate((img) => img.decode())
+			const bounds = await icon.boundingBox()
+			assert.ok(bounds.width <= size && bounds.height <= size)
+		}
 		const input = page.getByRole("combobox", { name: "Tags" })
 		assert.ok(
 			await page
@@ -464,7 +454,8 @@ async function journey(browser, mobile) {
 			await page.getByRole("menuitem", { name: /All articles/ }).click()
 			await page.waitForURL("**/articles")
 		}
-		await page.locator("[data-testid=sidebar-logo]").waitFor()
+		const logo = await page.getByTestId("sidebar-logo").boundingBox()
+		assert.ok(logo.width <= 34 && logo.height <= 34)
 		await activate(button("Settings"))
 		const dialog = page.getByRole("dialog", { name: "Settings" })
 		await dialog.waitFor()
@@ -542,9 +533,9 @@ async function journey(browser, mobile) {
 			await page.keyboard.press("j")
 		}
 		await page.getByRole("heading", { name: "Second story" }).waitFor()
-		await button("Load images once").waitFor()
+		await button("Show images for this article only").waitFor()
 		assert.equal(imageRequests, 0)
-		await Promise.all([page.waitForRequest("**/slow.jpg"), activate(button("Load images once"))])
+		await Promise.all([page.waitForRequest("**/slow.jpg"), activate(button("Show images for this article only"))])
 		const photo = page.frameLocator("article iframe").locator("img")
 		await photo.waitFor({ state: "attached" })
 		assert.equal(imageRequests, 1)
