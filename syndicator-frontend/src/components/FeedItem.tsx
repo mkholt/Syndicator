@@ -1,7 +1,8 @@
-import { media as mediaClass, players, loaded } from "./FeedItem.module.css"
-import DOMPurify from "dompurify"
+import { media as mediaClass, players } from "./FeedItem.module.css"
+import { ArticleContent, prepareArticle, imageUrl } from "./ArticleContent"
+import { useRemoteImages } from "./RemoteImages"
 import { LinkOutlined } from "@ant-design/icons"
-import { Empty, Space, Typography } from "antd"
+import { Button, Empty, Space, Typography } from "antd"
 import type { Attachment, Item } from "models"
 import { duration, fileSize, mediaKind, webUrl } from "lib/media"
 import { MediaPlayer } from "./MediaPlayer"
@@ -12,13 +13,6 @@ export type FeedItemProps = {
 }
 
 const { Link } = Typography
-
-// Images that arrive after the article transition should also appear gently.
-function fadeImage({ target }: React.SyntheticEvent) {
-	if (target instanceof HTMLImageElement) {
-		target.classList.add(loaded)
-	}
-}
 
 function FileLink({ file }: { file: Attachment }) {
 	const kind = mediaKind(file)
@@ -42,7 +36,15 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 		return kind ? [{ file, kind }] : []
 	})
 	const other = attachments.filter((file) => !mediaKind(file))
-	const artwork = webUrl(metadata?.thumbnail) ? metadata.thumbnail : undefined
+	const { mode, trusted } = useRemoteImages()
+	const [once, setOnce] = React.useState(false)
+	const images = mode === "always" || (mode === "trusted" && trusted.includes(item.feedId)) || (mode === "ask" && once)
+	const article = React.useMemo(
+		() => (item.content ? prepareArticle(item.content, images) : null),
+		[item.content, images]
+	)
+	const thumbnail = imageUrl(metadata?.thumbnail) ? metadata.thumbnail : undefined
+	const artwork = images ? thumbnail : undefined
 	const hasVideo = media.some((entry) => entry.kind === "video")
 	const episode =
 		metadata &&
@@ -66,6 +68,9 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 					{metadata.categories.length > 0 && <p>{metadata.categories.join(" · ")}</p>}
 				</div>
 			)}
+			{mode === "ask" && !images && (thumbnail || article?.hasImages) && (
+				<Button onClick={() => setOnce(true)}>Load images once</Button>
+			)}
 			<div className={mediaClass} data-podcast={media.length > 0 && !hasVideo}>
 				{artwork && !hasVideo && <img src={artwork} alt="" loading="lazy" referrerPolicy="no-referrer" />}
 				{media.length > 0 && (
@@ -87,17 +92,8 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 					</div>
 				)}
 			</div>
-			{item.content ? (
-				<div
-					onLoadCapture={fadeImage}
-					dangerouslySetInnerHTML={{
-						__html: DOMPurify.sanitize(item.content, {
-							USE_PROFILES: { html: true },
-							FORBID_ATTR: ["style"],
-							FORBID_TAGS: ["style"]
-						})
-					}}
-				/>
+			{article ? (
+				<ArticleContent key={String(images)} images={images} fragment={article.fragment} />
 			) : (
 				!attachments.length && (
 					<Space direction="vertical" align="center">

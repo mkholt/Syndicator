@@ -105,9 +105,10 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
             .FirstOrDefaultAsync();
 
         if (feedIcon is null) return NotFound();
-        var (contentType, image) = imageService.LoadImage(feedIcon);
-
-        return File(image, contentType);
+        var image = imageService.LoadImage(feedIcon);
+        if (image == null) return NotFound();
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+        return File(image, "image/png");
     }
 
     // PUT api/<FeedController>/5

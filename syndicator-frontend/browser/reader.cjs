@@ -150,7 +150,13 @@ async function journey(browser, mobile) {
 					return route.fulfill({
 						json: {
 							items: [
-								{ ...item, unread: true, itemId: 2, title: "Second story", content: '<img src="/slow.jpg" alt="Snow">' }
+								{
+									...item,
+									unread: true,
+									itemId: 2,
+									title: "Second story",
+									content: '<img src="https://images.example/slow.jpg" alt="Snow">'
+								}
 							],
 							nextCursor: null
 						}
@@ -366,7 +372,7 @@ async function journey(browser, mobile) {
 			await activate(button("Mark read (M)"))
 			await reloaded
 			await button("Mark unread (M)").waitFor()
-			await page.getByText("Snow in Oslo", { exact: true }).waitFor()
+			await page.frameLocator("article iframe").getByText("Snow in Oslo", { exact: true }).waitFor()
 			await activate(button("Back to articles"))
 			await page.getByText("You’re all caught up!").waitFor()
 			await button("Subscriptions").waitFor()
@@ -374,7 +380,7 @@ async function journey(browser, mobile) {
 			item.unread = true
 		} else {
 			await page.getByText("You’re all caught up!").waitFor()
-			await page.getByText("Snow in Oslo", { exact: true }).waitFor()
+			await page.frameLocator("article iframe").getByText("Snow in Oslo", { exact: true }).waitFor()
 			await page
 				.getByRole("menuitem", { name: /Unread/ })
 				.getByTitle("1")
@@ -383,7 +389,7 @@ async function journey(browser, mobile) {
 		fail = true
 		await go("articles")
 		if (mobile) await page.locator("[data-density] button").tap()
-		await page.getByText("Snow in Oslo", { exact: true }).waitFor()
+		await page.frameLocator("article iframe").getByText("Snow in Oslo", { exact: true }).waitFor()
 		const article = page.locator("main article")
 		assert.equal(await article.evaluate((el) => getComputedStyle(el).fontSize), "18px")
 		await article.evaluate((el) => {
@@ -432,7 +438,7 @@ async function journey(browser, mobile) {
 		await search.press("Enter")
 		await page.locator("[data-density] button").waitFor()
 		if (mobile) await page.locator("[data-density] button").tap()
-		await page.getByText("Snow in Oslo", { exact: true }).waitFor()
+		await page.frameLocator("article iframe").getByText("Snow in Oslo", { exact: true }).waitFor()
 		offline = true
 		await page.reload()
 		await button("Retry").waitFor()
@@ -506,11 +512,14 @@ async function journey(browser, mobile) {
 		await page.getByText("Oslo", { exact: true }).waitFor()
 		assert.equal(await page.getByText("Bergen", { exact: true }).count(), 0)
 		// Keep the lead image pending until the article transition finishes.
+		let imageRequests = 0
 		let releaseImage
 		const slowImage = new Promise((resolve) => {
 			releaseImage = resolve
 		})
 		await page.route("**/slow.jpg", async (route) => {
+			imageRequests++
+			assert.equal(route.request().headers().referer, undefined)
 			await slowImage
 			await route.abort()
 		})
@@ -529,13 +538,20 @@ async function journey(browser, mobile) {
 			await activate(button("Load more"))
 			await page.locator("[data-density] button").filter({ hasText: "Second story" }).tap()
 		} else {
+			await page.frameLocator("article iframe").getByText("Snow in Oslo", { exact: true }).click()
 			await page.keyboard.press("j")
 		}
 		await page.getByRole("heading", { name: "Second story" }).waitFor()
+		await button("Load images once").waitFor()
+		assert.equal(imageRequests, 0)
+		await Promise.all([page.waitForRequest("**/slow.jpg"), activate(button("Load images once"))])
+		const photo = page.frameLocator("article iframe").locator("img")
+		await photo.waitFor({ state: "attached" })
+		assert.equal(imageRequests, 1)
 		if (!mobile) {
 			await page.waitForFunction(() => window.articleTransition && !document.activeViewTransition)
 			await page.evaluate(() => window.articleTransition.ready)
-			assert.equal(await page.locator("article img").evaluate((img) => img.complete), false)
+			assert.equal(await photo.evaluate((img) => img.complete), false)
 			await page.emulateMedia({ reducedMotion: "reduce" })
 			await page.evaluate(() => {
 				window.articleTransition = null
@@ -584,7 +600,10 @@ async function journey(browser, mobile) {
 	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM })
 	try {
 		for (const mobile of [false, true]) await journey(browser, mobile)
-		if (!process.argv.includes("--auth-only")) await require("./media.cjs")(browser)
+		if (!process.argv.includes("--auth-only")) {
+			await require("./media.cjs")(browser)
+			await require("./images.cjs")(browser)
+		}
 	} finally {
 		await browser.close()
 	}

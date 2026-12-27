@@ -63,13 +63,18 @@ if (app.Environment.IsDevelopment())
 }
 
 // Production listens on loopback behind a TLS-terminating reverse proxy.
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    await next();
+});
 app.UseStaticFiles();
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api"))
     {
         context.Response.Headers.CacheControl = "no-store";
-        context.Response.Headers["Referrer-Policy"] = "no-referrer";
         // Canonical external origin for redirects behind the local TLS proxy.
         if (login.PublicOrigin is { } origin)
         {

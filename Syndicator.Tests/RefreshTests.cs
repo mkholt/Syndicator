@@ -107,6 +107,50 @@ public sealed class RefreshTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FeedIconsAreBoundedAndReencodedIncludingOldRows()
+    {
+        using var scope = provider.CreateScope();
+        var images = scope.ServiceProvider.GetRequiredService<ImageService>();
+        static byte[] Picture(int width, int height)
+        {
+            using var image = new SkiaSharp.SKBitmap(width, height);
+            using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+            return data.ToArray();
+        }
+        var body = Picture(300, 150);
+        handler.Reply = (_, _) => Task.FromResult(new HttpResponseMessage
+        {
+            Content = new ByteArrayContent(body) { Headers = { ContentType = new MediaTypeHeaderValue("image/jpeg") } }
+        });
+        var source = new System.ServiceModel.Syndication.SyndicationFeed { ImageUrl = new Uri("https://example.org/icon") };
+        var stored = await images.FindIcon(source, default);
+        Assert.NotNull(stored);
+        var png = images.LoadImage(stored);
+        Assert.NotNull(png);
+        Assert.Equal(png, images.LoadImage("image/jpeg;" + Convert.ToBase64String(body)));
+        using var codec = SkiaSharp.SKCodec.Create(new MemoryStream(png));
+        Assert.Equal(SkiaSharp.SKEncodedImageFormat.Png, codec.EncodedFormat);
+        Assert.Equal((128, 64), (codec.Info.Width, codec.Info.Height));
+        var feed = await db.Feeds.SingleAsync();
+        feed.Icon = stored;
+        await db.SaveChangesAsync();
+        var controller = new FeedsController(db, new TagService(db), images)
+        {
+            ControllerContext = new() { HttpContext = new DefaultHttpContext() }
+        };
+        var file = Assert.IsType<FileContentResult>((await controller.GetFeedIcon(feed.FeedId)).Result);
+        Assert.Equal("image/png", file.ContentType);
+        Assert.Equal(png, file.FileContents);
+        Assert.Contains("sandbox", controller.Response.Headers.ContentSecurityPolicy.ToString());
+
+        foreach (var invalid in new[] { "not an image"u8.ToArray(), Picture(2049, 1), Picture(1600, 1600), new byte[524289] })
+        {
+            body = invalid;
+            Assert.Null(await images.FindIcon(source, default));
+        }
+    }
+
+    [Fact]
     public async Task PodcastFieldsReachReaderWithoutFetchingMedia()
     {
         var requests = new List<string>();
