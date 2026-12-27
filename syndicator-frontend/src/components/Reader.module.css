@@ -22,10 +22,6 @@
 	& .stories {
 		width: var(--list-width);
 
-		[data-wide="false"] & {
-			width: 100%;
-		}
-
 		&[data-density="compact"] {
 			--story-padding: var(--compact-padding);
 			--metadata-gap: var(--compact-gap);
@@ -68,11 +64,6 @@
 				color: var(--ant-color-text-secondary);
 			}
 
-			[data-wide="true"] &[aria-current="true"] {
-				background: var(--ant-control-item-bg-active);
-				box-shadow: inset var(--space-4) 0 var(--ant-color-primary);
-			}
-
 			@media (hover: hover) {
 				&:hover {
 					background: var(--ant-control-item-bg-active);
@@ -90,44 +81,11 @@
 		padding: 0 var(--space-lg) var(--space-3xl);
 		view-transition-name: reader-article;
 
-		[data-wide="false"] & {
-			padding: 0 var(--space-xs) var(--space-2xl);
-
-			& > h2 {
-				margin: var(--caption-gap) 0;
-				line-height: var(--heading-leading);
-			}
-
-			& > p {
-				margin-top: var(--metadata-gap);
-				font-size: var(--byline-size);
-			}
-		}
-
 		& .actions {
 			display: inline-flex;
 			gap: var(--space-6);
 			flex-wrap: wrap;
 			margin: 0 var(--space-sm) var(--space-sm) 0;
-
-			[data-wide="false"] & {
-				display: flex;
-				position: sticky;
-				top: 0;
-				background: inherit;
-				z-index: 1;
-				padding-bottom: var(--space-sm);
-				margin-right: 0;
-
-				& > :first-child {
-					margin-right: auto;
-				}
-
-				& > :is(button, a) {
-					min-width: var(--ant-control-height);
-					min-height: var(--ant-control-height);
-				}
-			}
 		}
 	}
 
@@ -139,6 +97,48 @@
 	& a:not(.actions > a) {
 		color: var(--ant-color-link);
 		text-decoration: underline;
+	}
+}
+
+[data-wide="false"] .reader .stories {
+	width: 100%;
+}
+
+[data-wide="true"] .reader .stories .story[aria-current="true"] {
+	background: var(--ant-control-item-bg-active);
+	box-shadow: inset var(--space-4) 0 var(--ant-color-primary);
+}
+
+[data-wide="false"] .reader > article {
+	padding: 0 var(--space-xs) var(--space-2xl);
+
+	& > h2 {
+		margin: var(--caption-gap) 0;
+		line-height: var(--heading-leading);
+	}
+
+	& > p {
+		margin-top: var(--metadata-gap);
+		font-size: var(--byline-size);
+	}
+}
+
+[data-wide="false"] .reader > article .actions {
+	display: flex;
+	position: sticky;
+	top: 0;
+	background: inherit;
+	z-index: 1;
+	padding-bottom: var(--space-sm);
+	margin-right: 0;
+
+	& > :first-child {
+		margin-right: auto;
+	}
+
+	& > :is(button, a) {
+		min-width: var(--ant-control-height);
+		min-height: var(--ant-control-height);
 	}
 }
 
