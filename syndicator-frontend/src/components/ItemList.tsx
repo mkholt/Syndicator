@@ -191,7 +191,7 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 						{current.author && `${current.author} · `}
 						{current.datetime.toLocaleString()}
 					</p>
-					{(wide || reading) && <FeedItem item={current} />}
+					{(wide || reading) && <FeedItem key={current.itemId} item={current} />}
 				</article>
 			)}
 		</div>

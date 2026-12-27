@@ -121,6 +121,10 @@ Use the publisher’s feed URL; format detection is automatic. The reader suppor
 
 Articles can include multiple authors, publisher categories (separate from subscription tags), linked enclosures, thumbnails, rights and comments. The reader understands Dublin Core and Media RSS metadata. Podcast feeds can provide iTunes artwork, bylines, summaries, categories, season and episode numbers, episode type, explicit labels and durations. The `ArticleMetadata` migration adds a nullable column; older articles gain metadata when their publisher returns them on a future download.
 
+Feed article HTML is sanitized at import and again before display in a sandboxed document. The frame allows same-origin access for reader-controlled resizing and keyboard navigation, and new tabs for HTTP(S) links. Keep scripts disabled: the frame is a separate document, **not** a separate origin. Only the reader stylesheet is authorized by its content security policy.
+
+Feed icons are fetched during sync, not when an article opens. PNG, JPEG, GIF, WebP and ICO inputs must decode as a supported format, with at most 2,048 pixels per side and 2 million pixels total. The server stores one frame as PNG up to 128 × 128 in SQLite. Existing icons are normalized on read until refreshed. No separate filesystem backup is required.
+
 Audio, video and other attachments have distinct icons in the article list. In the reader, audio and video use native browser controls and responsive artwork. Media is served by the publisher, not proxied by the API. Players request no preload and never autoplay. Use the file link below a player if your browser cannot play a format.
 
 Leaving the article stops playback. For seekable recordings, the reader saves your position in this browser’s local storage per account, article and attachment URL. Press Play to resume. Finishing the recording clears the position. Progress does not sync between devices and a changed media URL starts a new bookmark.
@@ -151,6 +155,8 @@ Use **All articles**, **Unread**, **Starred**, a feed or a tag, then search by t
 On a phone, tap **Subscriptions** or swipe right from the left edge to open the sidebar. Swipe left to close it. Release past halfway to finish either gesture. **Settings** stays below the scrolling subscription list. While reading, **Mark read** keeps the article open even in **Unread**; **Throw** advances. Use **← Articles** to return to the list.
 
 To install Syndicator, open the deployed HTTPS site and use your browser’s install or **Add to Home Screen** command. The production service worker provides a retry page for offline launches, not offline article storage.
+
+**Settings → Remote images** controls HTTPS article images, artwork and video posters per account in this browser. **Ask before loading** (default) offers **Load images once** for the open article. Choose **Only for trusted feeds** and select subscriptions to load their images automatically, or choose **Never** or **Always**. Trust applies to all image hosts referenced by that feed. Allowed images load directly without a referrer or proxy; image hosts can still see your IP address and request time. This setting does not affect feed icons or media you play.
 
 **Settings** saves theme, article text size and list density on this device. Comfortable rows include a short text preview; Compact hides it. Hover over a relative date for the exact publication time. If a feed fails to refresh, open that feed and use **Retry sync**. Saved articles remain available.
 

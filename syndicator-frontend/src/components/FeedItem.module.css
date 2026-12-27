@@ -53,18 +53,8 @@
 	}
 }
 
-@keyframes fadeImage {
-	from {
-		opacity: 0;
-	}
-
-	to {
-		opacity: 1;
-	}
-}
-
-.loaded {
-	@media (prefers-reduced-motion: no-preference) {
-		animation: fadeImage var(--motion-duration) linear;
-	}
+.frame {
+	display: block;
+	width: 100%;
+	border: none;
 }

@@ -1,3 +1,4 @@
+import { RemoteImages } from "./RemoteImages"
 import { shell, sidebar, heading, footer, subscriptions } from "./Layout.module.css"
 import { useReaderEvents } from "hooks/useReaderEvents"
 import logo from "assets/logo.svg"
@@ -167,6 +168,7 @@ export const Layout = () => {
 						{ label: "Compact", value: "compact" }
 					]}
 				/>
+				<RemoteImages />
 				<Divider />
 				<Typography.Title level={5}>Account</Typography.Title>
 				<AccountSettings />

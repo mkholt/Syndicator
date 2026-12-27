@@ -1,0 +1,75 @@
+const assert = require("node:assert/strict")
+
+module.exports = async function images(browser) {
+	const page = await browser.newPage({ reducedMotion: "reduce" })
+	page.setDefaultTimeout(6000)
+	const feeds = ["Alpine", "Coastal"].map((name, i) => ({ name, id: i + 1, tags: [], unreadCount: 1 }))
+	const items = feeds.map(({ name, id }) => ({
+		title: `Report ${name}`,
+		feedId: id,
+		itemId: id,
+		datetime: "2026-01-01",
+		unread: true,
+		starred: false,
+		content: `<p>Notes</p><img src="https://images.example/${id}.png" alt="Mountain">`,
+		metadata: { categories: [], attachments: [], thumbnail: `https://images.example/art${id}.png` }
+	}))
+	let userId = "reader"
+	await page.route("**/api/**", (route) => {
+		const data = {
+			"auth/session": { userId, csrf: "test", providers: [], identities: [] },
+			feeds,
+			tags: [],
+			items: { items, nextCursor: null }
+		}
+		return route.fulfill({ json: data[new URL(route.request().url()).pathname.slice(5)] })
+	})
+	const requests = []
+	await page.route("https://images.example/**", (route) => {
+		requests.push(route.request().url())
+		return route.abort()
+	})
+	const article = page.frameLocator("article iframe")
+	const once = page.getByRole("button", { name: "Load images once" })
+	async function setMode(mode) {
+		await page.getByRole("button", { name: "Settings" }).click()
+		const dialog = page.getByRole("dialog", { name: "Settings" })
+		await dialog.getByRole("combobox", { name: "Remote images" }).click()
+		await page.locator(".ant-select-item-option-content").filter({ hasText: mode }).click()
+		if (mode === "Only for trusted feeds") {
+			await dialog.getByRole("combobox", { name: "Trusted feeds" }).click()
+			await page.locator(".ant-select-item-option-content").filter({ hasText: "Alpine" }).click()
+			await dialog.getByText("Remote images", { exact: true }).click()
+		}
+		await dialog.getByRole("button", { name: "Done" }).click()
+		await dialog.waitFor({ state: "hidden" })
+	}
+	try {
+		await page.goto("http://localhost:3000/articles")
+		await once.waitFor()
+		await article.getByText("Notes").waitFor()
+		assert.deepEqual(requests, [])
+		await setMode("Only for trusted feeds")
+		await article.locator("img").waitFor({ state: "attached" })
+		await page.locator("article img").waitFor({ state: "attached" })
+		await page.reload()
+		await article.locator("img").waitFor({ state: "attached" })
+		await page.locator("[data-density] button").filter({ hasText: "Report Coastal" }).click()
+		await article.getByText("Notes").waitFor()
+		assert.equal(await article.locator("img").count(), 0)
+		assert.equal(await once.count(), 0)
+		assert.ok(requests.every((url) => url.endsWith("1.png")))
+		await setMode("Always")
+		await article.locator("img").waitFor({ state: "attached" })
+		await setMode("Never")
+		await article.getByText("Notes").waitFor()
+		assert.equal(await article.locator("img").count(), 0)
+		assert.equal(await once.count(), 0)
+		userId = "another"
+		await page.reload()
+		await once.waitFor()
+		console.log("Remote image preferences passed")
+	} finally {
+		await page.close()
+	}
+}

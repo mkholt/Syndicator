@@ -1,3 +1,4 @@
+import { prepareArticle } from "../src/components/ArticleContent"
 // @vitest-environment jsdom
 import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -47,19 +48,20 @@ function render(element: React.ReactElement) {
 test("native players appear before notes with fallback links, no autoplay or duplicate artwork", () => {
 	const body = render(<FeedItem item={item} />)
 	expect(body.querySelectorAll('audio[controls][preload="none"],video[controls][preload="none"]')).toHaveLength(2)
-	expect(body.querySelector("video")?.poster).toBe(item.metadata?.thumbnail)
+	expect(body.querySelector("video")?.poster).toBe("")
 	expect(body.querySelector("img, [autoplay]")).toBeNull()
 	expect(body.querySelectorAll("a")).toHaveLength(3)
 	expect(body.querySelector("ul a")?.getAttribute("href")).toContain("document.pdf")
 	expect(body.innerHTML).not.toContain("javascript:")
 	expect(body.textContent).toContain("1 MB · 1:01:01")
-	expect(body.textContent).toContain("Show notes")
+	expect(body.textContent).toContain("Load images once")
 })
 
-test("audio-only artwork is displayed alongside the player", () => {
+test("audio-only artwork waits for consent without hiding the player", () => {
 	const metadata = { ...item.metadata!, attachments: [item.metadata!.attachments[1]] }
 	const body = render(<FeedItem item={{ ...item, metadata }} />)
-	expect(body.querySelector("[data-podcast=true] img")?.getAttribute("src")).toBe(metadata.thumbnail)
+	expect(body.querySelector("[data-podcast=true] img")).toBeNull()
+	expect(body.textContent).toContain("Load images once")
 	expect(body.querySelector("audio")).not.toBeNull()
 })
 
@@ -76,7 +78,23 @@ test("scales file sizes at binary boundaries", () => {
 
 test("publisher markup cannot introduce inline styles or style sheets", () => {
 	const content = '<p style="font-size:1px">Readable</p><style>body{display:none}</style>'
-	const body = render(<FeedItem item={{ ...item, metadata: null, content }} />)
+	const { fragment: body } = prepareArticle(content, true)
 	expect(body.querySelector("p")?.textContent).toBe("Readable")
 	expect(body.querySelector("style, [style]")).toBeNull()
+})
+
+test("only HTTPS images load with permission and web links open separately", () => {
+	const html = `<a href="https://example.org/news">News</a><a href="file:///notes">Notes</a>
+ <img src="https://example.org/photo" alt="Landscape" srcset="https://example.org/other 2x">
+ <img src="http://example.org/photo"><img src="data:image/png;base64,AAAA">`
+	const blocked = prepareArticle(html, false)
+	expect(blocked.hasImages).toBe(true)
+	expect(blocked.fragment.querySelector("[src],[srcset]")).toBeNull()
+	expect(blocked.fragment.textContent).toContain("Landscape")
+	const { fragment } = prepareArticle(html, true)
+	expect(fragment.querySelectorAll("[src]")).toHaveLength(1)
+	expect(fragment.querySelector("img[src]")?.getAttribute("referrerpolicy")).toBe("no-referrer")
+	expect(fragment.querySelector("[srcset]")).toBeNull()
+	expect(fragment.querySelectorAll("[href]")).toHaveLength(1)
+	expect(fragment.querySelector('a[target="_blank"]')?.getAttribute("rel")).toBe("noopener noreferrer")
 })

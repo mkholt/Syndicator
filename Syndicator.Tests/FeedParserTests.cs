@@ -33,6 +33,17 @@ public class FeedParserTests
         new FeedParser(new HtmlSanitizer()).Parse(42, Encoding.UTF8.GetBytes(xml), default, feedUri).Items;
 
     [Fact]
+    public void ArticleAllowlistPreservesTextButRemovesPublisherPresentationAndControls()
+    {
+        const string rss = """
+            <rss version="2.0"><channel><item><guid isPermaLink="false">one</guid>
+              <description><![CDATA[<p class="banner" id="heading" style="color:red"><em>Read</em></p><input type="text">]]></description>
+            </item></channel></rss>
+            """;
+        Assert.Equal("<p><em>Read</em></p>", Assert.Single(Parse(rss, FeedUri)).Content);
+    }
+
+    [Fact]
     public void AtomResolvesNestedBasesAndPrefersHtmlAlternate()
     {
         const string atom = """

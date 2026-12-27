@@ -1,3 +1,4 @@
+import { prepareArticle } from "../src/components/ArticleContent"
 // @vitest-environment jsdom
 import React from "react"
 import { SessionContext } from "../src/lib/auth"
@@ -48,8 +49,11 @@ test("article keeps formatting without active markup", () => {
 			}}
 		/>
 	)
-	expect(html).toContain("<p>Hello <strong>reader</strong></p>")
-	expect(html).not.toMatch(/script|onerror|alert/)
+	const { fragment } = prepareArticle(content, false)
+	expect(fragment.querySelector("p")?.outerHTML).toBe("<p>Hello <strong>reader</strong></p>")
+	expect(fragment.querySelector("script,[onerror]")).toBeNull()
+	expect(html).toContain("<iframe")
+	expect(html).not.toMatch(/allow-scripts|onerror|alert|Hello/)
 })
 
 test("sign-in and editor routes render with CSS modules", () => {
