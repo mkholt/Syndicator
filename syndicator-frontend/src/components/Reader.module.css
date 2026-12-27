@@ -1,4 +1,6 @@
 .tools {
+	/* Ant Design layers the search input and button with z-index. Keep those layers local to the toolbar. */
+	isolation: isolate;
 	margin-bottom: var(--space-lg);
 }
 
