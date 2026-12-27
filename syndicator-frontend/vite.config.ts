@@ -7,7 +7,19 @@ export default defineConfig(({ mode }) => {
 	return {
 		plugins: [react()],
 		test: { css: true },
-		build: { rolldownOptions: { input: ["index.html", "microsoft.html"] } },
+		build: {
+			rolldownOptions: {
+				input: ["index.html", "microsoft.html"],
+				output: {
+					codeSplitting: {
+						groups: [
+							{ name: "react", tags: ["$initial"], test: /node_modules\/(react|react-dom|scheduler|react-router)\// },
+							{ name: "ui-core", tags: ["$initial"], test: /node_modules\/(@rc-component|@ant-design)\// }
+						]
+					}
+				}
+			}
+		},
 		resolve: { tsconfigPaths: true },
 		server: {
 			port: 3000,
