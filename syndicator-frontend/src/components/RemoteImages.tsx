@@ -34,15 +34,18 @@ export function RemoteImages() {
 					{ value: "always", label: "Always" }
 				]}
 			/>
-			{mode === "trusted" && (
-				<Select
-					mode="multiple"
-					aria-label="Trusted feeds"
-					placeholder="Choose trusted feeds"
-					options={options}
-					value={trusted.filter((id) => options.some((o) => o.value === id))}
-					onChange={setTrusted}
-				/>
+			{(mode === "trusted" || mode === "ask") && (
+				<>
+					<Typography.Text>Always load images from trusted feeds</Typography.Text>
+					<Select
+						mode="multiple"
+						aria-label="Trusted feeds"
+						placeholder="Choose trusted feeds"
+						options={options}
+						value={trusted.filter((id) => options.some((o) => o.value === id))}
+						onChange={setTrusted}
+					/>
+				</>
 			)}
 		</Flex>
 	)

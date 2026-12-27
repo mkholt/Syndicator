@@ -42,14 +42,26 @@ span.selection {
 }
 
 .feedIcon {
+	flex: none;
+	width: var(--feed-icon-size);
+	height: var(--feed-icon-size);
+	overflow: hidden;
+
 	&[data-large="true"] {
 		--feed-icon-size: var(--feed-icon-large);
 	}
 
-	& > img,
 	& > .avatar {
 		width: var(--feed-icon-size);
 		height: var(--feed-icon-size);
 		font-size: var(--text-normal);
 	}
+}
+
+.feedImage {
+	width: 100%;
+	height: 100%;
+	max-width: var(--feed-icon-size);
+	max-height: var(--feed-icon-size);
+	object-fit: contain;
 }

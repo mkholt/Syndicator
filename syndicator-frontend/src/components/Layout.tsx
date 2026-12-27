@@ -1,5 +1,15 @@
 import { RemoteImages } from "./RemoteImages"
-import { shell, sidebar, heading, footer, footerButton, subscriptions } from "./Layout.module.css"
+import {
+	shell,
+	sidebar,
+	heading,
+	footer,
+	footerButton,
+	subscriptions,
+	mobileSider,
+	backdrop,
+	sidebarLogo
+} from "./Layout.module.css"
 import { useReaderEvents } from "hooks/useReaderEvents"
 import logo from "assets/logo.svg"
 import React from "react"
@@ -7,7 +17,6 @@ import { Outlet, useLocation } from "react-router-dom"
 import { useHotkeys } from "react-hotkeys-hook"
 import { KeyboardShortcuts } from "./KeyboardShortcuts"
 import { AccountSettings } from "./AccountSettings"
-import { MobileDrawer } from "./MobileDrawer"
 import { Navigation } from "components"
 import {
 	Button,
@@ -21,7 +30,13 @@ import {
 	Typography,
 	theme
 } from "antd"
-import { MenuFoldOutlined, MenuUnfoldOutlined, QuestionCircleOutlined, SettingOutlined } from "@ant-design/icons"
+import {
+	MenuOutlined,
+	MenuFoldOutlined,
+	MenuUnfoldOutlined,
+	QuestionCircleOutlined,
+	SettingOutlined
+} from "@ant-design/icons"
 import useLocalStorageState from "use-local-storage-state"
 
 export const Layout = () => {
@@ -35,7 +50,17 @@ export const Layout = () => {
 	const [collapsed, setCollapsed] = useLocalStorageState("sidebarCollapsed", { defaultValue: false })
 	const location = useLocation()
 	const wide = !!Grid.useBreakpoint().lg
-	const shortcutsEnabled = !settings && !help && !(open && !wide)
+	const mobileOpen = !wide && open
+	const menuButton = React.useRef<HTMLButtonElement>(null)
+	const closeButton = React.useRef<HTMLButtonElement>(null)
+	const shortcutsEnabled = !settings && !help && !mobileOpen
+	React.useEffect(() => {
+		if (!mobileOpen) return
+		closeButton.current?.focus()
+		const trigger = menuButton.current
+		return () => trigger?.focus()
+	}, [mobileOpen])
+	useHotkeys("escape", () => setOpen(false), { enabled: mobileOpen && !settings && !help })
 	// Match the typed character, not the physical slash key, across keyboard layouts.
 	useHotkeys("*", () => setHelp(true), {
 		enabled: shortcutsEnabled,
@@ -55,9 +80,9 @@ export const Layout = () => {
 	const nav = (
 		<div className={sidebar} data-collapsed={compact} data-testid="sidebar">
 			<div className={heading}>
-				<img data-testid="sidebar-logo" src={logo} alt={compact ? "Syndicator" : ""} />
+				<img className={sidebarLogo} data-testid="sidebar-logo" src={logo} alt={compact ? "Syndicator" : ""} />
 				{!compact && <Typography.Title level={4}>Syndicator</Typography.Title>}
-				{wide && (
+				{wide ? (
 					<Tooltip title={toggleLabel} placement="right">
 						<Button
 							type="text"
@@ -67,6 +92,14 @@ export const Layout = () => {
 							onClick={() => setCollapsed(!collapsed)}
 						/>
 					</Tooltip>
+				) : (
+					<Button
+						ref={closeButton}
+						type="text"
+						aria-label="Close subscriptions"
+						icon={<MenuFoldOutlined />}
+						onClick={() => setOpen(false)}
+					/>
 				)}
 			</div>
 			<nav aria-label="Subscriptions">
@@ -108,29 +141,34 @@ export const Layout = () => {
 			}}
 		>
 			{notifications}
-			<AntLayout className={shell} hasSider={wide} data-wide={wide} data-night={night} data-size={size}>
-				{wide ? (
-					<AntLayout.Sider
-						theme="light"
-						width="var(--sidebar-width)"
-						collapsible
-						trigger={null}
-						collapsed={collapsed}
-						collapsedWidth="var(--sidebar-collapsed-width)"
-					>
-						{nav}
-					</AntLayout.Sider>
-				) : (
-					<>
-						<Button className={subscriptions} data-reader-chrome onClick={() => setOpen(true)}>
-							Subscriptions
-						</Button>
-						<MobileDrawer open={open} setOpen={setOpen} disabled={settings || help}>
-							{nav}
-						</MobileDrawer>
-					</>
-				)}
-				<Outlet context={{ shortcutsEnabled, wide }} />
+			<AntLayout className={shell} hasSider data-wide={wide} data-night={night} data-size={size}>
+				{mobileOpen && <div className={backdrop} onClick={() => setOpen(false)} />}
+				<AntLayout.Sider
+					className={wide ? undefined : mobileSider}
+					theme="light"
+					width={wide ? "var(--sidebar-width)" : "var(--drawer-width)"}
+					collapsible
+					trigger={null}
+					collapsed={wide ? collapsed : !open}
+					collapsedWidth={wide ? "var(--sidebar-collapsed-width)" : 0}
+				>
+					{(wide || open) && nav}
+				</AntLayout.Sider>
+				<AntLayout inert={mobileOpen}>
+					{!wide && (
+						<Button
+							ref={menuButton}
+							className={subscriptions}
+							data-reader-chrome
+							type="text"
+							icon={<MenuOutlined />}
+							aria-label="Subscriptions"
+							aria-expanded={open}
+							onClick={() => setOpen(true)}
+						/>
+					)}
+					<Outlet context={{ shortcutsEnabled, wide }} />
+				</AntLayout>
 			</AntLayout>
 			<KeyboardShortcuts open={help} onClose={() => setHelp(false)} />
 			<Modal

@@ -81,7 +81,7 @@
 	--feed-icon-large: 32px;
 }
 
-body {
+body.app {
 	margin: 0;
 	font-family: var(--font-ui);
 	-webkit-font-smoothing: antialiased;

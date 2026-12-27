@@ -1,4 +1,4 @@
-import "./base.module.css"
+import { app } from "./base.module.css"
 import React from "react"
 import ReactDOM from "react-dom/client"
 import { Session, SessionContext } from "lib/auth"
@@ -7,6 +7,8 @@ import { routes } from "./router"
 import { SignInPage } from "components"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
+// Use a named class so the production build retains the shared CSS variables.
+document.body.classList.add(app)
 const root = ReactDOM.createRoot(document.getElementById("root")!)
 const errors: Record<string, string> = {
 	invite: "Enter a valid, unused invitation code.",

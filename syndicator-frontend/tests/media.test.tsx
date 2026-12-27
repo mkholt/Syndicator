@@ -54,14 +54,14 @@ test("native players appear before notes with fallback links, no autoplay or dup
 	expect(body.querySelector("ul a")?.getAttribute("href")).toContain("document.pdf")
 	expect(body.innerHTML).not.toContain("javascript:")
 	expect(body.textContent).toContain("1 MB · 1:01:01")
-	expect(body.textContent).toContain("Load images once")
+	expect(body.textContent).toContain("Show images")
 })
 
 test("audio-only artwork waits for consent without hiding the player", () => {
 	const metadata = { ...item.metadata!, attachments: [item.metadata!.attachments[1]] }
 	const body = render(<FeedItem item={{ ...item, metadata }} />)
 	expect(body.querySelector("[data-podcast=true] img")).toBeNull()
-	expect(body.textContent).toContain("Load images once")
+	expect(body.textContent).toContain("Show images")
 	expect(body.querySelector("audio")).not.toBeNull()
 })
 

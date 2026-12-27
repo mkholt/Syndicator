@@ -1,7 +1,7 @@
-import { media as mediaClass, players } from "./FeedItem.module.css"
+import { byline, imageActions, media as mediaClass, players } from "./FeedItem.module.css"
 import { ArticleContent, prepareArticle, imageUrl } from "./ArticleContent"
 import { useRemoteImages } from "./RemoteImages"
-import { LinkOutlined } from "@ant-design/icons"
+import { LinkOutlined, PictureOutlined, SafetyCertificateOutlined } from "@ant-design/icons"
 import { Button, Empty, Space, Typography } from "antd"
 import type { Attachment, Item } from "models"
 import { duration, fileSize, mediaKind, webUrl } from "lib/media"
@@ -36,9 +36,10 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 		return kind ? [{ file, kind }] : []
 	})
 	const other = attachments.filter((file) => !mediaKind(file))
-	const { mode, trusted } = useRemoteImages()
+	const { mode, trusted, setTrusted } = useRemoteImages()
 	const [once, setOnce] = React.useState(false)
-	const images = mode === "always" || (mode === "trusted" && trusted.includes(item.feedId)) || (mode === "ask" && once)
+	const canTrust = mode === "ask" || mode === "trusted"
+	const images = mode === "always" || (canTrust && trusted.includes(item.feedId)) || (mode === "ask" && once)
 	const article = React.useMemo(
 		() => (item.content ? prepareArticle(item.content, images) : null),
 		[item.content, images]
@@ -58,6 +59,35 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 			.join(" · ")
 	return (
 		<>
+			<p className={byline}>
+				<span>
+					{item.author && `${item.author} · `}
+					{item.datetime.toLocaleString()}
+				</span>
+				{canTrust && !images && (thumbnail || article?.hasImages) && (
+					<span className={imageActions}>
+						{mode === "ask" && (
+							<Button
+								type="link"
+								icon={<PictureOutlined />}
+								aria-label="Show images for this article only"
+								title="Show images for this article only"
+								onClick={() => setOnce(true)}
+							>
+								Show images
+							</Button>
+						)}
+						<Button
+							type="link"
+							icon={<SafetyCertificateOutlined aria-hidden />}
+							title="Always load remote images from this feed in this browser"
+							onClick={() => setTrusted((ids) => (ids.includes(item.feedId) ? ids : [...ids, item.feedId]))}
+						>
+							Always trust this feed
+						</Button>
+					</span>
+				)}
+			</p>
 			{metadata && (
 				<div>
 					{episode && (
@@ -67,9 +97,6 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 					)}
 					{metadata.categories.length > 0 && <p>{metadata.categories.join(" · ")}</p>}
 				</div>
-			)}
-			{mode === "ask" && !images && (thumbnail || article?.hasImages) && (
-				<Button onClick={() => setOnce(true)}>Load images once</Button>
 			)}
 			<div className={mediaClass} data-podcast={media.length > 0 && !hasVideo}>
 				{artwork && !hasVideo && <img src={artwork} alt="" loading="lazy" referrerPolicy="no-referrer" />}
