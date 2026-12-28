@@ -185,9 +185,10 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 						enabled={enabled && (wide || reading)}
 						mark={mark}
 						back={wide ? undefined : back}
-					/>
-					<h2>{current.title}</h2>
-					{(wide || reading) && <FeedItem key={current.itemId} item={current} />}
+					>
+						<h2>{current.title}</h2>
+						{(wide || reading) && <FeedItem key={current.itemId} item={current} />}
+					</ItemActions>
 				</article>
 			)}
 		</div>

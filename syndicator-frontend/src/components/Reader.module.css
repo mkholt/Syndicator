@@ -125,7 +125,7 @@
 	}
 }
 
-[data-wide="false"] .reader > article .actions {
+[data-wide="false"] .reader > article div.actions {
 	display: flex;
 	position: sticky;
 	top: 0;
@@ -141,6 +141,16 @@
 	& > :is(button, a) {
 		min-width: var(--ant-control-height);
 		min-height: var(--ant-control-height);
+	}
+}
+
+[data-wide="false"] .reader > article footer.actions {
+	display: flex;
+	margin: var(--space-lg) 0 0;
+
+	& > :is(button, a) {
+		flex: 1;
+		min-height: var(--ant-control-height-lg);
 	}
 }
 
