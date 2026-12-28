@@ -1,6 +1,6 @@
 import React from "react"
 import { Typography } from "antd"
-import { headerName } from "./PageLayout.module.css"
+import { feedTitle, headerName } from "./PageLayout.module.css"
 import { useFeeds, useHeaderMenu } from "hooks"
 import { SyncStatus, PageHeader, UnreadToggle, FeedIcon, FeedSyncButton } from "components"
 
@@ -18,12 +18,18 @@ export const FeedPageHeader = ({ feedId }: FeedPageHeaderProps) => {
 
 	const status = feed?.status && <SyncStatus status={feed.status} compact />
 	const title = (
-		<Title>
+		<Title className={feedTitle}>
 			{feed ? (
 				<>
-					<FeedIcon feed={feed} large={!compact} />{" "}
+					<FeedIcon feed={feed} large={!compact} />
 					<span className={headerName} title={feed.name}>
-						{feed.name}
+						{feed.rootLink ? (
+							<a href={feed.rootLink} target="_blank" rel="noopener noreferrer">
+								{feed.name}
+							</a>
+						) : (
+							feed.name
+						)}
 					</span>
 					{feed.disabled && " (disabled)"}
 				</>
