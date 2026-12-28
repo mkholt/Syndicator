@@ -13,7 +13,9 @@ async function journey(browser, mobile) {
 	const item = {
 		itemId: 1,
 		title: "Winter dispatch",
-		content: "<p>Snow in Oslo</p>" + "<p>Weather report</p>".repeat(100),
+		content:
+			'<p>Snow in Oslo</p><a href="https://example.org">Forecast</a><code>OSL</code>' +
+			"<p>Weather report</p>".repeat(100),
 		feedId: 1,
 		datetime: "2026-01-01",
 		unread: true,
@@ -381,6 +383,25 @@ async function journey(browser, mobile) {
 		if (mobile) await page.locator("[data-density] button").tap()
 		await page.frameLocator("article iframe").getByText("Snow in Oslo", { exact: true }).waitFor()
 		const article = page.locator("main article")
+		async function checkArticleTheme() {
+			const frame = page.frameLocator("article iframe")
+			await frame.locator("code").waitFor()
+			assert.equal(await frame.locator('link[rel="stylesheet"]').count(), 1)
+			assert.equal(await frame.locator("style, [style]").count(), 0)
+			const properties = ["fontFamily", "fontSize", "lineHeight", "color", "backgroundColor", "colorScheme"]
+			const read = (el, keys) => keys.map((key) => getComputedStyle(el)[key])
+			assert.deepEqual(await frame.locator("html").evaluate(read, properties), await article.evaluate(read, properties))
+			for (const tag of ["a", "code"]) {
+				const expected = await article.evaluate((el, tag) => {
+					const probe = el.appendChild(document.createElement(tag))
+					const { color, fontFamily } = getComputedStyle(probe)
+					probe.remove()
+					return [color, fontFamily]
+				}, tag)
+				assert.deepEqual(await frame.locator(tag).evaluate(read, ["color", "fontFamily"]), expected)
+			}
+		}
+		await checkArticleTheme()
 		assert.equal(await article.evaluate((el) => getComputedStyle(el).fontSize), "18px")
 		await article.evaluate((el) => {
 			el.focus()
@@ -476,7 +497,10 @@ async function journey(browser, mobile) {
 			await button("Settings").waitFor({ state: "hidden" })
 		}
 		await page.locator("[data-density=compact] button").waitFor()
-		if (!mobile) assert.notEqual(await selectionColor(), lightSelection)
+		if (!mobile) {
+			await checkArticleTheme()
+			assert.notEqual(await selectionColor(), lightSelection)
+		}
 		assert.equal(await article.evaluate((el) => getComputedStyle(el).fontSize), "21px")
 		assert.equal(await page.locator("[data-density] [data-testid=excerpt]").count(), 0)
 		await go("unread")

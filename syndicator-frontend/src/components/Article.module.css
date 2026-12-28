@@ -1,7 +1,19 @@
+:root {
+	background: var(--ant-color-bg-container);
+	color: var(--ant-color-text);
+	font-family: var(--ant-font-family);
+	font-size: var(--text-size);
+	line-height: var(--article-leading);
+}
+
 body {
 	display: flow-root;
-	margin: 0;
 	overflow-wrap: anywhere;
+}
+
+a {
+	color: var(--ant-color-link);
+	text-decoration: underline;
 }
 
 img {

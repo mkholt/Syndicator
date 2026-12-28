@@ -1,7 +1,7 @@
 import React from "react"
 import DOMPurify from "dompurify"
 import { webUrl } from "lib/media"
-import css from "./Article.module.css?inline"
+import articleCss from "../../article.css?url"
 import { frame } from "./FeedItem.module.css"
 
 const tags =
@@ -41,25 +41,15 @@ export function prepareArticle(content: string, images: boolean) {
 function observe(frame: HTMLIFrameElement, doc: Document) {
 	const article = frame.closest("article")!
 	const shell = article.closest("[data-night]")!
+	const attributeFilter = ["data-night", "data-size"]
 	const sync = () => {
-		const theme = getComputedStyle(article)
-		const sheet = doc.styleSheets[0]
-		const rule = `body {
-            font-family: ${theme.fontFamily};
-            font-size: ${theme.fontSize};
-            line-height: ${theme.getPropertyValue("--article-leading")};
-            color: ${theme.color};
-            color-scheme: ${theme.colorScheme};
-            --ant-motion-duration-mid: ${theme.getPropertyValue("--ant-motion-duration-mid")};
-        }`
-		sheet.insertRule(rule, 0)
+		for (const name of attributeFilter) {
+			doc.documentElement.setAttribute(name, shell.getAttribute(name)!)
+		}
 	}
 	sync()
-	const theme = new MutationObserver(() => {
-		doc.styleSheets[0].deleteRule(0)
-		sync()
-	})
-	theme.observe(shell, { attributes: true, attributeFilter: ["data-night", "data-size"] })
+	const theme = new MutationObserver(sync)
+	theme.observe(shell, { attributes: true, attributeFilter })
 	const resize = () => {
 		frame.height = String(Math.ceil(doc.body.getBoundingClientRect().height))
 	}
@@ -77,7 +67,6 @@ function observe(frame: HTMLIFrameElement, doc: Document) {
 	doc.addEventListener("keydown", forward)
 	doc.addEventListener("keyup", forward)
 	return () => {
-		doc.styleSheets[0]?.deleteRule(0)
 		observer.disconnect()
 		theme.disconnect()
 		doc.removeEventListener("keydown", forward)
@@ -113,7 +102,7 @@ export function ArticleContent({ fragment, images }: { fragment: DocumentFragmen
 			title="Article content"
 			sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
 			referrerPolicy="no-referrer"
-			srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer"><style nonce="${nonce}">${css}</style><body>`}
+			srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer"><link rel="stylesheet" nonce="${nonce}" href="${articleCss}"><body>`}
 			onLoad={(event) => setDoc(event.currentTarget.contentDocument ?? undefined)}
 		/>
 	)

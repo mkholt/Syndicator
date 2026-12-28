@@ -1,24 +1,5 @@
 .shell {
 	height: var(--viewport-height);
-	color-scheme: light;
-
-	--text-size: var(--text-normal);
-
-	&[data-night="true"] {
-		color-scheme: dark;
-	}
-
-	&[data-size="16"] {
-		--text-size: var(--text-small);
-	}
-
-	&[data-size="21"] {
-		--text-size: var(--text-large);
-	}
-
-	&[data-size="24"] {
-		--text-size: var(--text-largest);
-	}
 
 	& .mobileSider {
 		position: absolute;
