@@ -1,4 +1,4 @@
-import { RemoteImages } from "./RemoteImages"
+import { Settings, useAppearance } from "./Settings"
 import {
 	shell,
 	sidebar,
@@ -13,23 +13,11 @@ import {
 import { useReaderEvents } from "hooks/useReaderEvents"
 import logo from "assets/logo.svg"
 import React from "react"
-import { Outlet, useLocation, useMatches } from "react-router-dom"
+import { Outlet, useLocation, useMatches, useNavigate } from "react-router-dom"
 import { useHotkeys } from "react-hotkeys-hook"
 import { KeyboardShortcuts } from "./KeyboardShortcuts"
-import { AccountSettings } from "./AccountSettings"
 import { Navigation } from "components"
-import {
-	Button,
-	ConfigProvider,
-	Divider,
-	Grid,
-	Layout as AntLayout,
-	Modal,
-	Segmented,
-	Tooltip,
-	Typography,
-	theme
-} from "antd"
+import { Button, ConfigProvider, Grid, Layout as AntLayout, Modal, Tooltip, Typography, theme } from "antd"
 import {
 	MenuOutlined,
 	MenuFoldOutlined,
@@ -41,9 +29,8 @@ import useLocalStorageState from "use-local-storage-state"
 
 export const Layout = () => {
 	const notifications = useReaderEvents()
-	const [mode, setMode] = useLocalStorageState("theme", { defaultValue: "system" })
-	const [size, setSize] = useLocalStorageState("textSize", { defaultValue: 18 })
-	const [density, setDensity] = useLocalStorageState("listDensity", { defaultValue: "comfortable" })
+	const { mode, size } = useAppearance()
+	const navigate = useNavigate()
 	const [open, setOpen] = React.useState(false)
 	const [help, setHelp] = React.useState(false)
 	const [settings, setSettings] = React.useState(false)
@@ -138,7 +125,11 @@ export const Layout = () => {
 						type="text"
 						icon={<SettingOutlined />}
 						aria-label="Settings"
-						onClick={() => setSettings(true)}
+						onClick={() => {
+							if (location.pathname === "/settings") setOpen(false)
+							else if (wide) setSettings(true)
+							else navigate("/settings", { state: { fromSidebar: true } })
+						}}
 					>
 						{!compact && "Settings"}
 					</Button>
@@ -185,41 +176,7 @@ export const Layout = () => {
 					</Button>
 				}
 			>
-				<Typography.Title level={5}>Theme</Typography.Title>
-				<Segmented
-					block
-					aria-label="Theme"
-					value={mode}
-					onChange={setMode}
-					options={[
-						{ label: "Use device", value: "system" },
-						{ label: "Light", value: "light" },
-						{ label: "Dark", value: "dark" }
-					]}
-				/>
-				<Typography.Title level={5}>Article text size</Typography.Title>
-				<Segmented
-					block
-					aria-label="Article text size"
-					value={size}
-					onChange={setSize}
-					options={[16, 18, 21, 24].map((value) => ({ value, label: `${value} px` }))}
-				/>
-				<Typography.Title level={5}>Article list density</Typography.Title>
-				<Segmented
-					block
-					aria-label="Article list density"
-					value={density}
-					onChange={setDensity}
-					options={[
-						{ label: "Comfortable", value: "comfortable" },
-						{ label: "Compact", value: "compact" }
-					]}
-				/>
-				<RemoteImages />
-				<Divider />
-				<Typography.Title level={5}>Account</Typography.Title>
-				<AccountSettings />
+				<Settings />
 			</Modal>
 		</ConfigProvider>
 	)

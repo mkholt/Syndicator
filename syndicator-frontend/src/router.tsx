@@ -1,5 +1,6 @@
 import React from "react"
 import { redirect, type RouteObject } from "react-router-dom"
+import { SettingsPage } from "routes/SettingsPage"
 import { Layout } from "components"
 import { AllItems, Feed, StarredItems, Tag, UnreadItems } from "routes"
 
@@ -7,6 +8,7 @@ export const routes: RouteObject[] = [
 	{
 		element: <Layout />,
 		children: [
+			{ path: "settings", element: <SettingsPage /> },
 			{ path: "articles/:itemId?", handle: "reader", element: <AllItems /> },
 			{
 				path: "/",
