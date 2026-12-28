@@ -5,11 +5,12 @@ import { ItemOperation } from "models/enums"
 import React from "react"
 
 export type MarkAsReadButtonProps = {
+	compact?: boolean
 	itemIds: number[]
 	onMarked?: () => void
 }
 
-const MarkAsReadButton = ({ itemIds, onMarked }: MarkAsReadButtonProps) => {
+const MarkAsReadButton = ({ compact, itemIds, onMarked }: MarkAsReadButtonProps) => {
 	const [working, setWorking] = React.useState(false)
 	const [action, contextHolder] = useAction()
 
@@ -41,11 +42,12 @@ const MarkAsReadButton = ({ itemIds, onMarked }: MarkAsReadButtonProps) => {
 		[itemIds, onMarked, action]
 	)
 
+	const label = `Mark ${itemIds.length} loaded as read`
 	return (
 		<>
 			{contextHolder}
-			<Button icon={<ReadOutlined />} disabled={!itemIds.length || working} onClick={startAction}>
-				Mark {itemIds.length} loaded as read
+			<Button aria-label={label} icon={<ReadOutlined />} disabled={!itemIds.length || working} onClick={startAction}>
+				{compact ? `Mark ${itemIds.length} read` : label}
 			</Button>
 		</>
 	)

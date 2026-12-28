@@ -1,6 +1,7 @@
 import React from "react"
 import { Typography } from "antd"
-import { useFeeds } from "hooks"
+import { headerName } from "./PageLayout.module.css"
+import { useFeeds, useHeaderMenu } from "hooks"
 import { SyncStatus, PageHeader, UnreadToggle, FeedIcon, FeedSyncButton } from "components"
 
 export type FeedPageHeaderProps = {
@@ -10,25 +11,35 @@ export type FeedPageHeaderProps = {
 const { Title } = Typography
 
 export const FeedPageHeader = ({ feedId }: FeedPageHeaderProps) => {
+	const compact = !!useHeaderMenu()
 	const { data: feeds } = useFeeds()
 
 	const feed = React.useMemo(() => feeds?.find((f) => f.id === feedId), [feeds, feedId])
 
-	const extras = feed ? [<UnreadToggle key="unread-only" />, <FeedSyncButton key="sync-feed" feed={feed} />] : undefined
+	const status = feed?.status && <SyncStatus status={feed.status} compact />
+	const title = (
+		<Title>
+			{feed ? (
+				<>
+					<FeedIcon feed={feed} large={!compact} />{" "}
+					<span className={headerName} title={feed.name}>
+						{feed.name}
+					</span>
+					{feed.disabled && " (disabled)"}
+				</>
+			) : (
+				"Loading..."
+			)}
+		</Title>
+	)
+	const extras = feed
+		? [<UnreadToggle key="unread-only" />, <FeedSyncButton key="sync-feed" feed={feed} compact={compact} />]
+		: undefined
 
 	return (
 		<PageHeader extras={extras}>
-			<Title>
-				{!feed ? (
-					"Loading..."
-				) : (
-					<>
-						<FeedIcon feed={feed} large /> {feed.name}
-						{feed.disabled && " (disabled)"}
-					</>
-				)}
-			</Title>
-			{feed?.status ? <SyncStatus status={feed.status} compact /> : <></>}
+			{title}
+			{status}
 		</PageHeader>
 	)
 }

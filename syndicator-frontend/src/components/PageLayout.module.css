@@ -17,6 +17,32 @@ header.header {
 	}
 }
 
+header.header .mobileHeader {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+	padding: var(--space-xs) var(--space-sm) var(--space-xs) 0;
+
+	& .identity {
+		min-width: 0;
+		flex: 1;
+	}
+
+	& :is(h1, h3) {
+		display: flex;
+		align-items: center;
+		gap: var(--space-xs);
+		margin: 0;
+		font-size: var(--text-normal);
+	}
+
+	& .headerName {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+}
+
 [data-wide="false"] header.header .bar {
 	padding-block: var(--space-xs);
 
@@ -40,4 +66,8 @@ header.header {
 	max-width: var(--welcome-width);
 	margin: auto;
 	text-align: center;
+}
+
+header.header:has(.mobileHeader) + .content .body {
+	padding-top: var(--space-xs);
 }

@@ -3,7 +3,7 @@ import React from "react"
 import { Button, Input, Space, Spin } from "antd"
 import { useQueryClient } from "@tanstack/react-query"
 import useLocalStorageState from "use-local-storage-state"
-import { useFeeds, useItems } from "hooks"
+import { useFeeds, useHeaderMenu, useItems } from "hooks"
 import { ItemFilters } from "hooks/keys"
 import { PageLayout, ItemList } from "components"
 import MarkAsReadButton from "./MarkAsReadButton"
@@ -11,6 +11,7 @@ import MarkAsReadButton from "./MarkAsReadButton"
 const Welcome = React.lazy(() => import("./Welcome"))
 
 export function ItemView({ filters, header }: { filters: ItemFilters; header: React.ReactNode }) {
+	const compact = !!useHeaderMenu()
 	const [input, setInput] = React.useState("")
 	const [search, setSearch] = React.useState("")
 	const [preview, setPreview] = React.useState(false)
@@ -71,16 +72,17 @@ export function ItemView({ filters, header }: { filters: ItemFilters; header: Re
 	return (
 		<PageLayout header={header}>
 			{!filters.startAt && (
-				<Space wrap className={tools} data-reader-chrome data-testid="tools">
+				<Space wrap={!compact} className={tools} data-compact={compact} data-reader-chrome data-testid="tools">
 					<Input.Search
 						aria-label="Search title or author"
-						placeholder="Title or author"
+						placeholder={compact ? "Search" : "Title or author"}
 						allowClear
 						value={input}
 						onChange={(e) => setInput(e.target.value)}
 						onSearch={(q) => setSearch(q.trim())}
 					/>
 					<MarkAsReadButton
+						compact={compact}
 						itemIds={query.items.filter((i) => i.unread).map((i) => i.itemId)}
 						onMarked={() => client.invalidateQueries()}
 					/>

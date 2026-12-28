@@ -166,3 +166,12 @@
 [data-wide="false"]:has(.reader[data-article-only="true"]) [data-reader-chrome] {
 	display: none;
 }
+
+.tools[data-compact="true"] {
+	margin-bottom: var(--space-sm);
+
+	& > :first-child {
+		min-width: 0;
+		flex: 1;
+	}
+}
