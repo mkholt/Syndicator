@@ -115,6 +115,14 @@ export const FeedForm = (props: FeedFormProps) => {
 					</Form.Item>
 				)}
 
+				{feed?.rootLink && (
+					<Form.Item label="Homepage">
+						<a href={feed.rootLink} target="_blank" rel="noopener noreferrer">
+							{feed.rootLink}
+						</a>
+					</Form.Item>
+				)}
+
 				{!feed && (
 					<Form.Item name="name" label="Name (optional)">
 						<Input placeholder="Leave blank to use the feed title" />

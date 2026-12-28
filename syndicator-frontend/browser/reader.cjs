@@ -290,9 +290,18 @@ async function journey(browser, mobile) {
 		await activate(button("Close").last())
 		if (mobile) await page.setViewportSize({ width: 320, height: 640 })
 		feeds[0].hasIcon = true
+		feeds[0].rootLink = "https://example.org/oslo/"
+		feeds[1].rootLink = null
 		feeds[1].name = "Bergen".repeat(100)
 		await go("feed/edit")
-		await activate(page.getByText("Oslo", { exact: true }).locator('xpath=ancestor::*[@role="button"][1]'))
+		const oslo = page.getByTestId("feed-name").filter({ hasText: "Oslo" })
+		const panel = oslo.locator('xpath=ancestor::*[@role="button"][1]')
+		await activate(panel)
+		assert.equal(await oslo.getByRole("link").count(), 0)
+		const homepage = page.getByRole("link", { name: feeds[0].rootLink })
+		await homepage.waitFor()
+		assert.equal(await homepage.getAttribute("href"), feeds[0].rootLink)
+		assert.equal(await homepage.getAttribute("target"), "_blank")
 		const icons = page.locator('main img[title="Oslo"]')
 		await icons.nth(1).waitFor()
 		for (const [i, size] of [14, 32].entries()) {
@@ -324,8 +333,7 @@ async function journey(browser, mobile) {
 		await page.getByText("Oslo", { exact: true }).waitFor({ state: "hidden" })
 		await page.getByRole("checkbox", { name: /Show disabled feeds/ }).check()
 		await page.getByRole("link", { name: "View articles" }).waitFor()
-		if (!(await disable.isVisible()))
-			await activate(page.getByText("Oslo", { exact: true }).locator('xpath=ancestor::*[@role="button"][1]'))
+		if (!(await disable.isVisible())) await activate(panel)
 		await disable.uncheck()
 		await activate(page.locator("button[type=submit]"))
 		await page.getByText("Show disabled feeds (0)").waitFor()
@@ -536,6 +544,9 @@ async function journey(browser, mobile) {
 			feeds[0].name = "Oslo".repeat(50)
 		}
 		await go("feed/1")
+		const publisher = page.getByRole("heading").getByRole("link", { name: feeds[0].name })
+		assert.equal(await publisher.getAttribute("href"), feeds[0].rootLink)
+		assert.equal(await publisher.getAttribute("target"), "_blank")
 		await page.getByText(/Sync failed: Publisher offline/).waitFor()
 		if (mobile) {
 			const header = page.locator("header[data-reader-chrome]")
