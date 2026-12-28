@@ -54,9 +54,12 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
         var feed = await target.SingleAsync(f => f.ClaimId == claim, token);
         var response = await http.Get(new Uri(feed.URL, UriKind.Absolute), feed, token);
         List<Item> added = [];
+        string? title = null;
         if (!response.Unchanged)
         {
             var (source, items) = parser.Parse(id, response.Body, token, response.FinalUri);
+            feed.RootLink = FeedParser.RootLink(source, response.FinalUri);
+            if (feed.AwaitingTitle) title = source.Title?.Text.Trim();
             if (feed.Icon == null || options?.RefreshImage == true)
                 feed.Icon = await images.FindIcon(source, token) ?? feed.Icon;
             added = await StageItems(id, items, token);
@@ -71,7 +74,7 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
         feed.RetryAfterUtc = null;
         feed.Unchanged = added.Count > 0 ? 0 : Math.Min(30, feed.Unchanged + 1);
         feed.NextCheckUtc = now + schedule.Delay(feed.Unchanged);
-        var result = await Commit(feed, claim, new SyncStatus(id, added.Count), token);
+        var result = await Commit(feed, claim, new SyncStatus(id, added.Count), token, title);
         // Database-generated IDs are usable only after a successful lease-checked commit.
         var newest = result.Status && !feed.Disabled ? added.MaxBy(i => (i.Datetime, i.ItemId)) : null;
         return (result, newest?.ItemId);
@@ -137,12 +140,18 @@ public sealed class SyncService(SyndicatorContext db, FeedHttp http, FeedParser 
         return await Commit(feed, claim, new SyncStatus(id, diagnosis), token);
     }
 
-    private async Task<Result> Commit(Feed feed, Guid claim, SyncStatus status, CancellationToken token)
+    private async Task<Result> Commit(Feed feed, Guid claim, SyncStatus status, CancellationToken token, string? title = null)
     {
         status.SyncTime = clock.GetUtcNow();
         db.SyncStatuses.Add(status);
         await using var transaction = await db.Database.BeginTransactionAsync(token);
         // SQLite holds the writer lock through commit. Roll back ALL writes unless we still own the lease.
+        // Recheck under the writer lock so a rename during download wins.
+        if (!string.IsNullOrEmpty(title) && await db.Feeds.AnyAsync(f => f.FeedId == feed.FeedId && f.AwaitingTitle, token))
+        {
+            feed.Name = title;
+            feed.AwaitingTitle = false;
+        }
         await db.SaveChangesAsync(token);
         var now = clock.GetUtcNow().UtcDateTime;
         var released = await db.Feeds.Where(f => f.FeedId == feed.FeedId && f.ClaimId == claim && f.LeaseUntilUtc > now)

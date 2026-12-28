@@ -5,11 +5,12 @@ namespace Syndicator.Backend.Extensions
 {
     internal static class Converters
     {
-        public static Models.DTO.Feed ToDto(this FeedStatus f, bool disabled, List<string> tags) => new()
+        public static Models.DTO.Feed ToDto(this FeedStatus f, bool disabled, string? rootLink, List<string> tags) => new()
         {
             Id = f.FeedId,
             Name = f.Name,
             Url = f.URL == "" ? null : f.URL,
+            RootLink = rootLink,
             HasIcon = f.HasIcon,
             ItemCount = f.ItemCount,
             StarredCount = f.Starred,

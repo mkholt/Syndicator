@@ -119,6 +119,8 @@ Run an always-on API with persistent SQLite storage. The worker checks for due s
 
 ### Feed compatibility
 
+In **Add Feed**, leave **Name** blank to use the first nonempty title found during sync. Until then, the reader shows the feed URL’s hostname. Sync never replaces a custom name. The `FeedDetails` migration also stores the publisher’s homepage (`rootLink`) separately from the subscription URL when supplied.
+
 Use the publisher’s feed URL; format detection is automatic. The reader supports RSS 2.0, Atom 1.0, RSS 1.0 (RDF), legacy RSS 0.91–0.94 and UTF-8 JSON Feed 1.0/1.1. This is reader support, not a validating implementation of every extension. Atom 0.3 is not supported. RSS 1.0 uses RDF sequence order when present. JSON Feed requires a recognized version, an items array and a nonempty string ID per article. It prefers sanitized HTML over plain text and falls back to the summary.
 
 Articles can include multiple authors, publisher categories (separate from subscription tags), linked enclosures, thumbnails, rights and comments. The reader understands Dublin Core and Media RSS metadata. Podcast feeds can provide iTunes artwork, bylines, summaries, categories, season and episode numbers, episode type, explicit labels and durations. The `ArticleMetadata` migration adds a nullable column; older articles gain metadata when their publisher returns them on a future download.
