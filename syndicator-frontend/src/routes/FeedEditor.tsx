@@ -2,21 +2,30 @@ import { editor, panelTitle, toolbar } from "../components/feedEditor/FeedEditor
 import { WebhookButton } from "components/feedEditor/WebhookButton"
 import React from "react"
 import { Collapse, CollapseProps, Empty, Button, Checkbox, Flex } from "antd"
-import { useFeeds } from "hooks"
+import { useFeeds, useHeaderMenu } from "hooks"
 import { FeedActions, FeedHeader, FeedEditorButtons, EditFeedForm, ImportExport } from "components/feedEditor"
 import { PageLayout, PageHeader } from "components"
-import { EditOutlined } from "@ant-design/icons"
+import { EditOutlined, MoreOutlined } from "@ant-design/icons"
 
 const filters = ["All", "Successful", "Failed"] as const
 
 export const FeedEditor: React.FC = () => {
 	const { status, data, refetch } = useFeeds()
+	const compact = !!useHeaderMenu()
+	const [moreOpen, setMoreOpen] = React.useState(false)
 	const [showDisabled, setShowDisabled] = React.useState(false)
 	const [filter, setFilter] = React.useState<(typeof filters)[number]>("All")
 
-	if (status == "pending") return <Empty>Loading feeds...</Empty>
-
-	if (!data) return <Button onClick={() => refetch()}>Retry loading subscriptions</Button>
+	if (!data)
+		return (
+			<PageLayout header={<PageHeader>Edit feeds</PageHeader>}>
+				{status === "pending" ? (
+					<Empty>Loading feeds...</Empty>
+				) : (
+					<Button onClick={() => refetch()}>Retry loading subscriptions</Button>
+				)}
+			</PageLayout>
+		)
 
 	const visible = data.filter(
 		(f) => (showDisabled || !f.disabled) && (filter === "All" || f.status?.status === (filter === "Successful"))
@@ -28,15 +37,44 @@ export const FeedEditor: React.FC = () => {
 		children: <EditFeedForm feed={f} />
 	}))
 
+	const tools = [<WebhookButton key="webhook" />, <ImportExport key="opml" />]
+	const buttons = <FeedEditorButtons compact={compact} />
 	return (
 		<PageLayout
 			header={
-				<PageHeader icon={<EditOutlined />} extras={[<WebhookButton key="webhook" />, <ImportExport key="opml" />]}>
+				<PageHeader
+					icon={!compact && <EditOutlined />}
+					extras={
+						compact ? (
+							<>
+								{buttons}
+								<Button
+									aria-label="More feed actions"
+									title="More feed actions"
+									aria-expanded={moreOpen}
+									aria-controls="feed-tools"
+									icon={<MoreOutlined />}
+									onClick={() => setMoreOpen(!moreOpen)}
+								/>
+							</>
+						) : (
+							tools
+						)
+					}
+				>
 					Edit feeds
 				</PageHeader>
 			}
 		>
-			<FeedEditorButtons />
+			{compact ? (
+				<div id="feed-tools" hidden={!moreOpen} className={toolbar}>
+					<Flex gap="small" wrap>
+						{tools}
+					</Flex>
+				</div>
+			) : (
+				buttons
+			)}
 			<Flex role="group" aria-label="Latest sync result" gap="small" wrap className={toolbar}>
 				{filters.map((option) => (
 					<Button
