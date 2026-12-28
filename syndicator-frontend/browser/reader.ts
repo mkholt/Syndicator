@@ -1,15 +1,35 @@
 // With Vite running, execute yarn test:browser. Append --auth-only to test just sign-in and linking. No live account or feed downloads.
-const { chromium } = require("playwright")
-const assert = require("node:assert/strict")
-const fs = require("node:fs/promises")
+import { chromium, type Browser, type Locator } from "playwright"
+import assert from "node:assert/strict"
+import fs from "node:fs/promises"
+import type { BaseTag } from "../src/models/base-tag.ts"
+import type { Feed } from "../src/models/feed.ts"
+import images from "./images.ts"
+import media from "./media.ts"
 
-async function journey(browser, mobile) {
+type FixtureFeed = Pick<Feed, "id" | "name" | "tags" | "hasIcon" | "disabled"> & {
+	status: { feedId?: number; status: boolean; error?: string; syncTime: string } | null
+}
+
+declare global {
+	interface Window {
+		articleTransition?: ViewTransition | null
+	}
+}
+
+async function boundsOf(locator: Locator) {
+	const box = await locator.boundingBox()
+	assert.ok(box, `Expected ${locator} to be visible`)
+	return box
+}
+
+async function journey(browser: Browser, mobile: boolean) {
 	const page = await browser.newPage(mobile ? { viewport: { width: 390, height: 844 }, hasTouch: true } : {})
 	page.setDefaultTimeout(6000)
-	const pageErrors = []
+	const pageErrors: string[] = []
 	page.on("pageerror", (e) => pageErrors.push(e.message))
-	const feeds = [],
-		tags = []
+	const feeds: FixtureFeed[] = []
+	const tags: BaseTag[] = []
 	const item = {
 		itemId: 1,
 		title: "Winter dispatch",
@@ -29,12 +49,9 @@ async function journey(browser, mobile) {
 	let paging = false,
 		pageRequests = 0,
 		failPage = false
-	let releaseItems,
-		delayItems = false
-	const loading = new Promise((resolve) => {
-		releaseItems = resolve
-	})
-	const imports = []
+	let delayItems = false
+	const { promise: loading, resolve: releaseItems } = Promise.withResolvers<void>()
+	const imports: string[] = []
 	let signedIn = false
 	const provider = mobile ? "Microsoft" : "Google"
 	await page.route("https://accounts.google.com/gsi/client", (route) =>
@@ -173,8 +190,10 @@ async function journey(browser, mobile) {
 				return route.fulfill({ json: { items: [item], nextCursor: "page-two" } })
 			}
 			if (offline) return route.fulfill({ status: 503 })
+			const filter = params.get("filter")
 			const matches =
-				(!params.has("filter") || item[params.get("filter")]) && item.title.includes(params.get("search") || "")
+				(filter === null || ((filter === "unread" || filter === "starred") && item[filter])) &&
+				item.title.includes(params.get("search") || "")
 			return route.fulfill({ json: { items: matches ? [item] : [], nextCursor: null } })
 		}
 		if (path === "items/1/mark") {
@@ -188,9 +207,9 @@ async function journey(browser, mobile) {
 		}
 		return route.fulfill({ status: 204 })
 	})
-	const go = (path) => page.goto("http://localhost:3000/" + path)
-	const button = (name) => page.getByRole("button", { name, exact: true })
-	const activate = async (locator) => {
+	const go = (path: string) => page.goto("http://localhost:3000/" + path)
+	const button = (name: string) => page.getByRole("button", { name, exact: true })
+	const activate = async (locator: Locator) => {
 		if (mobile) return locator.tap()
 		await locator.waitFor()
 		await locator.focus()
@@ -205,12 +224,12 @@ async function journey(browser, mobile) {
 		if (mobile) {
 			const trigger = button("Subscriptions")
 			await trigger.waitFor()
-			assert.ok((await trigger.boundingBox()).width <= 48)
+			assert.ok((await boundsOf(trigger)).width <= 48)
 			await activate(trigger)
 			await button("Settings").waitFor()
 			await page.setViewportSize({ width: 390, height: 420 })
 			await page.waitForFunction(
-				() => document.querySelector("[data-testid=sidebar-footer]").getBoundingClientRect().bottom <= innerHeight
+				() => document.querySelector("[data-testid=sidebar-footer]")!.getBoundingClientRect().bottom <= innerHeight
 			)
 			await activate(button("Close subscriptions"))
 			await button("Settings").waitFor({ state: "hidden" })
@@ -252,8 +271,8 @@ async function journey(browser, mobile) {
 			const form = page.getByRole("list", { name: "Tags" }).locator("form")
 			assert.equal(await form.evaluate((el) => el.scrollWidth <= el.clientWidth), true)
 			for (const action of ["Pick color", "Save", "Cancel", "Delete"]) {
-				const box = await button(action).boundingBox()
-				assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width)
+				const box = await boundsOf(button(action))
+				assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize()!.width)
 			}
 		}
 		await names.fill("Local")
@@ -314,7 +333,7 @@ async function journey(browser, mobile) {
 			const heading = page.getByRole("heading", { name: "Edit feeds" })
 			await button("Add feed").waitFor()
 			const header = heading.locator("xpath=ancestor::header")
-			assert.ok((await header.boundingBox()).height <= 64)
+			assert.ok((await boundsOf(header)).height <= 64)
 			assert.ok(await header.evaluate((el) => el.scrollWidth <= el.clientWidth))
 			await button("Sync all feeds").waitFor()
 			assert.equal(await button("Import feeds").isVisible(), false)
@@ -327,8 +346,8 @@ async function journey(browser, mobile) {
 		await icons.nth(1).waitFor()
 		for (const [i, size] of [14, 32].entries()) {
 			const icon = icons.nth(i)
-			await icon.evaluate((img) => img.decode())
-			const bounds = await icon.boundingBox()
+			await icon.evaluate((img: HTMLImageElement) => img.decode())
+			const bounds = await boundsOf(icon)
 			assert.ok(bounds.width <= size && bounds.height <= size)
 		}
 		const input = page.getByRole("combobox", { name: "Tags" })
@@ -375,11 +394,11 @@ async function journey(browser, mobile) {
 			await selectedStory.focus()
 			assert.equal(await selectedStory.evaluate((el) => getComputedStyle(el).outlineStyle), "solid")
 		} else {
-			assert.ok((await button("Subscriptions").boundingBox()).height >= 44)
+			assert.ok((await boundsOf(button("Subscriptions"))).height >= 44)
 			await page.locator("[data-density] button").tap()
 			assert.equal(await page.locator("[data-testid=tools]").isVisible(), false)
 			assert.equal(await button("Subscriptions").isVisible(), false)
-			assert.ok((await button("Back to articles").boundingBox()).height >= 44)
+			assert.ok((await boundsOf(button("Back to articles"))).height >= 44)
 			await page.setViewportSize({ width: 1200, height: 844 })
 			await page.getByTestId("tools").waitFor()
 			await selectedStory.waitFor()
@@ -419,8 +438,8 @@ async function journey(browser, mobile) {
 			await frame.locator("code").waitFor()
 			assert.equal(await frame.locator('link[rel="stylesheet"]').count(), 1)
 			assert.equal(await frame.locator("style, [style]").count(), 0)
-			const properties = ["fontFamily", "fontSize", "lineHeight", "color", "backgroundColor", "colorScheme"]
-			const read = (el, keys) => keys.map((key) => getComputedStyle(el)[key])
+			const properties = ["font-family", "font-size", "line-height", "color", "background-color", "color-scheme"]
+			const read = (el: Element, keys: string[]) => keys.map((key) => getComputedStyle(el).getPropertyValue(key))
 			assert.deepEqual(await frame.locator("html").evaluate(read, properties), await article.evaluate(read, properties))
 			for (const tag of ["a", "code"]) {
 				const expected = await article.evaluate((el, tag) => {
@@ -429,7 +448,7 @@ async function journey(browser, mobile) {
 					probe.remove()
 					return [color, fontFamily]
 				}, tag)
-				assert.deepEqual(await frame.locator(tag).evaluate(read, ["color", "fontFamily"]), expected)
+				assert.deepEqual(await frame.locator(tag).evaluate(read, ["color", "font-family"]), expected)
 			}
 		}
 		await checkArticleTheme()
@@ -507,7 +526,7 @@ async function journey(browser, mobile) {
 			await page.getByRole("menuitem", { name: /All articles/ }).click()
 			await page.waitForURL("**/articles")
 		}
-		const logo = await page.getByTestId("sidebar-logo").boundingBox()
+		const logo = await boundsOf(page.getByTestId("sidebar-logo"))
 		assert.ok(logo.width <= 34 && logo.height <= 34)
 		await activate(button("Settings"))
 		const dialog = page.getByRole("dialog", { name: "Settings" })
@@ -561,8 +580,8 @@ async function journey(browser, mobile) {
 				await header.getByRole("heading", { name: heading }).waitFor()
 				await header.getByRole("button", { name: "Subscriptions" }).waitFor()
 				if (path.startsWith("tag/")) await header.getByRole("switch").waitFor()
-				assert.ok((await page.getByTestId("tools").boundingBox()).y <= 60)
-				assert.ok((await page.getByTestId("tools").boundingBox()).height <= 44)
+				assert.ok((await boundsOf(page.getByTestId("tools"))).y <= 60)
+				assert.ok((await boundsOf(page.getByTestId("tools"))).height <= 44)
 			}
 			feeds[0].name = "Oslo".repeat(50)
 		}
@@ -572,8 +591,8 @@ async function journey(browser, mobile) {
 			const header = page.locator("header[data-reader-chrome]")
 			await activate(header.getByRole("button", { name: "Subscriptions" }))
 			await activate(button("Close subscriptions"))
-			assert.ok((await header.boundingBox()).height <= 64)
-			assert.ok((await page.getByTestId("tools").boundingBox()).height <= 44)
+			assert.ok((await boundsOf(header)).height <= 64)
+			assert.ok((await boundsOf(page.getByTestId("tools"))).height <= 44)
 			assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 			feeds[0].name = "Oslo"
 			await page.setViewportSize({ width: 390, height: 844 })
@@ -587,10 +606,7 @@ async function journey(browser, mobile) {
 		assert.equal(await page.getByText("Bergen", { exact: true }).count(), 0)
 		// Keep the lead image pending until the article transition finishes.
 		let imageRequests = 0
-		let releaseImage
-		const slowImage = new Promise((resolve) => {
-			releaseImage = resolve
-		})
+		const { promise: slowImage, resolve: releaseImage } = Promise.withResolvers<void>()
 		await page.route("**/slow.jpg", async (route) => {
 			imageRequests++
 			assert.equal(route.request().headers().referer, undefined)
@@ -623,9 +639,11 @@ async function journey(browser, mobile) {
 		await photo.waitFor({ state: "attached" })
 		assert.equal(imageRequests, 1)
 		if (!mobile) {
-			await page.waitForFunction(() => window.articleTransition && !document.activeViewTransition)
-			await page.evaluate(() => window.articleTransition.ready)
-			assert.equal(await photo.evaluate((img) => img.complete), false)
+			await page.waitForFunction(
+				() => window.articleTransition && !("activeViewTransition" in document && document.activeViewTransition)
+			)
+			await page.evaluate(() => window.articleTransition!.ready)
+			assert.equal(await photo.evaluate((img: HTMLImageElement) => img.complete), false)
 			await page.emulateMedia({ reducedMotion: "reduce" })
 			await page.evaluate(() => {
 				window.articleTransition = null
@@ -672,15 +690,14 @@ async function journey(browser, mobile) {
 		await page.close()
 	}
 }
-;(async () => {
-	const browser = await chromium.launch({ executablePath: process.env.CHROMIUM })
-	try {
-		for (const mobile of [false, true]) await journey(browser, mobile)
-		if (!process.argv.includes("--auth-only")) {
-			await require("./media.cjs")(browser)
-			await require("./images.cjs")(browser)
-		}
-	} finally {
-		await browser.close()
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM })
+try {
+	for (const mobile of [false, true]) await journey(browser, mobile)
+	if (!process.argv.includes("--auth-only")) {
+		await media(browser)
+		await images(browser)
 	}
-})()
+} finally {
+	await browser.close()
+}
