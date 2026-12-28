@@ -159,6 +159,9 @@ namespace Syndicator.Services
             !string.IsNullOrWhiteSpace(value) && Uri.TryCreate(basis, value.Trim(), out var uri)
                 && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0 ? uri : null;
 
+        internal static string? RootLink(SyndicationFeed source, Uri feedUri) =>
+            GetLink(source.Links, source.BaseUri ?? feedUri)?.AbsoluteUri;
+
         private static Uri? GetLink(IEnumerable<SyndicationLink> links, Uri? basis)
         {
             Uri? fallback = null;

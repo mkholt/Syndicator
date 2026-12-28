@@ -107,6 +107,64 @@ public sealed class RefreshTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MissingTitleKeepsHostnameUntilRenamed()
+    {
+        var feeds = new FeedsController(db, new TagService(db), null!);
+        var response = await feeds.CreateFeed(new() { Url = "https://example.org/feed.json" });
+        var created = Assert.IsType<Models.DTO.Feed>(Assert.IsType<CreatedAtActionResult>(response.Result).Value);
+        db.ChangeTracker.Clear();
+        handler.Reply = (_, _) => Task.FromResult(Xml("""
+            {"version":"https://jsonfeed.org/version/1.1","home_page_url":"javascript:invalid","items":[]}
+            """));
+        Assert.True((await Manual.SyncFeed(created.Id)).Value!.Status);
+        var synced = (await feeds.GetFeed(created.Id)).Value!;
+        Assert.Equal("example.org", synced.Name);
+        Assert.Null(synced.RootLink);
+
+        await feeds.UpdateFeed(created.Id, new() { Name = "My choice" });
+        handler.Reply = (_, _) => Task.FromResult(Xml("""
+            {"version":"https://jsonfeed.org/version/1.1","title":"Publisher","home_page_url":"/news","items":[]}
+            """));
+        Assert.True((await Manual.SyncFeed(created.Id)).Value!.Status);
+        var refreshed = (await feeds.GetFeed(created.Id)).Value!;
+        Assert.Equal("My choice", refreshed.Name);
+        Assert.Equal("https://example.org/news", refreshed.RootLink);
+    }
+
+    [Theory]
+    [InlineData(null, "Publisher")]
+    [InlineData("  ", "Publisher")]
+    [InlineData("custom", "custom")]
+    [InlineData("example.org", "example.org")]
+    public async Task SubscriptionDefaultsToPublisherTitleAndStoresHomepage(string? name, string expected)
+    {
+        var feeds = new FeedsController(db, new TagService(db), null!);
+        var response = await feeds.CreateFeed(new() { Name = name, Url = "https://example.org/news/feed" });
+        var created = Assert.IsType<Models.DTO.Feed>(Assert.IsType<CreatedAtActionResult>(response.Result).Value);
+        Assert.Equal(string.IsNullOrWhiteSpace(name) ? "example.org" : name, created.Name);
+        db.ChangeTracker.Clear();
+
+        handler.Reply = (_, _) => Task.FromResult(Xml("""
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <title> Publisher </title><link rel="self" href="feed"/><link href="../home"/>
+            </feed>
+            """));
+        Assert.True((await Manual.SyncFeed(created.Id)).Value!.Status);
+        var synced = (await feeds.GetFeed(created.Id)).Value!;
+        Assert.Equal(expected, synced.Name);
+        Assert.Equal("https://example.org/home", synced.RootLink);
+        Assert.Equal(created.Url, synced.Url);
+
+        handler.Reply = (_, _) => Task.FromResult(Xml("""
+            <rss version="2.0"><channel><title>Changed</title><link>https://publisher.org/</link></channel></rss>
+            """));
+        Assert.True((await Manual.SyncFeed(created.Id)).Value!.Status);
+        var refreshed = (await feeds.GetFeed(created.Id)).Value!;
+        Assert.Equal(expected, refreshed.Name);
+        Assert.Equal("https://publisher.org/", refreshed.RootLink);
+    }
+
+    [Fact]
     public async Task FeedIconsAreBoundedAndReencodedIncludingOldRows()
     {
         using var scope = provider.CreateScope();

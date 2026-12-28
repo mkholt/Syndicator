@@ -27,9 +27,9 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
         var rows = await (from feed in subscriptions
                           join status in FeedStatuses.AsNoTracking() on feed.FeedId equals status.FeedId
                           orderby feed.Name
-                          select new { Status = status, feed.Disabled, Tags = feed.Tags.Select(t => t.Name).ToList() })
+                          select new { Status = status, feed.Disabled, feed.RootLink, Tags = feed.Tags.Select(t => t.Name).ToList() })
             .ToListAsync();
-        return rows.ConvertAll(row => row.Status.ToDto(row.Disabled, row.Tags));
+        return rows.ConvertAll(row => row.Status.ToDto(row.Disabled, row.RootLink, row.Tags));
     }
 
     [HttpGet]
@@ -74,12 +74,15 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
     [HttpPost]
     public async Task<ActionResult<Feed>> CreateFeed([FromBody] FeedCreate newFeed)
     {
-        if (newFeed.Name is null) return BadRequest("Missing feed name");
-        if (string.IsNullOrWhiteSpace(newFeed.Url)) return BadRequest("Missing feed URL");
+        if (!Uri.TryCreate(newFeed.Url, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
+            return BadRequest("A valid HTTP or HTTPS feed URL is required");
+
+        var awaitingTitle = string.IsNullOrWhiteSpace(newFeed.Name);
 
         var feedEntity = new Data.Models.Feed
         {
-            Name = newFeed.Name,
+            Name = awaitingTitle ? url.Host : newFeed.Name!.Trim(),
+            AwaitingTitle = awaitingTitle,
             URL = newFeed.Url,
             Tags = { await tagService.GetTagsByName(newFeed.Tags, true) }
         };
@@ -125,11 +128,19 @@ public class FeedsController(SyndicatorContext context, TagService tagService, I
         if (feed is null) return NotFound();
 
         if (!string.IsNullOrWhiteSpace(feedDiff.Name) && feed.Name != feedDiff.Name)
+        {
             feed.Name = feedDiff.Name;
+            feed.AwaitingTitle = false;
+        }
 
         if (feed.WebhookKeyHash != null && !string.IsNullOrWhiteSpace(feedDiff.Url)) return BadRequest();
         if (!string.IsNullOrWhiteSpace(feedDiff.Url) && feed.URL != feedDiff.Url)
+        {
             feed.URL = feedDiff.Url;
+            feed.RootLink = null;
+            if (feed.AwaitingTitle && Uri.TryCreate(feed.URL, UriKind.Absolute, out var url))
+                feed.Name = url.Host;
+        }
 
         if (feedDiff.Disabled is bool disabled) feed.Disabled = disabled;
 

@@ -119,6 +119,9 @@ namespace Syndicator.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AwaitingTitle")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid?>("ClaimId")
                         .HasColumnType("TEXT");
 
@@ -160,6 +163,9 @@ namespace Syndicator.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("RetryAfterUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RootLink")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("URL")

@@ -75,9 +75,11 @@ export const FeedForm = (props: FeedFormProps) => {
 	return (
 		<>
 			<Form {...formProps} form={props.mode === "compact" ? props.form : form} initialValues={values}>
-				<Form.Item name="name" label="Name" rules={[{ required: true, message: "Please enter feed name" }]}>
-					<Input />
-				</Form.Item>
+				{feed && (
+					<Form.Item name="name" label="Name" rules={[{ required: true, message: "Please enter feed name" }]}>
+						<Input />
+					</Form.Item>
+				)}
 
 				{feed?.url === null ? (
 					<Form.Item label="Webhook">
@@ -90,6 +92,12 @@ export const FeedForm = (props: FeedFormProps) => {
 						rules={[{ required: true, message: "Please enter feed URL" }, { type: "url" }]}
 					>
 						<Input />
+					</Form.Item>
+				)}
+
+				{!feed && (
+					<Form.Item name="name" label="Name (optional)">
+						<Input placeholder="Leave blank to use the feed title" />
 					</Form.Item>
 				)}
 

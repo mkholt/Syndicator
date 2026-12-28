@@ -5,6 +5,8 @@ namespace Syndicator.Data.Models
     public class Feed : FeedBase
     {       
         public string? WebhookKeyHash { get; set; }
+        public bool AwaitingTitle { get; set; }
+        public string? RootLink { get; set; }
         public string? ValidatorTarget { get; set; }
         public string? ETag { get; set; }
         public DateTimeOffset? LastModified { get; set; }

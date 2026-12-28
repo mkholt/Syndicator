@@ -28,6 +28,8 @@
     {
         public string? Url { get; set; }
 
+        public string? RootLink { get; set; }
+
         public bool Disabled { get; set; }
 
         public bool HasIcon { get; set; }
