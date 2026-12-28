@@ -77,7 +77,7 @@ export const Layout = () => {
 	const night = mode === "dark" || (mode === "system" && dark)
 	const compact = wide && collapsed
 	const toggleLabel = compact ? "Expand sidebar" : "Collapse sidebar"
-	const inlineMenu = useMatches().some(({ handle, params }) => handle === "reader" && !params.itemId)
+	const inlineMenu = useMatches().some(({ handle, params }) => handle === "inlineMenu" && !params.itemId)
 	const menu = !wide && (
 		<Button
 			ref={menuButton}

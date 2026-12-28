@@ -310,6 +310,18 @@ async function journey(browser, mobile) {
 		feeds[0].hasIcon = true
 		feeds[1].name = "Bergen".repeat(100)
 		await go("feed/edit")
+		if (mobile) {
+			const heading = page.getByRole("heading", { name: "Edit feeds" })
+			await button("Add feed").waitFor()
+			const header = heading.locator("xpath=ancestor::header")
+			assert.ok((await header.boundingBox()).height <= 64)
+			assert.ok(await header.evaluate((el) => el.scrollWidth <= el.clientWidth))
+			await button("Sync all feeds").waitFor()
+			assert.equal(await button("Import feeds").isVisible(), false)
+			await activate(button("More feed actions"))
+			for (const label of ["Add webhook", "Import feeds", "Export feeds"]) await button(label).waitFor()
+			await activate(button("More feed actions"))
+		}
 		await activate(page.getByText("Oslo", { exact: true }).locator('xpath=ancestor::*[@role="button"][1]'))
 		const icons = page.locator('main img[title="Oslo"]')
 		await icons.nth(1).waitFor()
@@ -476,6 +488,7 @@ async function journey(browser, mobile) {
 		await activate(button("Retry"))
 		await page.locator("[data-density] button").waitFor()
 		await go("feed/edit")
+		if (mobile) await activate(button("More feed actions"))
 		const pending = page.waitForEvent("download")
 		await activate(button("Export feeds"))
 		const xml = await fs.readFile(await (await pending).path(), "utf8")
