@@ -21,7 +21,8 @@ export function ItemActions({
 	mark,
 	move,
 	enabled,
-	back
+	back,
+	children
 }: {
 	feed?: Feed
 	item: Item
@@ -29,6 +30,7 @@ export function ItemActions({
 	move: (step: number, read?: boolean) => void
 	enabled: boolean
 	back?: () => void
+	children: React.ReactNode
 }) {
 	const tags = useTags().data?.filter((t) => feed?.tags.includes(t.name))
 	const star = () => mark(item.starred ? Op.Unstar : Op.Star)
@@ -103,6 +105,19 @@ export function ItemActions({
 					</Tag>
 				))}
 			</Space>
+			{children}
+			{back && (
+				<footer className={actions}>
+					<Button onClick={throwArticle} icon={<ArrowRightOutlined />}>
+						Throw
+					</Button>
+					{link && (
+						<Button icon={<ExportOutlined />} href={link} target="_blank" rel="noopener noreferrer">
+							Open
+						</Button>
+					)}
+				</footer>
+			)}
 		</>
 	)
 }

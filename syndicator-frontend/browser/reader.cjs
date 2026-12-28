@@ -13,6 +13,7 @@ async function journey(browser, mobile) {
 	const item = {
 		itemId: 1,
 		title: "Winter dispatch",
+		link: "https://example.org/winter",
 		content:
 			'<p>Snow in Oslo</p><a href="https://example.org">Forecast</a><code>OSL</code>' +
 			"<p>Weather report</p>".repeat(100),
@@ -582,7 +583,9 @@ async function journey(browser, mobile) {
 		await button("Load more").waitFor()
 		if (mobile) {
 			await page.locator("[data-density] button").filter({ hasText: "Winter dispatch" }).tap()
-			await activate(button("Throw (T)"))
+			const footer = page.locator("article footer")
+			assert.equal(await footer.getByRole("link", { name: "Open" }).getAttribute("href"), item.link)
+			await activate(footer.getByRole("button", { name: "Throw" }))
 		} else {
 			failPage = true
 			await activate(button("Throw (T)"))
