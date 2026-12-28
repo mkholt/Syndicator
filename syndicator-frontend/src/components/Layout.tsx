@@ -13,7 +13,7 @@ import {
 import { useReaderEvents } from "hooks/useReaderEvents"
 import logo from "assets/logo.svg"
 import React from "react"
-import { Outlet, useLocation } from "react-router-dom"
+import { Outlet, useLocation, useMatches } from "react-router-dom"
 import { useHotkeys } from "react-hotkeys-hook"
 import { KeyboardShortcuts } from "./KeyboardShortcuts"
 import { AccountSettings } from "./AccountSettings"
@@ -77,6 +77,19 @@ export const Layout = () => {
 	const night = mode === "dark" || (mode === "system" && dark)
 	const compact = wide && collapsed
 	const toggleLabel = compact ? "Expand sidebar" : "Collapse sidebar"
+	const inlineMenu = useMatches().some(({ handle, params }) => handle === "reader" && !params.itemId)
+	const menu = !wide && (
+		<Button
+			ref={menuButton}
+			className={subscriptions}
+			data-reader-chrome
+			type="text"
+			icon={<MenuOutlined />}
+			aria-label="Subscriptions"
+			aria-expanded={open}
+			onClick={() => setOpen(true)}
+		/>
+	)
 	const nav = (
 		<div className={sidebar} data-collapsed={compact} data-testid="sidebar">
 			<div className={heading}>
@@ -155,19 +168,8 @@ export const Layout = () => {
 					{(wide || open) && nav}
 				</AntLayout.Sider>
 				<AntLayout inert={mobileOpen}>
-					{!wide && (
-						<Button
-							ref={menuButton}
-							className={subscriptions}
-							data-reader-chrome
-							type="text"
-							icon={<MenuOutlined />}
-							aria-label="Subscriptions"
-							aria-expanded={open}
-							onClick={() => setOpen(true)}
-						/>
-					)}
-					<Outlet context={{ shortcutsEnabled, wide }} />
+					{!inlineMenu && menu}
+					<Outlet context={{ shortcutsEnabled, wide, headerMenu: inlineMenu && menu ? menu : null }} />
 				</AntLayout>
 			</AntLayout>
 			<KeyboardShortcuts open={help} onClose={() => setHelp(false)} />

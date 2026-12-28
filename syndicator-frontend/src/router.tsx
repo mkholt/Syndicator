@@ -7,13 +7,14 @@ export const routes: RouteObject[] = [
 	{
 		element: <Layout />,
 		children: [
-			{ path: "articles/:itemId?", element: <AllItems /> },
+			{ path: "articles/:itemId?", handle: "reader", element: <AllItems /> },
 			{
 				path: "/",
 				loader: () => redirect("/unread")
 			},
 			{
 				path: "unread",
+				handle: "reader",
 				element: <UnreadItems />
 			},
 			{
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [
 			},
 			{
 				path: "tag/:id",
+				handle: "reader",
 				element: <Tag />
 			},
 			{
@@ -34,6 +36,7 @@ export const routes: RouteObject[] = [
 			},
 			{
 				path: "feed/:id",
+				handle: "reader",
 				element: <Feed />
 			}
 		]

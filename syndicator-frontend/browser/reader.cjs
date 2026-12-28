@@ -517,8 +517,35 @@ async function journey(browser, mobile) {
 		await page.getByText("No matching feeds").waitFor()
 		await activate(button("All"))
 		await page.getByText("Bergen", { exact: true }).waitFor()
+		if (mobile) {
+			await page.setViewportSize({ width: 320, height: 640 })
+			for (const [path, heading] of [
+				["unread", "Unread"],
+				["articles", "All articles"],
+				[`tag/${tags[0].id}`, "Books"]
+			]) {
+				await go(path)
+				const header = page.locator("header[data-reader-chrome]")
+				await header.getByRole("heading", { name: heading }).waitFor()
+				await header.getByRole("button", { name: "Subscriptions" }).waitFor()
+				if (path.startsWith("tag/")) await header.getByRole("switch").waitFor()
+				assert.ok((await page.getByTestId("tools").boundingBox()).y <= 60)
+				assert.ok((await page.getByTestId("tools").boundingBox()).height <= 44)
+			}
+			feeds[0].name = "Oslo".repeat(50)
+		}
 		await go("feed/1")
 		await page.getByText(/Sync failed: Publisher offline/).waitFor()
+		if (mobile) {
+			const header = page.locator("header[data-reader-chrome]")
+			await activate(header.getByRole("button", { name: "Subscriptions" }))
+			await activate(button("Close subscriptions"))
+			assert.ok((await header.boundingBox()).height <= 64)
+			assert.ok((await page.getByTestId("tools").boundingBox()).height <= 44)
+			assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+			feeds[0].name = "Oslo"
+			await page.setViewportSize({ width: 390, height: 844 })
+		}
 		await activate(button("Retry sync"))
 		await page.getByText(/Sync failed: Publisher offline/).waitFor({ state: "hidden" })
 		await button("Sync").waitFor()
@@ -600,7 +627,7 @@ async function journey(browser, mobile) {
 				"none"
 			)
 		}
-		await page.getByText("Mark 1 loaded as read").waitFor()
+		await button("Mark 1 loaded as read").waitFor()
 		assert.equal(item.unread, false)
 		assert.deepEqual(pageErrors, [])
 		console.log(mobile ? "Touch passed" : "Keyboard passed")

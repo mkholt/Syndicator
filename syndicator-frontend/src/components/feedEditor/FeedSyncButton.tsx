@@ -8,9 +8,10 @@ import { useQueryClient } from "@tanstack/react-query"
 export type FeedSyncButtonProps = {
 	feed: Feed
 	iconOnly?: boolean
+	compact?: boolean
 }
 
-export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }) => {
+export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly, compact }) => {
 	const label = feed.status?.status === false ? "Retry sync" : "Sync"
 	const [syncing, setSyncing] = React.useState(false)
 	const [action, contextHolder] = useAction()
@@ -43,7 +44,7 @@ export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }
 	return (
 		<>
 			{contextHolder}
-			<Tooltip title="Sync feed">
+			<Tooltip title={compact ? label : "Sync feed"}>
 				{iconOnly ? (
 					<SyncOutlined spin={syncing} onClick={startSync} />
 				) : (
@@ -54,7 +55,7 @@ export const FeedSyncButton: React.FC<FeedSyncButtonProps> = ({ feed, iconOnly }
 						icon={<SyncOutlined spin={syncing} />}
 						disabled={syncing}
 					>
-						{label}
+						{!compact && label}
 					</Button>
 				)}
 			</Tooltip>
