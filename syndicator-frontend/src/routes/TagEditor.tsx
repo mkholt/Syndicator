@@ -6,7 +6,7 @@ import { useTags } from "hooks"
 import { keys } from "hooks/keys"
 import { useApi } from "lib"
 import { BaseTag } from "models"
-import { EditableTable, TagRow } from "components/editableTable"
+import { TagList, TagRow } from "components/tagEditor"
 import { PageLayout, PageHeader } from "components"
 
 export const TagEditor = () => {
@@ -41,7 +41,7 @@ export const TagEditor = () => {
 			) : !tags.data ? (
 				<Button onClick={() => tags.refetch()}>Retry loading tags</Button>
 			) : (
-				<EditableTable data={tags.data} write={write.mutateAsync} />
+				<TagList data={tags.data} write={write.mutateAsync} />
 			)}
 		</PageLayout>
 	)
