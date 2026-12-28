@@ -48,7 +48,7 @@ export const Navigation: React.FC = () => {
 			key: "group-tags",
 			icon: <TagsOutlined />,
 			label: "Tags",
-			children: tagItems(tagStatus, tags)
+			children: tagItems(tagStatus, tags, feeds)
 		},
 		{
 			key: "group-feeds",
@@ -63,14 +63,26 @@ export const Navigation: React.FC = () => {
 
 type MenuItem = NonNullable<MenuProps["items"]>[number]
 
-function tagItems(status: QueryStatus, tags: BaseTag[] | undefined) {
+function tagItems(status: QueryStatus, tags: BaseTag[] | undefined, feeds: Feed[] | undefined) {
 	if (status == "pending") return [{ key: "tag-spin", label: <LoadingOutlined /> }]
+
+	const unreadByTag = new Map<string, number>()
+	for (const feed of feeds ?? []) {
+		for (const name of feed.tags) {
+			unreadByTag.set(name, (unreadByTag.get(name) ?? 0) + feed.unreadCount)
+		}
+	}
 
 	return (tags ?? [])
 		.map<MenuItem>((t) => ({
 			key: `/tag/${t.id}`,
 			icon: <TagTwoTone color={t.color} />,
-			label: <Link to={`/tag/${t.id}`}>{t.name}</Link>
+			label: (
+				<Link to={`/tag/${t.id}`} className={feedLink}>
+					<span>{t.name}</span>
+					<Badge count={unreadByTag.get(t.name) ?? 0} size="small" />
+				</Link>
+			)
 		}))
 		.concat([
 			{
