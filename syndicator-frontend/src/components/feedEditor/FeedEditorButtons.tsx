@@ -1,14 +1,12 @@
-import { toolbar } from "./FeedEditor.module.css"
 import React from "react"
-import { Button, Flex, FloatButton, Grid } from "antd"
+import { Button, FloatButton } from "antd"
 import { PlusOutlined, SyncOutlined } from "@ant-design/icons"
 import { NewFeedForm } from "./NewFeedForm"
 import { isSyncStatus } from "components"
 import { type ActionProps, useAction } from "hooks"
 import { useQueryClient } from "@tanstack/react-query"
 
-export const FeedEditorButtons: React.FC = () => {
-	const wide = Grid.useBreakpoint().lg
+export const FeedEditorButtons: React.FC<{ compact: boolean }> = ({ compact }) => {
 	const [open, setOpen] = React.useState(false)
 	const [action, contextHolder] = useAction()
 	const queryClient = useQueryClient()
@@ -35,20 +33,16 @@ export const FeedEditorButtons: React.FC = () => {
 		<>
 			{contextHolder}
 			<NewFeedForm open={open} onClose={onClose} />
-			{wide ? (
+			{!compact ? (
 				<FloatButton.Group>
 					<FloatButton icon={<PlusOutlined />} type="primary" onClick={onAdd} tooltip="Add feed" />
 					<FloatButton icon={<SyncOutlined />} onClick={onSync} tooltip="Sync all feeds" />
 				</FloatButton.Group>
 			) : (
-				<Flex wrap gap="small" className={toolbar}>
-					<Button icon={<PlusOutlined />} type="primary" onClick={onAdd}>
-						Add feed
-					</Button>
-					<Button icon={<SyncOutlined />} onClick={onSync}>
-						Sync all feeds
-					</Button>
-				</Flex>
+				<>
+					<Button aria-label="Add feed" title="Add feed" icon={<PlusOutlined />} type="primary" onClick={onAdd} />
+					<Button aria-label="Sync all feeds" title="Sync all feeds" icon={<SyncOutlined />} onClick={onSync} />
+				</>
 			)}
 		</>
 	)
