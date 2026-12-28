@@ -1,5 +1,7 @@
+import type { Browser } from "playwright"
+import assert from "node:assert/strict"
+
 // A short silent PCM WAV keeps the playback test offline and codec-independent.
-const assert = require("node:assert/strict")
 function silence() {
 	const samples = 8000 * 20
 	const wav = Buffer.alloc(44 + samples, 128)
@@ -18,7 +20,7 @@ function silence() {
 	return wav
 }
 
-module.exports = async function media(browser) {
+export default async function media(browser: Browser) {
 	const page = await browser.newPage({ reducedMotion: "reduce" })
 	page.setDefaultTimeout(6000)
 	let userId = "reader"
@@ -34,7 +36,7 @@ module.exports = async function media(browser) {
 		}
 	]
 	await page.route("**/api/**", (route) => {
-		const data = {
+		const data: Record<string, unknown> = {
 			"auth/session": { userId, csrf: "test", providers: [], identities: [] },
 			feeds: [{ id: 1, name: "Media", tags: [], unreadCount: 2 }],
 			tags: [],
@@ -61,26 +63,26 @@ module.exports = async function media(browser) {
 	try {
 		await page.goto("http://localhost:3000/unread")
 		await page.locator('[data-density] [aria-label="Audio"]').waitFor()
-		await player.evaluate(async (el) => {
+		const previousPlayer = await player.evaluateHandle(async (el: HTMLAudioElement) => {
 			await el.play()
 			el.currentTime = 7
-			window.previousPlayer = el
+			return el
 		})
 		await page.locator('[data-density] [aria-label="Video"]').click()
 		await page.locator("video[controls]").waitFor()
-		assert.equal(await page.evaluate(() => window.previousPlayer.paused), true)
+		assert.equal(await previousPlayer.evaluate((el: HTMLAudioElement) => el.paused), true)
 		await page.reload()
 		await page.getByText(/Resume at/).waitFor()
-		assert.equal(await player.evaluate((el) => el.paused), true)
-		await player.evaluate((el) => el.play())
-		await page.waitForFunction(() => document.querySelector("audio")?.currentTime >= 7)
+		assert.equal(await player.evaluate((el: HTMLAudioElement) => el.paused), true)
+		await player.evaluate((el: HTMLAudioElement) => el.play())
+		await page.waitForFunction(() => (document.querySelector("audio")?.currentTime ?? 0) >= 7)
 		userId = "other"
 		await page.reload()
 		await player.waitFor()
 		assert.equal(await page.getByText(/Resume at/).count(), 0)
 		userId = "reader"
 		await page.reload()
-		await player.evaluate(async (el) => {
+		await player.evaluate(async (el: HTMLAudioElement) => {
 			await el.play()
 			el.currentTime = el.duration
 		})

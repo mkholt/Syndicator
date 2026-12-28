@@ -9,14 +9,14 @@ export const routes: RouteObject[] = [
 		element: <Layout />,
 		children: [
 			{ path: "settings", element: <SettingsPage /> },
-			{ path: "articles/:itemId?", handle: "reader", element: <AllItems /> },
+			{ path: "articles/:itemId?", handle: "inlineMenu", element: <AllItems /> },
 			{
 				path: "/",
 				loader: () => redirect("/unread")
 			},
 			{
 				path: "unread",
-				handle: "reader",
+				handle: "inlineMenu",
 				element: <UnreadItems />
 			},
 			{
@@ -29,16 +29,17 @@ export const routes: RouteObject[] = [
 			},
 			{
 				path: "tag/:id",
-				handle: "reader",
+				handle: "inlineMenu",
 				element: <Tag />
 			},
 			{
 				path: "feed/edit",
+				handle: "inlineMenu",
 				lazy: async () => ({ Component: (await import("routes/FeedEditor")).FeedEditor })
 			},
 			{
 				path: "feed/:id",
-				handle: "reader",
+				handle: "inlineMenu",
 				element: <Feed />
 			}
 		]
