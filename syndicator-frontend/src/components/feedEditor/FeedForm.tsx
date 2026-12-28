@@ -1,4 +1,5 @@
 import { selection } from "./FeedEditor.module.css"
+import { useRemoteImages } from "../RemoteImages"
 import { WebhookButton } from "./WebhookButton"
 import React from "react"
 import { Feed, FeedCreate, type BaseTag } from "models"
@@ -15,6 +16,7 @@ import {
 	Select,
 	type SelectProps,
 	Space,
+	Switch,
 	Tag
 } from "antd"
 import { useTags } from "hooks"
@@ -30,6 +32,24 @@ type FullProps = {
 }
 
 export type FeedFormProps = { mode: "compact"; form: FormInstance<FeedFormValues> } | ({ mode: "full" } & FullProps)
+
+function FeedImageTrust({ feedId }: { feedId: number }) {
+	const { canTrust, trusted, setFeedTrusted } = useRemoteImages()
+	if (!canTrust) return null
+
+	return (
+		<Form.Item label="Images" extra="Saved immediately for this account in this browser.">
+			<Space>
+				<Switch
+					aria-label="Trust this feed for remote images"
+					checked={trusted.includes(feedId)}
+					onChange={(checked) => setFeedTrusted(feedId, checked)}
+				/>
+				Trust this feed for remote images
+			</Space>
+		</Form.Item>
+	)
+}
 
 export const FeedForm = (props: FeedFormProps) => {
 	const { data: tags } = useTags()
@@ -107,6 +127,8 @@ export const FeedForm = (props: FeedFormProps) => {
 						<Checkbox>Disable feed</Checkbox>
 					</Form.Item>
 				)}
+
+				{feed && <FeedImageTrust feedId={feed.id} />}
 
 				{props.mode === "full" && props.feed.url !== null && (
 					<>
