@@ -12,7 +12,7 @@
     "css:types": "cmk --clean",
     "build": "yarn typecheck && vite build",
     "test": "vitest run",
-    "test:browser": "node browser/reader.cjs",
+    "test:browser": "node browser/reader.ts",
     "lint": "yarn typecheck && eslint src tests browser public/*.js *.js vite.config.ts && node check-styles.js && stylelint \"src/**/*.css\" && yarn format:check",
     "typecheck": "yarn css:types && tsc",
     "format": "prettier --write src tests browser public/*.js *.js vite.config.ts",
