@@ -81,9 +81,34 @@
 	--feed-icon-large: 32px;
 }
 
+[data-night] {
+	color-scheme: light;
+
+	--text-size: var(--text-normal);
+
+	&[data-night="true"] {
+		color-scheme: dark;
+	}
+
+	&[data-size="16"] {
+		--text-size: var(--text-small);
+	}
+
+	&[data-size="21"] {
+		--text-size: var(--text-large);
+	}
+
+	&[data-size="24"] {
+		--text-size: var(--text-largest);
+	}
+}
+
 body.app {
-	margin: 0;
 	font-family: var(--font-ui);
+}
+
+body {
+	margin: 0;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
 }

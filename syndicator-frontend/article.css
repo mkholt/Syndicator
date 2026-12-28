@@ -1,0 +1,3 @@
+/* Standalone stylesheet for the article document, not the application bundle. */
+@import "./src/base.module.css";
+@import "./src/components/Article.module.css";
