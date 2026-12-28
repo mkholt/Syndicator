@@ -530,23 +530,32 @@ async function journey(browser: Browser, mobile: boolean) {
 		assert.ok(logo.width <= 34 && logo.height <= 34)
 		await activate(button("Settings"))
 		const dialog = page.getByRole("dialog", { name: "Settings" })
-		await dialog.waitFor()
+		const settings = mobile ? page.getByRole("main") : dialog
+		if (mobile) {
+			await page.waitForURL("**/settings")
+			await page.getByRole("heading", { name: "Settings" }).waitFor()
+			await button("Settings").waitFor({ state: "hidden" })
+			assert.equal(await dialog.count(), 0)
+		}
+		await settings.waitFor()
 		const previousWrites = writes
 		await page.keyboard.press("s")
 		await page.keyboard.press("m")
-		await dialog.getByText("Compact").click()
-		await dialog.getByText("Dark", { exact: true }).click()
-		await dialog.getByText("21 px").click()
+		await settings.getByText("Compact").click()
+		await settings.getByText("Dark", { exact: true }).click()
+		for (const size of [16, 18, 21, 24]) {
+			const label = settings.getByText(`${size} px`, { exact: true })
+			assert.equal(await label.evaluate((el) => getComputedStyle(el).fontSize), `${size}px`)
+		}
+		await settings.getByText("21 px").click()
 		await activate(button("Done"))
-		if (!mobile) await activate(button("Expand sidebar"))
-		await page.getByRole("heading", { name: "Syndicator" }).waitFor()
+		if (mobile) await page.waitForURL("**/articles")
+		else {
+			await activate(button("Expand sidebar"))
+			await page.getByRole("heading", { name: "Syndicator" }).waitFor()
+		}
 		assert.equal(await page.locator("[data-night]").evaluate((el) => getComputedStyle(el).colorScheme), "dark")
 		assert.equal(writes, previousWrites)
-		if (mobile) {
-			await dialog.waitFor({ state: "hidden" })
-			await page.keyboard.press("Escape")
-			await button("Settings").waitFor({ state: "hidden" })
-		}
 		await page.locator("[data-density=compact] button").waitFor()
 		if (!mobile) {
 			await checkArticleTheme()

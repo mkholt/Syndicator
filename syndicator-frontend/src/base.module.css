@@ -84,11 +84,17 @@
 [data-night] {
 	color-scheme: light;
 
-	--text-size: var(--text-normal);
-
 	&[data-night="true"] {
 		color-scheme: dark;
 	}
+}
+
+.sizePreview {
+	font-size: var(--text-size);
+}
+
+[data-size] {
+	--text-size: var(--text-normal);
 
 	&[data-size="16"] {
 		--text-size: var(--text-small);
