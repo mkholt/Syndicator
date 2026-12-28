@@ -6,9 +6,8 @@ const message = "Use named CSS module classes or Ant classNames slots instead of
 export default [
 	...tseslint.configs.recommended,
 	{ linterOptions: { reportUnusedDisableDirectives: "error" } },
-	{ files: ["browser/**/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
 	{
-		files: ["src/**/*.{js,jsx,ts,tsx}", "tests/**/*.{js,jsx,ts,tsx}", "public/**/*.js", "browser/**/*.cjs"],
+		files: ["src/**/*.{js,jsx,ts,tsx}", "tests/**/*.{js,jsx,ts,tsx}", "public/**/*.js", "browser/**/*.ts"],
 		rules: {
 			"no-restricted-syntax": [
 				"error",

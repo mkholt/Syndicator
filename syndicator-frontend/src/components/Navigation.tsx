@@ -76,7 +76,7 @@ function tagItems(status: QueryStatus, tags: BaseTag[] | undefined, feeds: Feed[
 	return (tags ?? [])
 		.map<MenuItem>((t) => ({
 			key: `/tag/${t.id}`,
-			icon: <TagTwoTone color={t.color} />,
+			icon: <TagTwoTone twoToneColor={t.color} />,
 			label: (
 				<Link to={`/tag/${t.id}`} className={feedLink}>
 					<span>{t.name}</span>

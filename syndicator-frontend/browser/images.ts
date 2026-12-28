@@ -1,6 +1,7 @@
-const assert = require("node:assert/strict")
+import type { Browser } from "playwright"
+import assert from "node:assert/strict"
 
-module.exports = async function images(browser) {
+export default async function images(browser: Browser) {
 	const page = await browser.newPage({ reducedMotion: "reduce" })
 	page.setDefaultTimeout(6000)
 	const feeds = ["Alpine", "Coastal"].map((name, i) => ({ name, id: i + 1, tags: [], unreadCount: 1 }))
@@ -16,7 +17,7 @@ module.exports = async function images(browser) {
 	}))
 	let userId = "reader"
 	await page.route("**/api/**", (route) => {
-		const data = {
+		const data: Record<string, unknown> = {
 			"auth/session": { userId, csrf: "test", providers: [], identities: [] },
 			feeds,
 			tags: [],
@@ -24,7 +25,7 @@ module.exports = async function images(browser) {
 		}
 		return route.fulfill({ json: data[new URL(route.request().url()).pathname.slice(5)] })
 	})
-	const requests = []
+	const requests: string[] = []
 	await page.route("https://images.example/**", (route) => {
 		requests.push(route.request().url())
 		return route.abort()
@@ -32,7 +33,7 @@ module.exports = async function images(browser) {
 	const article = page.frameLocator("article iframe")
 	const once = page.getByRole("button", { name: "Show images for this article only" })
 	const trust = page.getByRole("button", { name: "Always trust this feed" })
-	async function setMode(mode) {
+	async function setMode(mode: string) {
 		await page.getByRole("button", { name: "Settings" }).click()
 		const dialog = page.getByRole("dialog", { name: "Settings" })
 		await dialog.getByRole("combobox", { name: "Remote images" }).click()
@@ -44,7 +45,7 @@ module.exports = async function images(browser) {
 		await page.goto("http://localhost:3000/articles")
 		await once.waitFor()
 		await article.getByText("Notes").waitFor()
-		assert.deepEqual(requests, [])
+		assert.equal(requests.length, 0)
 		await trust.click()
 		await trust.waitFor({ state: "hidden" })
 		await article.locator("img").waitFor({ state: "attached" })
