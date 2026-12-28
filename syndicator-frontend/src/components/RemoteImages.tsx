@@ -9,11 +9,18 @@ export function useRemoteImages() {
 	const key = `syndicator:images:${userId}`
 	const [mode, setMode] = useLocalStorageState(key, { defaultValue: "ask" })
 	const [trusted, setTrusted] = useLocalStorageState<number[]>(`${key}:trusted`, { defaultValue: [] })
-	return { mode, setMode, trusted, setTrusted }
+	const canTrust = mode === "ask" || mode === "trusted"
+	function setFeedTrusted(feedId: number, enabled: boolean) {
+		setTrusted((ids) => {
+			if (ids.includes(feedId) === enabled) return ids
+			return enabled ? [...ids, feedId] : ids.filter((id) => id !== feedId)
+		})
+	}
+	return { mode, setMode, trusted, setTrusted, canTrust, setFeedTrusted }
 }
 
 export function RemoteImages() {
-	const { mode, setMode, trusted, setTrusted } = useRemoteImages()
+	const { mode, setMode, trusted, setTrusted, canTrust } = useRemoteImages()
 	const { data: feeds } = useFeeds()
 	const options = feeds?.map((feed) => ({ value: feed.id, label: feed.name })) ?? []
 	return (
@@ -34,7 +41,7 @@ export function RemoteImages() {
 					{ value: "always", label: "Always" }
 				]}
 			/>
-			{(mode === "trusted" || mode === "ask") && (
+			{canTrust && (
 				<>
 					<Typography.Text>Always load images from trusted feeds</Typography.Text>
 					<Select

@@ -36,9 +36,8 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 		return kind ? [{ file, kind }] : []
 	})
 	const other = attachments.filter((file) => !mediaKind(file))
-	const { mode, trusted, setTrusted } = useRemoteImages()
+	const { mode, trusted, canTrust, setFeedTrusted } = useRemoteImages()
 	const [once, setOnce] = React.useState(false)
-	const canTrust = mode === "ask" || mode === "trusted"
 	const images = mode === "always" || (canTrust && trusted.includes(item.feedId)) || (mode === "ask" && once)
 	const article = React.useMemo(
 		() => (item.content ? prepareArticle(item.content, images) : null),
@@ -81,7 +80,7 @@ export const FeedItem = ({ item }: FeedItemProps) => {
 							type="link"
 							icon={<SafetyCertificateOutlined aria-hidden />}
 							title="Always load remote images from this feed in this browser"
-							onClick={() => setTrusted((ids) => (ids.includes(item.feedId) ? ids : [...ids, item.feedId]))}
+							onClick={() => setFeedTrusted(item.feedId, true)}
 						>
 							Always trust this feed
 						</Button>
