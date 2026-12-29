@@ -29,6 +29,33 @@
 			--metadata-gap: var(--compact-gap);
 		}
 
+		& label.story {
+			display: flex;
+			gap: var(--space-sm);
+			align-items: center;
+			box-sizing: border-box;
+
+			& > span {
+				min-width: 0;
+			}
+
+			& input {
+				width: var(--space-lg);
+				height: var(--space-lg);
+				flex: none;
+				accent-color: var(--ant-color-primary);
+			}
+
+			&:has(:checked) {
+				background: var(--ant-control-item-bg-active);
+			}
+
+			&:has(:disabled) {
+				cursor: default;
+				opacity: 0.6;
+			}
+		}
+
 		& .story {
 			display: block;
 			width: 100%;
@@ -67,7 +94,7 @@
 			}
 
 			@media (hover: hover) {
-				&:hover {
+				&:hover:not(:has(:disabled)) {
 					background: var(--ant-control-item-bg-active);
 					box-shadow: inset var(--space-4) 0 var(--ant-color-primary);
 				}

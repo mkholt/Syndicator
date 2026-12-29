@@ -46,6 +46,8 @@ async function journey(browser: Browser, mobile: boolean) {
 		offline = false,
 		writes = 0,
 		tagFailure = true
+	const batch: (typeof item)[] = []
+	const batches: number[][] = []
 	let paging = false,
 		pageRequests = 0,
 		failPage = false
@@ -163,7 +165,15 @@ async function journey(browser: Browser, mobile: boolean) {
 			if (body) Object.assign(tags[0], body)
 			else tags.shift()
 		}
+		if (path === "items/mark") {
+			assert.equal(request.method(), "PATCH")
+			assert.equal(body.operation, "Read")
+			batches.push(body.itemIds)
+			for (const story of batch) if (body.itemIds.includes(story.itemId)) story.unread = false
+			return route.fulfill({ status: 204 })
+		}
 		if (path === "items") {
+			if (batch.length) return route.fulfill({ json: { items: batch, nextCursor: null } })
 			if (!feeds.length) return route.fulfill({ json: { items: [], nextCursor: null } })
 			if (delayItems) await loading
 			if (paging) {
@@ -701,6 +711,29 @@ async function journey(browser: Browser, mobile: boolean) {
 		}
 		await button("Mark 1 loaded as read").waitFor()
 		assert.equal(item.unread, false)
+
+		batch.push(item, ...[2, 3, 4].map((itemId) => ({ ...item, itemId, title: `Story ${itemId}`, unread: true })))
+		await page.reload()
+		await activate(button("Select articles"))
+		const checkbox = (title: string) => page.getByRole("checkbox", { name: `Select ${title}` })
+		assert.ok(await checkbox(item.title).isDisabled())
+		const pick = async (id: number) => {
+			if (mobile)
+				await page
+					.locator("label")
+					.filter({ hasText: `Story ${id}` })
+					.tap()
+			else await checkbox(`Story ${id}`).press("Space")
+		}
+		await pick(3)
+		await activate(button("Cancel"))
+		await activate(button("Select articles"))
+		assert.ok(await button("Mark 0 selected as read").isDisabled())
+		await pick(2)
+		await pick(4)
+		await activate(button("Mark 2 selected as read"))
+		await button("Mark 1 loaded as read").waitFor()
+		assert.deepEqual(batches, [[2, 4]])
 		assert.deepEqual(pageErrors, [])
 		console.log(mobile ? "Touch passed" : "Keyboard passed")
 	} catch (e) {
