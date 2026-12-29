@@ -20,6 +20,8 @@ sudo /usr/local/sbin/syndicator setup https://reader.example.org nightly
 
 `update` refreshes the installer from the repository before updating the app on its current channel. Use `update snapshot` / `update nightly` to switch channels or `self-update` to refresh only the installer. The script backs up SQLite, applies migrations and checks the systemd service. See the [deployment guide](docs/systemd.md) and [standalone script](scripts/syndicator.sh).
 
+**Optional automatic updates:** [Enable the systemd timer](docs/systemd.md#optional-automatic-updates) to deploy tested builds without giving GitHub access to your server. On `snapshot`, it checks once a minute and waits for the newest push to pass CI. On `nightly`, it follows published nightlies. Manual deployment remains the default.
+
 ## Build and verify
 
 Use Bash (Linux, macOS or WSL), Git, .NET SDK **10.0.401** (`global.json`), Node **26.13.1** (`syndicator-frontend/.nvmrc`) and Yarn Classic **1.22.22**. With that Node version installed, use `npm install --global yarn@1.22.22` if Yarn is missing or enable your existing Corepack shim. Use Yarn only in the frontend. Package restores need registry access, not cloud credentials.
