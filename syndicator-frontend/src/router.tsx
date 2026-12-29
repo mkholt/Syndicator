@@ -21,6 +21,7 @@ export const routes: RouteObject[] = [
 			},
 			{
 				path: "starred",
+				handle: "inlineMenu",
 				element: <StarredItems />
 			},
 			{

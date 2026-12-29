@@ -588,6 +588,7 @@ async function journey(browser: Browser, mobile: boolean) {
 			await page.setViewportSize({ width: 320, height: 640 })
 			for (const [path, heading] of [
 				["unread", "Unread"],
+				["starred", "Starred"],
 				["articles", "All articles"],
 				[`tag/${tags[0].id}`, "Books"]
 			]) {
