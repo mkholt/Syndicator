@@ -9,6 +9,9 @@ base=/opt/syndicator
 etc=/etc/syndicator
 data=/var/lib/syndicator
 backups=/var/backups/syndicator
+state=/var/lib/syndicator-deploy
+automatic=0
+retry=0
 unit=syndicator.service
 package=syndicator-linux-x64
 app=Syndicator.Backend
@@ -21,6 +24,7 @@ usage() {
 Usage (as root):
   syndicator.sh setup HTTPS_ORIGIN [snapshot|nightly]
   syndicator.sh update [snapshot|nightly]
+  syndicator.sh auto-update enable|disable|status|check|retry
   syndicator.sh self-update  Refresh only this script from the repository
   syndicator.sh backup     Stop briefly and snapshot the SQLite directory
   syndicator.sh status     Show the active release and service status
@@ -35,7 +39,9 @@ HELP
 # Prefer the invoking administrator's GitHub CLI configuration. The service never
 # needs GitHub access. Use the REST filters to exclude PRs and unsuccessful jobs.
 github() {
-    if [[ -n ${SUDO_USER:-} && $SUDO_USER != root ]]; then
+    if (( automatic )); then
+        GH_TOKEN=$(<"$etc/github-token") GH_PROMPT_DISABLED=1 gh api "$@"
+    elif [[ -n ${SUDO_USER:-} && $SUDO_USER != root ]]; then
         sudo -H -u "$SUDO_USER" -- gh api "$@"
     else
         gh api "$@"
@@ -120,44 +126,198 @@ UNIT
     systemctl daemon-reload
 }
 
+# Only the updater reads this credential. Never export it to migrations or the app.
+check_token() {
+    [[ -s $etc/github-token && $(stat -c %u:%a "$etc/github-token") == 0:600 ]] ||
+        fail "Expected root-owned $etc/github-token with mode 0600."
+}
+
+auto_update() {
+    local timer=syndicator-update.timer units=/etc/systemd/system
+    case $1 in
+        enable)
+            [[ -L $base/current && -f $etc/environment ]] || fail 'Run setup first.'
+            [[ $(readlink -f "$0") == /usr/local/sbin/syndicator && -x $0 ]] ||
+                fail 'Install this executable at /usr/local/sbin/syndicator first.'
+            check_token
+            cat > "$units/syndicator-update.service" <<UNIT
+[Unit]
+Description=Check for a tested Syndicator release
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/syndicator auto-update check
+UMask=0077
+UNIT
+            cat > "$units/$timer" <<UNIT
+[Unit]
+Description=Check for Syndicator updates every minute
+
+[Timer]
+OnActiveSec=60s
+OnUnitInactiveSec=60s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+UNIT
+            systemctl daemon-reload
+            systemctl enable --now "$timer" ;;
+        disable) systemctl disable --now "$timer" ;;
+        status)
+            systemctl is-enabled "$timer" || true
+            systemctl list-timers --all "$timer"
+            echo "Current: $(readlink "$base/current")"
+            if [[ -f $state/failed ]]; then echo "Suppressed: $(cat "$state/failed")"; fi
+            ;;
+        *) fail 'Expected enable, disable, status, check or retry.' ;;
+    esac
+}
+
+# Ask for the newest push, NOT the newest success. If a later merge is still
+# building (or failed), leave the working installation alone. Include reruns.
+latest_push() {
+    github "repos/$repository/actions/workflows/ci-cd.yml/runs?branch=$branch&event=push&exclude_pull_requests=true&per_page=1" \
+        --jq '.workflow_runs[0] | [.id, .run_attempt, .head_sha, (.conclusion // "pending")] | @tsv' "$@"
+}
+
+poll_push() {
+    local cached= active= validator= response result=0
+    local -a headers=(-i)
+    if (( !retry )) && [[ -f $state/current ]]; then
+        { read -r cached; read -r active; read -r validator; } < "$state/current" || validator=
+        if [[ $active == "$previous" && -n $validator ]]; then
+            headers+=(-H "If-None-Match: $validator")
+        fi
+    fi
+    # Some gh versions return nonzero for 304 (or try to parse the empty body).
+    # Only accept an explicit HTTP 304 in response to a conditional request.
+    response=$(latest_push "${headers[@]}" 2>&1) || result=$?
+    if [[ ${#headers[@]} == 3 && ${response%%$'\n'*} =~ ^HTTP/[^[:space:]]+\ 304[[:space:]] ]]; then exit 0; fi
+    (( result == 0 )) || fail "Workflow check failed: ${response%%$'\n'*}"
+    push=${response##*$'\n'}
+    etag=$(sed -n 's/^etag: \([^\r]*\)\r*$/\1/ip' <<< "$response")
+    if [[ $active == "$previous" && $push == "$cached" ]]; then exit 0; fi
+}
+
+# Only cache a resolved run, never an in-progress build or a transient failure.
+remember_current() {
+    printf '%s\n' "$push" "$1" "$etag" > "$state/current.tmp"
+    mv -f "$state/current.tmp" "$state/current"
+}
+
+check_space() {
+    local available
+    available=$(df -B1 --output=avail "$1" | tail -1)
+    (( available >= $2 + 104857600 )) || fail "Not enough space on $1 for SQLite and 100 MiB headroom."
+}
+
+# Only delete automatically created snapshots and releases. Preserve every
+# remaining backup's release, including manual and pre-automation backups.
+prune_updates() {
+    local path count=0 keep_backups=10 keep_releases=5
+    if [[ -f $etc/retention ]]; then
+        read -r keep_backups keep_releases < "$etc/retention"
+        [[ $keep_backups =~ ^[1-9][0-9]{0,3}$ && $keep_releases =~ ^[1-9][0-9]{0,3}$ ]] || fail 'Invalid retention counts.'
+    fi
+    local -a snapshots=("$backups"/*/automatic)
+    local i
+    for ((i=0; i<${#snapshots[@]}-keep_backups; i++)); do
+        rm -rf -- "${snapshots[i]%/automatic}"
+    done
+    local -A protected=()
+    for path in "$backups"/*/release; do
+        [[ -f $path ]] || continue
+        path=$(cat "$path")
+        if [[ -n $path ]]; then protected["$path"]=1; fi
+    done
+    # Marker names are the release directory basenames; timestamps are install times.
+    while read -r _ path; do
+        [[ $path =~ ^(nightly|[0-9]+)-[0-9]+(\.[[:alnum:]]+)?$ ]] || continue
+        count=$((count+1))
+        if (( count > keep_releases )) && [[ $base/releases/$path != "$release" && ! ${protected[$base/releases/$path]+yes} ]]; then
+            rm -rf -- "$base/releases/$path"
+            rm -f -- "$state/releases/$path"
+        fi
+    done < <(find "$state/releases" -type f -printf '%T@ %f\n' | sort -rn)
+}
+
 select_snapshot() {
     local run metadata artifact
-    run=$(github "repos/$repository/actions/workflows/ci-cd.yml/runs?branch=$branch&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
-    [[ $run =~ ^[0-9]+$ ]] || fail "No successful $branch push found in $repository."
+    if (( automatic )); then
+        local attempt conclusion
+        poll_push
+        read -r run attempt commit conclusion <<< "$push"
+        [[ $run =~ ^[0-9]+$ && $attempt =~ ^[0-9]+$ && $commit =~ ^[0-9a-f]{40}$ ]] || fail 'No valid push found.'
+        [[ $conclusion == success ]] || exit 0
+    else
+        run=$(github "repos/$repository/actions/workflows/ci-cd.yml/runs?branch=$branch&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+        [[ $run =~ ^[0-9]+$ ]] || fail "No successful $branch push found in $repository."
+    fi
     metadata=$(github "repos/$repository/actions/runs/$run/artifacts?name=$package" \
         --jq '.artifacts[] | select(.name == "syndicator-linux-x64" and .expired == false) | [.id, .digest] | @tsv')
     read -r artifact digest <<< "$metadata"
     [[ $artifact =~ ^[0-9]+$ && $digest =~ ^sha256:[0-9a-f]{64}$ ]] || fail "Run $run has no usable artifact. Re-run CD on $branch."
     release="$base/releases/$run-$artifact"
     download=("repos/$repository/actions/artifacts/$artifact/zip")
-    echo "Selected $repository ($branch) run $run, artifact $artifact."
+    if (( !automatic )); then echo "Selected $repository ($branch) run $run, artifact $artifact."; fi
 }
 
 select_nightly() {
-    local metadata tag asset
-    metadata=$(github "repos/$repository/releases?per_page=100" --paginate --jq '
+    local metadata tag asset page=1 size=100
+    # Normally the first release is a nightly. Only page further if unrelated.
+    if (( automatic )); then size=1; fi
+    while :; do
+        metadata=$(github "repos/$repository/releases?per_page=$size&page=$page" --jq '
+        if length == 0 then "end" else
         .[] | select(.prerelease and (.draft | not) and (.tag_name | test("^nightly-[0-9a-f]{40}$")))
         | (.assets | map(select(.name == "syndicator-linux-x64.tar.gz" and .state == "uploaded")) | first) as $asset
-        | [.tag_name, $asset.id, $asset.digest] | @tsv' | sed -n '1p')
+        | [.tag_name, $asset.id, $asset.digest] | @tsv end' | sed -n '1p')
+        [[ $metadata != end ]] || fail "No nightly release in $repository."
+        [[ -z $metadata ]] || break
+        page=$((page+1))
+    done
     read -r tag asset digest <<< "$metadata"
     [[ $asset =~ ^[0-9]+$ && $digest =~ ^sha256:[0-9a-f]{64}$ ]] || fail "No usable nightly release in $repository."
     release="$base/releases/nightly-$asset"
     download=("repos/$repository/releases/assets/$asset" -H 'Accept: application/octet-stream')
-    echo "Selected $repository $tag, asset $asset."
+    if (( !automatic )); then echo "Selected $repository $tag, asset $asset."; fi
 }
 
 fetch_release() {
     local digest
     local -a download
     if [[ $channel == nightly ]]; then select_nightly; else select_snapshot; fi
+    candidate=$release
     if [[ -n $previous && ! -s $data/syndicator.db ]]; then
         fail 'Existing installation has no SQLite file. Check the data mount or restore a backup first.'
     fi
     if [[ $previous == "$release" || $previous == "$release".* ]]; then
+        if [[ -f $state/failed && $(<"$state/failed") == "$candidate" ]]; then rm -f "$state/failed"; fi
+        if (( automatic )); then
+            if [[ $channel == snapshot ]]; then remember_current "$previous"; fi
+            exit 0
+        fi
         if ! healthy; then systemctl restart "$unit"; wait_ready; fi
         echo 'Already running this release.'
         exit 0
     fi
+    if (( automatic && !retry )) && [[ -f $state/failed && $(<"$state/failed") == "$candidate" ]]; then
+        if [[ $channel == snapshot ]]; then remember_current "$previous"; fi
+        exit 0
+    fi
+    if (( automatic )); then
+        # A skipped workflow or a push not yet indexed by Actions may leave an
+        # older successful run first in the list. Don't keep downloading it.
+        if [[ $channel == snapshot ]]; then
+            local head
+            head=$(github "repos/$repository/git/ref/heads/$branch" --jq '.object.sha')
+            [[ $commit == "$head" ]] || exit 0
+        fi
+        healthy || exit 0
+    fi
+    tmp=$(mktemp -d "$base/.deploy.XXXXXXXX")
     # Switching back to a channel can select a retained build. Stage a fresh,
     # verified copy without overwriting the directory referenced by old backups.
     if [[ -e $release ]]; then release+=.${tmp##*.}; fi
@@ -221,7 +381,7 @@ cleanup() {
     if (( result != 0 && staged )); then
         rm -rf -- "$release"
     fi
-    rm -rf -- "$tmp"
+    if [[ -n $tmp ]]; then rm -rf -- "$tmp"; fi
     exit "$result"
 }
 
@@ -236,6 +396,10 @@ case ${1:-} in
     update)
         (( $# <= 2 )) || fail 'Expected [snapshot|nightly].'
         channel=${2-snapshot} ;;
+    auto-update)
+        (( $# == 2 )) || fail 'Expected enable, disable, status, check or retry.'
+        if [[ $2 == check || $2 == retry ]]; then automatic=1; fi
+        if [[ $2 == retry ]]; then retry=1; fi ;;
     self-update|backup|restart) ;;
     *) usage; exit 2 ;;
 esac
@@ -245,8 +409,12 @@ case $channel in
 esac
 (( EUID == 0 )) || fail 'Run with sudo.'
 [[ $(uname -sm) == 'Linux x86_64' ]] || fail 'Requires Linux x86-64 (glibc).'
+if [[ $1 == auto-update && $automatic == 0 ]]; then auto_update "$2"; exit 0; fi
 exec 9>/run/syndicator-deploy.lock
-flock -n 9 || fail 'Another maintenance operation is in progress.'
+if ! flock -n 9; then
+    if (( automatic && !retry )); then exit 0; fi
+    fail 'Another maintenance operation is in progress.'
+fi
 if [[ $1 == self-update ]]; then self_update "$@"; exit 0; fi
 if [[ $1 == update && ${SYNDICATOR_REFRESHED:-} != 1 ]]; then self_update "$@"; fi
 if [[ $1 == restart ]]; then systemctl restart "$unit"; wait_ready; exit 0; fi
@@ -255,20 +423,45 @@ if [[ $1 != backup ]]; then
 fi
 if [[ $1 == setup ]]; then setup "$2"; fi
 [[ -f $etc/environment && -d $data ]] || fail 'Run setup first.'
-tmp=$(mktemp -d "$base/.deploy.XXXXXXXX")
 previous=$(readlink "$base/current" || true)
-if [[ $1 == update && $# == 1 && $previous == "$base/releases/nightly-"* ]]; then channel=nightly; fi
+if (( automatic )); then
+    systemctl is-active --quiet "$unit" || exit 0
+    [[ -d $previous ]] || fail 'No active installation.'
+    check_token
+    if [[ ! -d $state/releases ]]; then install -d -m 0700 "$state" "$state/releases"; fi
+fi
+tmp=
+if [[ ( $automatic == 1 || ( $1 == update && $# == 1 ) ) && $previous == "$base/releases/nightly-"* ]]; then channel=nightly; fi
 release=''
 running=0 stopped=0 migrating=0 staged=0
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 if [[ $1 != backup ]]; then fetch_release; fi
-if systemctl is-active --quiet "$unit"; then running=1; fi
+if (( automatic )); then
+    needed=$(du -sB1 "$data" | cut -f1)
+    check_space "$backups" "$needed"
+    if [[ $(stat -c %d "$data") == "$(stat -c %d "$backups")" ]]; then needed=$((needed*2)); fi
+    check_space "$data" "$needed"
+    # A merge during download must not take the service down for a stale build.
+    if [[ $channel == snapshot ]]; then
+        latest=$(latest_push)
+        head=$(github "repos/$repository/git/ref/heads/$branch" --jq '.object.sha')
+        if [[ $push != "$latest" || $commit != "$head" ]]; then
+            echo 'Newer push detected; deferring deployment.'
+            rm -rf -- "$release"
+            exit 0
+        fi
+    fi
+    if ! healthy; then rm -rf -- "$release"; exit 0; fi
+    running=1
+elif systemctl is-active --quiet "$unit"; then
+    running=1
+fi
 echo "Stopping $unit..."
 systemctl stop "$unit"
 stopped=1
-snapshot=$(mktemp -d "$backups/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX")
+snapshot=$(mktemp -d "$backups/$(date -u +%Y%m%dT%H%M%S.%NZ)-XXXXXXXX")
 # Capture WAL and journal files too; no process writes during this snapshot.
 echo "Backing up $data..."
 cp -a "$data" "$snapshot/state"
@@ -277,6 +470,10 @@ echo "Backup: $snapshot"
 if [[ $1 == backup ]]; then
     if (( running )); then systemctl start "$unit"; fi
     exit 0
+fi
+if (( automatic )); then
+    # Suppress only attempts that reach migration. Download and backup errors can retry.
+    printf '%s\n' "$candidate" > "$state/failed"
 fi
 echo "Applying SQLite migrations..."
 migrating=1
@@ -288,6 +485,16 @@ echo "Activating $release and starting $unit..."
 activate "$release"
 systemctl start "$unit"
 wait_ready
-echo "Enabling $unit at boot..."
-systemctl enable "$unit"
+if (( automatic )); then
+    # A bookkeeping error must never roll back a healthy deployment.
+    stopped=0 staged=0
+    rm -f "$state/failed"
+    touch "$snapshot/automatic" "$state/releases/${release##*/}"
+    if [[ $channel == snapshot ]]; then remember_current "$release"; fi
+    prune_updates
+else
+    if [[ -f $state/failed && $(<"$state/failed") == "$candidate" ]]; then rm -f "$state/failed"; fi
+    echo "Enabling $unit at boot..."
+    systemctl enable "$unit"
+fi
 echo "Ready: $release on $url"

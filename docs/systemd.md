@@ -1,6 +1,6 @@
 # Deploy Syndicator with systemd
 
-This is a **pull deployment** for one always-on Linux x86-64 host. Merging into `main` (or `master`) builds the release automatically. The server only changes when an administrator runs `setup` or `update`. GitHub does not need access to your host, database or provider credentials.
+This is a **pull deployment** for one always-on Linux x86-64 host. Merging into `main` (or `master`) builds the release automatically. By default the server only changes when an administrator runs `setup` or `update`. [Automatic updates](#optional-automatic-updates) are opt-in. GitHub does not need access to your host, database or provider credentials.
 
 ## What GitHub builds
 
@@ -65,6 +65,39 @@ Both channels verify the download against GitHub's SHA-256 digest before stoppin
 
 7. Sign in with the setup code, confirm **Settings → Manage access** is available, then remove `Authentication__SetupCode` and restart.
 
+## Optional automatic updates
+
+Leave this off for manual deployments. On an existing installation, first install the reviewed, updated script at `/usr/local/sbin/syndicator` as above, **without repeating setup**. `auto-update` follows the installed channel. To deploy merges, use `snapshot` (switch once with `sudo /usr/local/sbin/syndicator update snapshot` if needed). `nightly` tracks published nightlies instead.
+
+Before enabling, protect the delivery branch: require reviewed pull requests and passing CI, restrict direct pushes and protect workflow changes. Every push counts, not just merges. Only enable this for a repository and release publishers you trust. The timer runs the **local** installer as root; unlike manual `update`, it never downloads or executes a replacement installer. Keep the installer up to date separately. Accept a brief interruption and the rollback limitations below; if you need to drain traffic manually before upgrades, leave the timer off.
+
+1. Create a dedicated fine-grained GitHub token scoped to the delivery repository with **Contents: read** and **Actions: read** for snapshots (only Contents for nightlies). No write permissions or inbound VPS access are needed. Store the token alone on one line, not `GH_TOKEN=...`, in a root-only file. The updater passes it only to `gh`, not to the application. Rotate it before expiry.
+
+   ```bash
+   sudo touch /etc/syndicator/github-token
+   sudo chown root:root /etc/syndicator/github-token
+   sudo chmod 0600 /etc/syndicator/github-token
+   sudoedit /etc/syndicator/github-token
+   ```
+
+2. Run a check while the service is running (**this can deploy**), then enable the timer:
+
+   ```bash
+   sudo /usr/local/sbin/syndicator auto-update check
+   sudo /usr/local/sbin/syndicator auto-update enable
+   sudo /usr/local/sbin/syndicator auto-update status
+   sudo journalctl -u syndicator-update.service -n 50 --no-pager
+   ```
+
+The first scheduled check is approximately 60 seconds after enable or boot. Subsequent checks run 60 seconds after the previous check finishes. A stopped service or busy maintenance lock skips the check without contacting GitHub. Disable the timer before maintenance with `sudo /usr/local/sbin/syndicator auto-update disable`. This prevents future runs, not an in-progress deployment; wait for `syndicator-update.service` to finish before changing files. Use `enable` to resume.
+
+### What gets deployed
+
+- **Snapshot:** one conditional request for the newest push run during steady state. GitHub can reply with headers only (304). The local cache ties the run and attempt to the installed release; unchanged checks do not download artifacts, refresh the installer, back up SQLite or restart the service. If A and B merge close together, the updater waits for B, even if A finishes later. A pending or failed B leaves production unchanged. The updater checks the branch tip before downloading and rechecks both the workflow and tip after staging. A superseded build is discarded before downtime. A merge after that final check is handled on a later tick, never by interrupting a migration.
+- **Nightly:** check release metadata, paging past unrelated releases as needed. Only download a new nightly asset. Both channels verify the digest, require a healthy running service and check free space for backup and migration before stopping.
+- **Failure:** network, download and checksum errors can retry on the next tick. A migration or startup failure triggers rollback and suppresses that artifact, not future builds. Inspect `auto-update status` and the journal. After fixing the cause, use `sudo /usr/local/sbin/syndicator auto-update retry` to reconsider the latest eligible artifact without self-updating. State lives in `/var/lib/syndicator-deploy`, outside database backups. Monitor the journal for failures; no external alerts are sent.
+- **Retention:** after a successful automatic upgrade, keep the newest 10 automatic upgrade backups and 5 automatic releases, plus all releases referenced by remaining backups and the active release. Manual, pre-existing and failed-upgrade backups are not pruned. To override, put two positive integers (backups then releases, each 1–9999) on one line in `/etc/syndicator/retention`, e.g. `14 7`. Keep monitoring disk usage and taking independent off-host backups.
+
 ## Update and maintain
 
 `update` first fetches `scripts/syndicator.sh` from the configured repository branch, even for nightly installs. If it changed, the installer checks Bash syntax, preserves its repository and branch settings, atomically replaces itself and runs the new script with the original arguments. A failed download or validation stops the update before touching the service. Protect the branch: the new script runs as root and replaces local edits. If upgrading from an installer without self-update support, repeat the download and `sudo install` steps above once, without repeating `setup`.
@@ -90,6 +123,4 @@ sudo /usr/local/sbin/syndicator restart   # after editing /etc/syndicator/enviro
 | `/var/backups/syndicator/` | Root-only snapshots with `state/` and the previous release path in `release`. |
 | `/opt/syndicator/releases/` | Installed application versions, keyed by workflow run and artifact IDs or nightly release asset ID. |
 
-Keep off-host backups. Snapshots and old releases are retained; monitor disk space and prune only versions you no longer need. Do not remove the target of `current`. A power loss cannot run the script's rollback handler. For manual recovery, stop `syndicator.service`, preserve the damaged data directory separately, restore a matching snapshot's `state/` as `/var/lib/syndicator` with its ownership, point `current` at the release recorded in that snapshot, then start the unit and verify `/healthz`. An empty `release` denotes the pre-install snapshot.
-
-The installer does not replace itself. To refresh it, review the new standalone artifact and repeat the `sudo install` command. No automatic polling or remote shell access is required.
+Keep off-host backups. Outside the automatic retention policy above, snapshots and old releases are retained; monitor disk space and prune only versions you no longer need. Do not remove the target of `current`. A power loss cannot run the script's rollback handler. For manual recovery, stop `syndicator.service`, preserve the damaged data directory separately, restore a matching snapshot's `state/` as `/var/lib/syndicator` with its ownership, point `current` at the release recorded in that snapshot, then start the unit and verify `/healthz`. An empty `release` denotes the pre-install snapshot.
