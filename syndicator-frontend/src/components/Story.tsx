@@ -20,6 +20,8 @@ export function Story({
 	feed,
 	now,
 	compact,
+	checked,
+	disabled,
 	selected,
 	select
 }: {
@@ -27,6 +29,8 @@ export function Story({
 	feed?: string
 	now: number
 	compact: boolean
+	checked?: boolean
+	disabled?: boolean
 	selected: boolean
 	select: (item: Item) => void
 }) {
@@ -39,8 +43,8 @@ export function Story({
 		const fragment = DOMPurify.sanitize(sample, { RETURN_DOM_FRAGMENT: true, ALLOWED_TAGS: [] })
 		return fragment?.textContent?.replace(/\s+/g, " ").trim().slice(0, 160)
 	}, [compact, item.content])
-	return (
-		<button className={story} aria-current={selected} onClick={() => select(item)}>
+	const content = (
+		<>
 			{item.unread && (
 				<span className={unreadDot} role="img" aria-label="Unread">
 					●{" "}
@@ -65,6 +69,24 @@ export function Story({
 					{excerpt}
 				</span>
 			)}
+		</>
+	)
+	if (checked !== undefined)
+		return (
+			<label className={story}>
+				<input
+					type="checkbox"
+					aria-label={`Select ${item.title}`}
+					disabled={disabled || !item.unread}
+					checked={item.unread && checked}
+					onChange={() => select(item)}
+				/>
+				<span>{content}</span>
+			</label>
+		)
+	return (
+		<button className={story} aria-current={selected} onClick={() => select(item)}>
+			{content}
 		</button>
 	)
 }

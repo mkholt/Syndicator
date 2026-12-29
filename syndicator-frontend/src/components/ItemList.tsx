@@ -13,6 +13,7 @@ import { FeedItem, ItemActions } from "components"
 import { Story } from "./Story"
 
 type Props = {
+	selection?: { ids: Set<number>; toggle: (id: number) => void; working: boolean }
 	openArticle?: boolean
 	unreadOnly: boolean
 	items: Item[]
@@ -23,10 +24,21 @@ type Props = {
 	nextPage?: () => Promise<number | undefined>
 }
 
-export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds, empty, footer, nextPage }: Props) {
+export function ItemList({
+	selection,
+	openArticle,
+	items: results,
+	unreadOnly,
+	marks,
+	feeds,
+	empty,
+	footer,
+	nextPage
+}: Props) {
 	// A manual read toggle must not eject the open article from the mobile unread view.
 	const [held, hold] = React.useState<{ item: Item; index: number }>()
-	const { shortcutsEnabled: enabled, wide } = useOutletContext<{ shortcutsEnabled: boolean; wide: boolean }>()
+	const { shortcutsEnabled, wide } = useOutletContext<{ shortcutsEnabled: boolean; wide: boolean }>()
+	const enabled = shortcutsEnabled && !selection
 	const items = React.useMemo(() => {
 		if (wide || !held || results.some((i) => i.itemId === held.item.itemId)) return results
 		const list = results.slice()
@@ -157,7 +169,7 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 			list.current?.querySelector<HTMLButtonElement>("[aria-current=true]")?.focus({ preventScroll: true })
 		)
 	}
-	const articleOnly = !wide && reading && !!current
+	const articleOnly = !selection && !wide && reading && !!current
 	return (
 		<div className={reader} data-article-only={articleOnly}>
 			{holder}
@@ -167,8 +179,10 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 					<Story
 						key={item.itemId}
 						item={item}
+						checked={selection?.ids.has(item.itemId)}
+						disabled={selection?.working}
 						selected={item === current}
-						select={(i) => select(i.itemId)}
+						select={(i) => (selection ? selection.toggle(i.itemId) : select(i.itemId))}
 						feed={byId.get(item.feedId)?.name}
 						now={now}
 						compact={density === "compact"}
@@ -177,7 +191,7 @@ export function ItemList({ openArticle, items: results, unreadOnly, marks, feeds
 				{footer}
 			</div>
 			{current && (
-				<article ref={article} tabIndex={-1} hidden={!wide && !reading}>
+				<article ref={article} tabIndex={-1} hidden={!wide && !articleOnly}>
 					<ItemActions
 						feed={byId.get(current.feedId)}
 						item={current}

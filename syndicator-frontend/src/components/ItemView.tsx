@@ -1,5 +1,6 @@
 import { tools, syncError } from "./Reader.module.css"
 import React from "react"
+import { CheckSquareOutlined } from "@ant-design/icons"
 import { Button, Input, Space, Spin } from "antd"
 import { useQueryClient } from "@tanstack/react-query"
 import useLocalStorageState from "use-local-storage-state"
@@ -18,6 +19,20 @@ export function ItemView({ filters, header }: { filters: ItemFilters; header: Re
 	const [unread] = useLocalStorageState("unreadonly", { defaultValue: false })
 	const filter = (filters.feedId || filters.tagId) && unread ? "unread" : filters.filter
 	const query = useItems({ ...filters, filter, search })
+	const [selection, setSelection] = React.useState<Set<number>>()
+	const [working, setWorking] = React.useState(false)
+	React.useEffect(() => setSelection(undefined), [filter, search])
+	const unreadIds = query.items.filter((i) => i.unread).map((i) => i.itemId)
+	const targets = selection ? unreadIds.filter((id) => selection.has(id)) : unreadIds
+	function toggle(id: number) {
+		setSelection((previous) => {
+			if (!previous) return previous
+			const next = new Set(previous)
+			if (next.has(id)) next.delete(id)
+			else next.add(id)
+			return next
+		})
+	}
 	const client = useQueryClient()
 	const feeds = useFeeds()
 	const feed = feeds.data?.find((f) => f.id === Number(filters.feedId))
@@ -73,18 +88,41 @@ export function ItemView({ filters, header }: { filters: ItemFilters; header: Re
 		<PageLayout header={header}>
 			{!filters.startAt && (
 				<Space wrap={!compact} className={tools} data-compact={compact} data-reader-chrome data-testid="tools">
-					<Input.Search
-						aria-label="Search title or author"
-						placeholder={compact ? "Search" : "Title or author"}
-						allowClear
-						value={input}
-						onChange={(e) => setInput(e.target.value)}
-						onSearch={(q) => setSearch(q.trim())}
-					/>
+					{selection ? (
+						<Button disabled={working} onClick={() => setSelection(undefined)}>
+							Cancel
+						</Button>
+					) : (
+						<Input.Search
+							aria-label="Search title or author"
+							placeholder={compact ? "Search" : "Title or author"}
+							allowClear
+							value={input}
+							onChange={(e) => setInput(e.target.value)}
+							onSearch={(q) => setSearch(q.trim())}
+						/>
+					)}
+					{!selection && (
+						<Button
+							aria-label="Select articles"
+							title="Select articles"
+							icon={<CheckSquareOutlined />}
+							disabled={working || !unreadIds.length}
+							onClick={() => setSelection(new Set())}
+						>
+							{!compact && "Select"}
+						</Button>
+					)}
 					<MarkAsReadButton
 						compact={compact}
-						itemIds={query.items.filter((i) => i.unread).map((i) => i.itemId)}
-						onMarked={() => client.invalidateQueries()}
+						itemIds={targets}
+						selected={!!selection}
+						working={working}
+						setWorking={setWorking}
+						onMarked={() => {
+							setSelection(undefined)
+							void client.invalidateQueries()
+						}}
 					/>
 				</Space>
 			)}
@@ -110,6 +148,7 @@ export function ItemView({ filters, header }: { filters: ItemFilters; header: Re
 			)}
 			{query.data && (
 				<ItemList
+					selection={selection && { ids: selection, toggle, working }}
 					openArticle={!!filters.startAt}
 					unreadOnly={filter === "unread"}
 					key={JSON.stringify([filter, search])}

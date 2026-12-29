@@ -6,12 +6,14 @@ import React from "react"
 
 export type MarkAsReadButtonProps = {
 	compact?: boolean
+	selected: boolean
+	working: boolean
+	setWorking: (working: boolean) => void
 	itemIds: number[]
 	onMarked?: () => void
 }
 
-const MarkAsReadButton = ({ compact, itemIds, onMarked }: MarkAsReadButtonProps) => {
-	const [working, setWorking] = React.useState(false)
+const MarkAsReadButton = ({ compact, itemIds, onMarked, selected, working, setWorking }: MarkAsReadButtonProps) => {
 	const [action, contextHolder] = useAction()
 
 	const startAction = React.useCallback(
@@ -27,9 +29,9 @@ const MarkAsReadButton = ({ compact, itemIds, onMarked }: MarkAsReadButtonProps)
 					itemIds
 				},
 				messages: {
-					success: `All ${itemIds.length} item(s) were marked as read`,
+					success: `Marked ${itemIds.length} ${itemIds.length === 1 ? "article" : "articles"} as read`,
 					error: "An error occurred marking some of the items",
-					loading: "Marking loaded items as read"
+					loading: "Marking articles as read"
 				}
 			}
 
@@ -39,14 +41,20 @@ const MarkAsReadButton = ({ compact, itemIds, onMarked }: MarkAsReadButtonProps)
 
 			setWorking(false)
 		},
-		[itemIds, onMarked, action]
+		[itemIds, onMarked, action, setWorking]
 	)
 
-	const label = `Mark ${itemIds.length} loaded as read`
+	const label = `Mark ${itemIds.length} ${selected ? "selected" : "loaded"} as read`
 	return (
 		<>
 			{contextHolder}
-			<Button aria-label={label} icon={<ReadOutlined />} disabled={!itemIds.length || working} onClick={startAction}>
+			<Button
+				type={selected ? "primary" : "default"}
+				aria-label={label}
+				icon={<ReadOutlined />}
+				disabled={!itemIds.length || working}
+				onClick={startAction}
+			>
 				{compact ? `Mark ${itemIds.length} read` : label}
 			</Button>
 		</>
