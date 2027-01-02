@@ -1,3 +1,4 @@
+import { InstallButton } from "./InstallButton"
 import { signIn, panel } from "./SignInPage.module.css"
 import React from "react"
 import { SignInButton } from "components"
@@ -13,6 +14,7 @@ export const SignInPage = () => {
 					<Typography.Title>Syndicator</Typography.Title>
 				</Typography>
 				<SignInButton />
+				<InstallButton />
 			</Flex>
 		</Flex>
 	)
