@@ -1,3 +1,4 @@
+import { InstallButton } from "./InstallButton"
 import React from "react"
 import { Divider, Segmented, Typography } from "antd"
 import useLocalStorageState from "use-local-storage-state"
@@ -55,6 +56,7 @@ export function Settings() {
 				]}
 			/>
 			<RemoteImages />
+			<InstallButton />
 			<Divider />
 			<Typography.Title level={5}>Account</Typography.Title>
 			<AccountSettings />

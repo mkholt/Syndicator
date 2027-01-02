@@ -160,7 +160,7 @@ Use **All articles**, **Unread**, **Starred**, a feed or a tag, then search by t
 
 On a phone, tap the menu icon to open **Subscriptions**. Tap the fold icon or outside the sidebar to close it. **Settings** stays below the scrolling subscription list. While reading, **Mark read** keeps the article open even in **Unread**; **Throw** advances. Use **← Articles** to return to the list.
 
-To install Syndicator, open the deployed HTTPS site and use your browser’s install or **Add to Home Screen** command. The production service worker provides a retry page for offline launches, not offline article storage.
+To install Syndicator, open the deployed HTTPS site and select **Install Syndicator** on the sign-in page or in Settings when offered. Otherwise, use the browser’s install command or **Share → Add to Home Screen** in Safari on iPhone or iPad. The production service worker provides a retry page for offline launches, not offline article storage.
 
 **Settings → Remote images** controls HTTPS article images, artwork and video posters per account in this browser. **Ask before loading** (default) offers **Show images** for the open article or **Always trust this feed** to automatically load images for that feed. Remove a feed from the trusted list in Settings to revoke access. Choose **Only for trusted feeds** and select subscriptions to load their images automatically, or choose **Never** or **Always**. Trust applies to all image hosts referenced by that feed. Allowed images load directly without a referrer or proxy; image hosts can still see your IP address and request time. This setting does not affect feed icons or media you play.
 
