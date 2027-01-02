@@ -40,10 +40,10 @@ case "$2" in
     "repos/$ORIGIN/actions/artifacts/123/zip") cat "$ARCHIVE" ;;
     "repos/$ORIGIN/releases?per_page=100&page=1"|"repos/$ORIGIN/releases?per_page=1&page=1")
         hash=$(sha256sum "$NIGHTLY")
-        jq -nr --arg digest "sha256:${hash%% *}" '
+        jq -nr --arg published "$(date -u +%FT%TZ)" --arg digest "sha256:${hash%% *}" '
             [{tag_name: "v1", prerelease: true},
              {tag_name: ("nightly-" + ("a" * 40)), prerelease: true, draft: true},
-             {tag_name: ("nightly-" + ("b" * 40)), prerelease: true, draft: false,
+             {tag_name: ("nightly-" + ("b" * 40)), prerelease: true, draft: false, published_at: $published,
               assets: [{name: "syndicator-linux-x64.tar.gz", state: "uploaded", id: 456, digest: $digest}]}]
         ' | jq -r "$4" ;;
     "repos/$ORIGIN/releases/assets/456")
@@ -93,10 +93,18 @@ if installer 1 auto-update check; then exit 1; fi
 sudo install -m 0600 /dev/null /etc/syndicator/github-token
 echo fixture | sudo tee /etc/syndicator/github-token >/dev/null
 sudo install -m 0755 "$mock/installed" /usr/local/sbin/syndicator
-sudo /usr/local/sbin/syndicator auto-update enable
+sudo /usr/local/sbin/syndicator auto-update enable 10m
+sudo /usr/local/sbin/syndicator auto-update status | grep -Fx 'Snapshot interval: 10m'
+grep -Fx 'ExecStart=/usr/local/sbin/syndicator auto-update tick' /etc/systemd/system/syndicator-update.service
 sudo systemctl is-active --quiet syndicator-update.timer
 sudo /usr/local/sbin/syndicator auto-update disable
+: > "$mock/test.zip.calls"
+installer 1 auto-update tick
+: > "$mock/test.zip.calls"
+installer 1 auto-update tick
+[[ ! -s $mock/test.zip.calls ]]
 installer 1 auto-update check
+[[ $(wc -l < "$mock/test.zip.calls") == 1 ]]
 [[ $(readlink /opt/syndicator/current) == /opt/syndicator/releases/nightly-456 ]]
 installer 1 update snapshot
 [[ $(readlink /opt/syndicator/current) == /opt/syndicator/releases/1-123.* ]]
@@ -113,8 +121,11 @@ sudo systemctl start syndicator.service
 curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:5080/healthz | grep -q ready
 sudo flock /run/syndicator-deploy.lock /usr/local/sbin/syndicator auto-update check
 [[ ! -s $mock/test.zip.calls ]]
-installer 2 auto-update check
+installer 2 auto-update tick
+[[ -s $mock/test.zip.calls ]]
 : > "$mock/test.zip.calls"
+installer 2 auto-update tick
+[[ ! -s $mock/test.zip.calls ]]
 REQUIRE_CACHE=1 installer 2 auto-update check
 OUTCOME=pending installer 3 auto-update check
 OUTCOME=failure installer 3 auto-update check
