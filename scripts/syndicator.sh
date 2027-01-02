@@ -10,6 +10,8 @@ etc=/etc/syndicator
 data=/var/lib/syndicator
 backups=/var/backups/syndicator
 state=/var/lib/syndicator-deploy
+poll_file=/run/syndicator-next-poll
+scheduled=0
 automatic=0
 retry=0
 unit=syndicator.service
@@ -24,7 +26,8 @@ usage() {
 Usage (as root):
   syndicator.sh setup HTTPS_ORIGIN [snapshot|nightly]
   syndicator.sh update [snapshot|nightly]
-  syndicator.sh auto-update enable|disable|status|check|retry
+  syndicator.sh auto-update enable [60s|5m|10m|15m|30m|45m|60m]
+  syndicator.sh auto-update disable|status|check|retry
   syndicator.sh self-update  Refresh only this script from the repository
   syndicator.sh backup     Stop briefly and snapshot the SQLite directory
   syndicator.sh status     Show the active release and service status
@@ -132,6 +135,55 @@ check_token() {
         fail "Expected root-owned $etc/github-token with mode 0600."
 }
 
+snapshot_interval() {
+    interval=60s
+    if [[ -f $etc/snapshot-interval ]]; then interval=$(<"$etc/snapshot-interval"); fi
+    if (( $# )); then interval=$1; fi
+    case $interval in
+        60s) delay=60 ;;
+        5m|10m|15m|30m|45m|60m) delay=$(( ${interval%m} * 60 )) ;;
+        *) fail 'Expected snapshot interval: 60s, 5m, 10m, 15m, 30m, 45m or 60m.' ;;
+    esac
+}
+
+# UTC epoch seconds. Anchor the day to the workflow's 03:17 start, not
+# midnight: a late release can still arrive early the following morning.
+nightly_schedule() {
+    local elapsed start=$((3 * 3600 + 17 * 60))
+    cycle=$(( (now - start) / 86400 * 86400 + start ))
+    elapsed=$((now - cycle))
+    window_end=$((cycle + 86400 + 300))
+    if (( elapsed < 300 )); then             # Before 03:22, catch-up only
+        due=$((cycle + 300))
+    elif (( elapsed < 43 * 60 )); then      # Until 04:00
+        due=$((now + 120))
+    elif (( elapsed < 163 * 60 )); then     # Until 06:00
+        due=$((now + 900))
+    else
+        due=$((now + 21600))
+        if (( due > window_end )); then due=$window_end; fi
+    fi
+}
+
+# /run resets on boot. Bind the deadline to the installation so a manual
+# channel switch gets an immediate check. Reserve a retry even on API errors.
+schedule_poll() {
+    local active= deadline=
+    now=$(date -u +%s)
+    if [[ -s $poll_file ]]; then
+        read -r active deadline < "$poll_file" || deadline=
+        if [[ $active == "$previous" && $deadline =~ ^[1-9][0-9]{0,10}$ ]] &&
+            (( now < deadline && deadline <= now + 86400 + 300 )); then exit 0; fi
+    fi
+    if [[ $channel == nightly ]]; then
+        nightly_schedule
+    else
+        snapshot_interval
+        due=$((now + delay))
+    fi
+    printf '%s %s\n' "$previous" "$due" > "$poll_file"
+}
+
 auto_update() {
     local timer=syndicator-update.timer units=/etc/systemd/system
     case $1 in
@@ -140,6 +192,9 @@ auto_update() {
             [[ $(readlink -f "$0") == /usr/local/sbin/syndicator && -x $0 ]] ||
                 fail 'Install this executable at /usr/local/sbin/syndicator first.'
             check_token
+            snapshot_interval "${@:2}"
+            if (( $# == 2 )); then printf '%s\n' "$interval" > "$etc/snapshot-interval"; fi
+            rm -f "$poll_file"
             cat > "$units/syndicator-update.service" <<UNIT
 [Unit]
 Description=Check for a tested Syndicator release
@@ -147,7 +202,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/syndicator auto-update check
+ExecStart=/usr/local/sbin/syndicator auto-update tick
 UMask=0077
 UNIT
             cat > "$units/$timer" <<UNIT
@@ -168,6 +223,8 @@ UNIT
         status)
             systemctl is-enabled "$timer" || true
             systemctl list-timers --all "$timer"
+            snapshot_interval
+            echo "Snapshot interval: $interval"
             echo "Current: $(readlink "$base/current")"
             if [[ -f $state/failed ]]; then echo "Suppressed: $(cat "$state/failed")"; fi
             ;;
@@ -203,8 +260,13 @@ poll_push() {
 
 # Only cache a resolved run, never an in-progress build or a transient failure.
 remember_current() {
-    printf '%s\n' "$push" "$1" "$etag" > "$state/current.tmp"
-    mv -f "$state/current.tmp" "$state/current"
+    if [[ $channel == snapshot ]]; then
+        printf '%s\n' "$push" "$1" "$etag" > "$state/current.tmp"
+        mv -f "$state/current.tmp" "$state/current"
+    elif (( scheduled )) && [[ $published =~ ^[0-9]+$ ]] && (( published >= cycle )); then
+        due=$window_end
+    fi
+    if (( scheduled )); then printf '%s %s\n' "$1" "$due" > "$poll_file"; fi
 }
 
 check_space() {
@@ -273,13 +335,14 @@ select_nightly() {
         if length == 0 then "end" else
         .[] | select(.prerelease and (.draft | not) and (.tag_name | test("^nightly-[0-9a-f]{40}$")))
         | (.assets | map(select(.name == "syndicator-linux-x64.tar.gz" and .state == "uploaded")) | first) as $asset
-        | [.tag_name, $asset.id, $asset.digest] | @tsv end' | sed -n '1p')
+        | [.tag_name, $asset.id, $asset.digest, .published_at] | @tsv end' | sed -n '1p')
         [[ $metadata != end ]] || fail "No nightly release in $repository."
         [[ -z $metadata ]] || break
         page=$((page+1))
     done
-    read -r tag asset digest <<< "$metadata"
+    read -r tag asset digest published <<< "$metadata"
     [[ $asset =~ ^[0-9]+$ && $digest =~ ^sha256:[0-9a-f]{64}$ ]] || fail "No usable nightly release in $repository."
+    if (( scheduled )) && [[ -n $published ]]; then published=$(date -u -d "$published" +%s); fi
     release="$base/releases/nightly-$asset"
     download=("repos/$repository/releases/assets/$asset" -H 'Accept: application/octet-stream')
     if (( !automatic )); then echo "Selected $repository $tag, asset $asset."; fi
@@ -296,7 +359,7 @@ fetch_release() {
     if [[ $previous == "$release" || $previous == "$release".* ]]; then
         if [[ -f $state/failed && $(<"$state/failed") == "$candidate" ]]; then rm -f "$state/failed"; fi
         if (( automatic )); then
-            if [[ $channel == snapshot ]]; then remember_current "$previous"; fi
+            remember_current "$previous"
             exit 0
         fi
         if ! healthy; then systemctl restart "$unit"; wait_ready; fi
@@ -304,7 +367,7 @@ fetch_release() {
         exit 0
     fi
     if (( automatic && !retry )) && [[ -f $state/failed && $(<"$state/failed") == "$candidate" ]]; then
-        if [[ $channel == snapshot ]]; then remember_current "$previous"; fi
+        remember_current "$previous"
         exit 0
     fi
     if (( automatic )); then
@@ -397,8 +460,9 @@ case ${1:-} in
         (( $# <= 2 )) || fail 'Expected [snapshot|nightly].'
         channel=${2-snapshot} ;;
     auto-update)
-        (( $# == 2 )) || fail 'Expected enable, disable, status, check or retry.'
-        if [[ $2 == check || $2 == retry ]]; then automatic=1; fi
+        [[ $# == 2 || ( $# == 3 && $2 == enable ) ]] || fail 'Expected enable, disable, status, check or retry.'
+        if [[ $2 == tick || $2 == check || $2 == retry ]]; then automatic=1; fi
+        if [[ $2 == tick ]]; then scheduled=1; fi
         if [[ $2 == retry ]]; then retry=1; fi ;;
     self-update|backup|restart) ;;
     *) usage; exit 2 ;;
@@ -409,7 +473,7 @@ case $channel in
 esac
 (( EUID == 0 )) || fail 'Run with sudo.'
 [[ $(uname -sm) == 'Linux x86_64' ]] || fail 'Requires Linux x86-64 (glibc).'
-if [[ $1 == auto-update && $automatic == 0 ]]; then auto_update "$2"; exit 0; fi
+if [[ $1 == auto-update && $automatic == 0 ]]; then auto_update "${@:2}"; exit 0; fi
 exec 9>/run/syndicator-deploy.lock
 if ! flock -n 9; then
     if (( automatic && !retry )); then exit 0; fi
@@ -432,6 +496,7 @@ if (( automatic )); then
 fi
 tmp=
 if [[ ( $automatic == 1 || ( $1 == update && $# == 1 ) ) && $previous == "$base/releases/nightly-"* ]]; then channel=nightly; fi
+if (( scheduled )); then schedule_poll; fi
 release=''
 running=0 stopped=0 migrating=0 staged=0
 trap cleanup EXIT
@@ -490,7 +555,7 @@ if (( automatic )); then
     stopped=0 staged=0
     rm -f "$state/failed"
     touch "$snapshot/automatic" "$state/releases/${release##*/}"
-    if [[ $channel == snapshot ]]; then remember_current "$release"; fi
+    remember_current "$release"
     prune_updates
 else
     if [[ -f $state/failed && $(<"$state/failed") == "$candidate" ]]; then rm -f "$state/failed"; fi
